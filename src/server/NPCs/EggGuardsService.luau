@@ -349,7 +349,17 @@ local function think(state)
 	end
 	state.retrieveEgg = nil
 
-	if horizontalDistance(root.Position, state.spawnPosition) <= EggGuardsConfig.ARRIVE_EPSILON then
+	local distanceFromSpawn = horizontalDistance(root.Position, state.spawnPosition)
+
+	-- Hysteresis, not a single threshold: arriving uses the tight
+	-- ARRIVE_EPSILON, but once Idle, only a drift past the wider
+	-- LEAVE_SPAWN_DISTANCE sends it back out - otherwise a guard settling
+	-- right at the edge of ARRIVE_EPSILON flips modes every think tick.
+	if state.mode == "Idle" then
+		if distanceFromSpawn > EggGuardsConfig.LEAVE_SPAWN_DISTANCE then
+			setMode(state, "ReturningToSpawn")
+		end
+	elseif distanceFromSpawn <= EggGuardsConfig.ARRIVE_EPSILON then
 		setMode(state, "Idle")
 	else
 		setMode(state, "ReturningToSpawn")

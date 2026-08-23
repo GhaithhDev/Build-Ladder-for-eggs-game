@@ -9,6 +9,14 @@ EggGuardsConfig.LOCOMOTION_STEP = 0.1 -- steer / repath-staleness check
 EggGuardsConfig.REPATH_DISTANCE = 6 -- only recompute a path once the target has drifted this far (studs)
 EggGuardsConfig.ARRIVE_EPSILON = 1 -- treated as "arrived back at spawn"
 
+-- Hysteresis: once Idle, a guard only leaves again after drifting past THIS
+-- (wider) distance - not ARRIVE_EPSILON again. Without a gap between the two
+-- thresholds, a guard that settles right at the edge of ARRIVE_EPSILON (e.g.
+-- a fast one like the Goose, whose momentum carries it slightly past on
+-- approach) flips Idle -> ReturningToSpawn -> Idle every think tick forever
+-- instead of ever actually settling.
+EggGuardsConfig.LEAVE_SPAWN_DISTANCE = 3
+
 -- How long (seconds) an Idle guard takes to tween back to its spawn point's
 -- original facing.
 EggGuardsConfig.RETURN_FACING_TWEEN_TIME = 0.6

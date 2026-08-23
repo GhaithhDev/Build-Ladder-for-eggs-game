@@ -3,12 +3,15 @@ local AnimalsConfig = {}
 
 AnimalsConfig.Pets = {
     Chicken = {
+        MoneyPerSecond = 10,
         HatchesFrom = "Dragon",
     },
     Goose = {
+        MoneyPerSecond = 20,
         HatchesFrom = "Snake",
     },
     Scorpion = {
+        MoneyPerSecond = 50,
         HatchesFrom = "Stud",
     }
 }
@@ -50,5 +53,7 @@ AnimalsConfig.SHOWCASE_ARC_PEAK_HEIGHT = 5
 AnimalsConfig.SHOWCASE_FLIGHT_TIME = 0.6
 AnimalsConfig.SHOWCASE_TARGET_OFFSET = Vector3.new(0, 2,0) -- roughly torso height, in front of the player - same idea as EggsConfig.CARRY_OFFSET
 AnimalsConfig.SHOWCASE_TRAIL_LIFETIME = 0.35
+AnimalsConfig.SHOWCASE_HIGHLIGHT_FILL_TRANSPARENCY = 0.5
+AnimalsConfig.SHOWCASE_HIGHLIGHT_OUTLINE_TRANSPARENCY = 0
 
 return AnimalsConfig

@@ -144,6 +144,21 @@ local function AddPartTrail(part: BasePart, lifetime: number): Trail
 	return trail
 end
 
+-- White highlight so the showcase model reads clearly against its
+-- surroundings while it spins/flies - Adornee'd to the whole model rather
+-- than one part.
+local function AddShowcaseHighlight(model: Model): Highlight
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor = Color3.new(1, 1, 1)
+	highlight.OutlineColor = Color3.new(1, 1, 1)
+	highlight.FillTransparency = AnimalsConfig.SHOWCASE_HIGHLIGHT_FILL_TRANSPARENCY
+	highlight.OutlineTransparency = AnimalsConfig.SHOWCASE_HIGHLIGHT_OUTLINE_TRANSPARENCY
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Adornee = model
+	highlight.Parent = model
+	return highlight
+end
+
 -- Chains `stepsLeft` partial Y-axis turns via ReplicatedTween (each covering
 -- SHOWCASE_SPIN_SPEED * stepTime degrees), calling onDone() once they've all
 -- played - see AnimalsConfig.SHOWCASE_SPIN_SPEED for why a single step's
@@ -438,6 +453,7 @@ local function PlayHatchShowcase(plotFolder: Instance, player: Player, animalNam
 	ModelUtils.AlignModelCenter(model, spawnPosition)
 	model.PrimaryPart.Anchored = true
 	model.Parent = GetShowcaseFolder(plotFolder)
+	AddShowcaseHighlight(model)
 
 	local stepTime = AnimalsConfig.SHOWCASE_SPIN_TIME / AnimalsConfig.SHOWCASE_SPIN_STEPS
 	SpinInPlace(primaryPart, AnimalsConfig.SHOWCASE_SPIN_STEPS, stepTime, function()

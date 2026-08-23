@@ -145,6 +145,15 @@ function PathfindingAgent.StopPath(state)
 			state.path:Stop()
 		end)
 	end
+
+	-- MoveToward's LOS-clear branch steers via a direct state.humanoid:MoveTo(),
+	-- bypassing SimplePath entirely - state.path:Stop() above does nothing to
+	-- cancel that, so without this the humanoid just keeps coasting toward
+	-- whatever point it was last told to walk to. Re-issuing MoveTo at its own
+	-- current position is the standard way to cancel an in-flight MoveTo.
+	if state.humanoid then
+		state.humanoid:MoveTo(state.root.Position)
+	end
 end
 
 -- LOS clear -> steer straight (cheap, tracks moving targets);

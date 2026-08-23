@@ -67,7 +67,7 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 	tool:SetAttribute("AnimalName", animalName)
 	tool:SetAttribute("Scale", scale)
 	tool:SetAttribute("AnimalId", animalId)
-	tool:SetAttribute("Category", "Animals")
+	tool:SetAttribute("Category", "Pets")
 
 	for _, child in animalModel:GetChildren() do
 		child.Parent = tool
