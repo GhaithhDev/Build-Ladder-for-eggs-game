@@ -5,10 +5,12 @@ local CarryEggsService =  nil
 
 --//Configs
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
+local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 local GroundHeight = 2.138
 local IsTesting = false
 --//Packages
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Assets
@@ -37,13 +39,7 @@ local function SpawnNest(eggModel: Model)
     eggModel.Parent = nest
 end
 
--- `scaleFraction` (defaults to 1, i.e. fully grown) lets a caller ask for the
--- footprint at whatever fraction of eggScale the egg is actually rendered
--- at right now - GrowingEggsService wants the full-grown radius even for a
--- still-baby growing egg (its footprint only ever gets bigger from here), but
--- AreaEggsService's wild-nest eggs are spawned at, and stay forever at,
--- EggsConfig.BABY_SCALE_FRACTION - using the full-grown radius there would
--- overestimate their actual on-screen size.
+
 function SpawnsEggsService.GetEggFootprintRadius(eggName: string, eggScale: number, scaleFraction: number?): number?
     local template = EggModels:FindFirstChild(eggName)
     if not template or not template:IsA("Model") then
@@ -52,6 +48,34 @@ function SpawnsEggsService.GetEggFootprintRadius(eggName: string, eggScale: numb
 
     local _, size = template:GetBoundingBox()
     return (math.max(size.X, size.Z) / 2) * eggScale * (scaleFraction or 1)
+end
+
+-- Shape-agnostic overall size (see ModelUtils.GetOverallSize) - used to scale a
+-- hatched animal to visually match its egg's size (AnimalsService.ComputeAnimalScale),
+-- unlike GetEggFootprintRadius above which is specifically a horizontal footprint
+-- radius for ground-spacing eggs apart (AreaEggsService/GrowingEggsService).
+function SpawnsEggsService.GetEggOverallSize(eggName: string, eggScale: number, scaleFraction: number?): number?
+    local template = EggModels:FindFirstChild(eggName)
+    if not template or not template:IsA("Model") then
+        return nil
+    end
+
+    local _, size = template:GetBoundingBox()
+    return ModelUtils.GetOverallSize(size) * eggScale * (scaleFraction or 1)
+end
+
+-- Weight represents the real (full-grown) creature, not whatever
+-- baby-fraction-shrunk visual it's currently rendered at - so this always
+-- uses the unscaled template bounding box times the full eggScale, never
+-- scaleFraction (unlike GetEggFootprintRadius/GetEggOverallSize above).
+function SpawnsEggsService.GetEggWeight(eggName: string, eggScale: number): number?
+    local template = EggModels:FindFirstChild(eggName)
+    if not template or not template:IsA("Model") then
+        return nil
+    end
+
+    local _, size = template:GetBoundingBox()
+    return WeightConfig.ComputeWeight(size * eggScale)
 end
 
 local function AddCarryPrompt(eggModel: Model)
@@ -146,6 +170,10 @@ function SpawnsEggsService.CreateEggTool(eggName: string, eggScale: number, eggI
 
     local tool = Instance.new("Tool")
     tool.Name = eggName
+    local weight = SpawnsEggsService.GetEggWeight(eggName, eggScale)
+    if weight then
+        tool.Name = `{eggName} ({NumberFormat.Format(weight)} Kg)`
+    end
     tool.RequiresHandle = true
     tool:SetAttribute("EggName", eggName)
     tool:SetAttribute("EggScale", eggScale)

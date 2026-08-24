@@ -21,7 +21,7 @@ end
 
 function CashDisplayController.Start()
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	amountLabel = playerGui:WaitForChild("Main"):WaitForChild("CashDisplay"):WaitForChild("Amount") :: TextLabel
+	amountLabel = playerGui:WaitForChild("Main"):WaitForChild("Currency") :: TextLabel
 
 	localPlayer:GetAttributeChangedSignal("CashMantissa"):Connect(Refresh)
 	localPlayer:GetAttributeChangedSignal("CashExponent"):Connect(Refresh)

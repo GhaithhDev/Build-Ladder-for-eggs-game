@@ -6,9 +6,11 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 --//Configs
 local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig)
+local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
@@ -18,19 +20,7 @@ local AnimalModels = ReplicatedStorage.Shared.Assets.Animals
 
 local InventoryService = {}
 
--- Converts an animal template into a Tool a player can carry in their
--- Backpack - mirrors SpawnsEggsService.CreateEggTool, but animal rigs are
--- already jointed via Motor6D (unlike plain egg Models), so parts don't need
--- extra WeldConstraints - only Anchored/CanCollide/Massless need resetting
--- so the equipped/dropped Tool doesn't collide with the world. The clone's
--- Humanoid (and its Animator) is destroyed - nothing should drive it as a
--- held item, and an inert Humanoid on an unanchored rig risks looking broken
--- (trying to self-right, etc.); AnimalsService.SpawnBaseAnimal clones its
--- own separate copy with a live Humanoid once the animal is actually placed.
--- Kept local to this module (rather than delegated to AnimalsService, the
--- way CreateEggTool lives in SpawnsEggsService) specifically so
--- InventoryService never has to require AnimalsService, which would create a
--- cycle with AnimalsService's own require of InventoryService.
+
 local function CreateAnimalTool(animalName: string, scale: number, animalId: string): Tool?
 	local template = AnimalModels:FindFirstChild(animalName)
 	if not template or not template:IsA("Model") then
@@ -61,8 +51,11 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 		end
 	end
 
+	local _, size = animalModel:GetBoundingBox()
+	local weight = WeightConfig.ComputeWeight(size)
+
 	local tool = Instance.new("Tool")
-	tool.Name = animalName
+	tool.Name = `{animalName} ({NumberFormat.Format(weight)} Kg)`
 	tool.RequiresHandle = true
 	tool:SetAttribute("AnimalName", animalName)
 	tool:SetAttribute("Scale", scale)

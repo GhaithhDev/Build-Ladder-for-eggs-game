@@ -28,6 +28,7 @@ local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 
 --//Packages
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
@@ -191,23 +192,27 @@ local function SnapToGround(position: Vector3, excludeModel: Instance): Vector3?
 	return result and result.Position or nil
 end
 
--- (egg's footprint radius / animal template's own footprint radius) *
--- SCALE_MULTIPLIER - same bounding-box-ratio technique
--- SpawnsEggsService.SpawnNest uses to size a nest to its egg.
+-- (egg's overall size / animal template's own overall size) * SCALE_MULTIPLIER -
+-- overall size is the cube root of bounding-box volume (ModelUtils.GetOverallSize),
+-- not a footprint radius - a footprint-radius match only guarantees the animal's
+-- longest horizontal axis equals the egg's diameter, leaving an elongated animal
+-- (e.g. a Scorpion) badly undersized on its other two axes. Matching volume instead
+-- is the closest a single uniform scale factor can get two differently-shaped
+-- models to read as the same overall size.
 local function ComputeAnimalScale(eggName: string, eggScale: number, animalName: string): number?
-	local eggRadius = SpawnsEggsService.GetEggFootprintRadius(eggName, eggScale)
+	local eggSize = SpawnsEggsService.GetEggOverallSize(eggName, eggScale)
 	local template = AnimalModels:FindFirstChild(animalName)
-	if not (eggRadius and template and template:IsA("Model")) then
+	if not (eggSize and template and template:IsA("Model")) then
 		return nil
 	end
 
 	local _, size = template:GetBoundingBox()
-	local animalRadius = math.max(size.X, size.Z) / 2
-	if animalRadius <= 0 then
+	local animalSize = ModelUtils.GetOverallSize(size)
+	if animalSize <= 0 then
 		return nil
 	end
 
-	return (eggRadius / animalRadius) * AnimalsConfig.SCALE_MULTIPLIER
+	return (eggSize / animalSize) * AnimalsConfig.SCALE_MULTIPLIER
 end
 
 -- Picks a uniform-random point inside `base`'s own bounding box, inset by
@@ -334,6 +339,14 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, animalId: string, 
 	model:ScaleTo(data.Scale)
 	ModelUtils.AlignModelBottom(model, spawnPosition)
 
+	-- WeightHoverController's mouse raycast only hits CanQuery parts - make
+	-- sure that's true regardless of how the template's parts were authored.
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CanQuery = true
+		end
+	end
+
 	local agentParams = {
 		AgentRadius = getAgentRadius(model),
 		AgentHeight = getAgentHeight(model),
@@ -350,6 +363,12 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, animalId: string, 
 	})
 
 	model:SetAttribute("AnimalId", animalId)
+
+	-- Computed once here (covers both a fresh hatch-placement and every
+	-- rejoin's RestoreBaseAnimals respawn) and cached as an Attribute so the
+	-- client hover controller never has to touch GetBoundingBox() itself.
+	local _, size = model:GetBoundingBox()
+	model:SetAttribute("WeightKg", WeightConfig.ComputeWeight(size))
 
 	state.mode = "Idle"
 	state.plotFolder = plotFolder
