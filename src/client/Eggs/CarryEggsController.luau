@@ -72,7 +72,7 @@ end
 function CarryEggsController.Start()
 	playerGui = localPlayer:WaitForChild("PlayerGui") :: PlayerGui
 	mainGui = playerGui:WaitForChild("Main") :: ScreenGui
-	dropButton = mainGui:WaitForChild("DropEgg") :: TextButton
+	dropButton = mainGui:WaitForChild("Frames"):WaitForChild("DropEgg") :: TextButton
 	dropButton.Visible = false
 	local dropTextButton = dropButton:WaitForChild("TextButton")
 	if dropTextButton then

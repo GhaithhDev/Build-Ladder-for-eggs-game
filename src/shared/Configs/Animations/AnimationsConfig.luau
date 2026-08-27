@@ -17,5 +17,7 @@ return {
 	ScorpionSleep = "rbxassetid://76653541607925",
 	ScorpionRun = "rbxassetid://127045807381593",
 	ScorpionWalk = "rbxassetid://126679924517905",
-	ScorpionWakeup = "rbxassetid://137100289381571"
+	ScorpionWakeup = "rbxassetid://137100289381571",
+
+	PlayerTreadmillRun = "rbxassetid://913376220"
 }

@@ -35,6 +35,18 @@ return {
 	},
 
 	Animals = {
-		PlaceAnimal = { Name = "PlaceAnimal", Type = "Event" } -- Client to server
+		PlaceAnimal = { Name = "PlaceAnimal", Type = "Event" }, -- Client to server
+		EquipAnimal = { Name = "EquipAnimal", Type = "Event" }, -- Client to server (animalId)
+		UnequipAnimal = { Name = "UnequipAnimal", Type = "Event" }, -- Client to server (animalId)
+		EquipBestAnimals = { Name = "EquipBestAnimals", Type = "Event" }, -- Client to server
+		UnequipAllAnimals = { Name = "UnequipAllAnimals", Type = "Event" } -- Client to server
+	},
+
+	Treadmill = {
+		RequestUpgrade = { Name = "RequestTreadmillUpgrade", Type = "Event" } -- Client to server
+	},
+
+	Base = {
+		RequestUpgrade = { Name = "RequestBaseUpgrade", Type = "Event" } -- Client to server
 	}
 }

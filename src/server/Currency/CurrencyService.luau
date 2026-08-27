@@ -39,6 +39,21 @@ local function SyncCashAttributes(player: Player, cash: BigNumber.BigNumber)
 	player:SetAttribute("CashExponent", cash.exponent)
 end
 
+-- Affordability check + deduction + attribute resync in one call - the
+-- reusable spend primitive any service should call instead of hand-rolling
+-- Get/Compare/Set/Sync.
+function CurrencyService.TrySpend(player: Player, cost: BigNumber.BigNumber): boolean
+	local currentCash = BigNumber.FromAny(DataManager.Get(player, "Cash"))
+	if not BigNumber.IsGreaterOrEqual(currentCash, cost) then
+		return false
+	end
+
+	local newCash = BigNumber.Subtract(currentCash, cost)
+	DataManager.Set(player, "Cash", newCash)
+	SyncCashAttributes(player, newCash)
+	return true
+end
+
 local function InitPlayerCash(player: Player)
 	DataManager.YieldUntilLoadedOrReleased(player)
 	if not player:IsDescendantOf(Players) then

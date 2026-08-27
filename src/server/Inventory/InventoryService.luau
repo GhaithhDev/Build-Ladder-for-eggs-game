@@ -150,6 +150,14 @@ end
 -- profile under InventoryAnimals keyed by a fresh id, and handed over as an
 -- equivalent Tool sharing that same id - same shape as GrantEgg.
 function InventoryService.GrantAnimal(player: Player, animalName: string, scale: number)
+	InventoryService.GrantAnimalWithId(player, HttpService:GenerateGUID(false), animalName, scale)
+end
+
+-- Same as GrantAnimal, but the caller supplies animalId instead of a fresh
+-- one being minted - used by AnimalsService.UnequipBaseAnimal so the id stays
+-- the same across the BaseAnimals -> InventoryAnimals round trip (a fresh id
+-- here would desync it from anything else still referencing the old one).
+function InventoryService.GrantAnimalWithId(player: Player, animalId: string, animalName: string, scale: number)
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if not backpack then
 		return
@@ -159,8 +167,6 @@ function InventoryService.GrantAnimal(player: Player, animalName: string, scale:
 	if not inventoryAnimals then
 		return -- profile isn't loaded (yet)
 	end
-
-	local animalId = HttpService:GenerateGUID(false)
 
 	local tool = CreateAnimalTool(animalName, scale, animalId)
 	if not tool then

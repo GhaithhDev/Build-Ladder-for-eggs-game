@@ -23,15 +23,35 @@ local function FindEmptyPlot(): Instance?
 	return nil
 end
 
-local function UpdatePlotBase(plotFolder: Instance, upgradeLevel: string): Model?
+local function GetOwnedPlotFolder(player: Player): Instance?
+	for _, plotFolder in plotSpawns:GetChildren() do
+		if plotFolder:GetAttribute(PlotConfig.OWNER_ATTRIBUTE) == player.UserId then
+			return plotFolder
+		end
+	end
+	return nil
+end
+
+local function GetPlotSpawnLocation(plotFolder: Instance): BasePart?
 	local plotNumber = PlotBaseSpawner.GetPlotNumber(plotFolder)
 	local spawnLocation = plotNumber and PlotBaseSpawner.GetSpawnLocation(plotNumber)
 	if not spawnLocation then
 		warn(("PlotAssignment: no spawn location found for '%s'"):format(plotFolder.Name))
-		return nil
 	end
+	return spawnLocation
+end
 
-	return PlotBaseSpawner.SpawnBase(plotFolder, spawnLocation, upgradeLevel)
+local function UpdatePlotBase(plotFolder: Instance, upgradeLevel: string): Model?
+	local spawnLocation = GetPlotSpawnLocation(plotFolder)
+	return spawnLocation and PlotBaseSpawner.SpawnBase(plotFolder, spawnLocation, upgradeLevel)
+end
+
+-- Live upgrade's twin of UpdatePlotBase: swaps only the base Model (via
+-- PlotBaseSpawner.SwapBaseModel) instead of clearing the whole plot folder -
+-- see that function's doc comment for why.
+local function SwapPlotBaseModel(plotFolder: Instance, upgradeLevel: string): Model?
+	local spawnLocation = GetPlotSpawnLocation(plotFolder)
+	return spawnLocation and PlotBaseSpawner.SwapBaseModel(plotFolder, spawnLocation, upgradeLevel)
 end
 
 local function SetupPlayerSign(base: Model, player: Player)
@@ -79,6 +99,29 @@ local function SpawnPlotNPCs(plotFolder: Instance, player: Player)
 	-- TODO: spawn plot NPCs (out of scope for now)
 end
 
+-- Every freshly-cloned base model comes with its own PlayerSign/PenDoor -
+-- needed after both a full assignment and a live upgrade's model swap, since
+-- either way the old base (and its sign/pen-door) was just destroyed.
+local function SetupNewBaseCosmetics(base: Model, player: Player)
+	SetupPlayerSign(base, player)
+	DestroyPenDoor(base)
+end
+
+-- Only used for a fresh assignment (join/rejoin), where the plot folder is
+-- genuinely empty (PlotBaseSpawner.SpawnBase cleared it, or ReleasePlot did
+-- on the previous owner's way out) - BaseAnimals/GrowingEggs have nothing to
+-- restore from until this runs once.
+local function SetupOwnedBase(plotFolder: Instance, player: Player, upgradeLevel: string)
+	local base = UpdatePlotBase(plotFolder, upgradeLevel)
+	if base then
+		SetupNewBaseCosmetics(base, player)
+	end
+
+	SpawnPlotNPCs(plotFolder, player)
+	GrowingEggsService.RestoreGrowingEggs(plotFolder, player)
+	AnimalsService.RestoreBaseAnimals(plotFolder, player)
+end
+
 function PlotAssignment.AssignPlot(player: Player)
 	local plotFolder = FindEmptyPlot()
 	if not plotFolder then
@@ -94,16 +137,26 @@ function PlotAssignment.AssignPlot(player: Player)
 		return
 	end
 
-	local upgradeLevel = DataManager.Get(player, "PlotUpgrade")
-	local base = UpdatePlotBase(plotFolder, tostring(upgradeLevel))
-	if base then
-		SetupPlayerSign(base, player)
-		DestroyPenDoor(base)
+	local baseLevel = DataManager.Get(player, "BaseLevel")
+	SetupOwnedBase(plotFolder, player, tostring(baseLevel))
+end
+
+-- Called by PlotUpgradeService after a successful base-level upgrade, so the
+-- new level's model reflects PlayerData.BaseLevel immediately, without
+-- requiring a rejoin. Only the base Model itself is swapped (SwapPlotBaseModel) -
+-- BaseAnimals/GrowingEggs/HatchShowcase are siblings of the base, not children
+-- of it, and an upgrade doesn't move or despawn anything placed there, so
+-- there's nothing to restore.
+function PlotAssignment.RefreshPlotBase(player: Player)
+	local plotFolder = GetOwnedPlotFolder(player)
+	if not plotFolder then
+		return
 	end
 
-	SpawnPlotNPCs(plotFolder, player)
-	GrowingEggsService.RestoreGrowingEggs(plotFolder, player)
-	AnimalsService.RestoreBaseAnimals(plotFolder, player)
+	local base = SwapPlotBaseModel(plotFolder, tostring(DataManager.Get(player, "BaseLevel")))
+	if base then
+		SetupNewBaseCosmetics(base, player)
+	end
 end
 
 function PlotAssignment.ReleasePlot(player: Player)

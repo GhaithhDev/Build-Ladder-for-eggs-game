@@ -1,13 +1,17 @@
 local BigNumber = require(game.ReplicatedStorage.Shared.Modules.BigNumber)
 
 local Template = {
-	Cash = BigNumber.Zero(),
-	PlotUpgrade = 1,
-	
+	Cash = BigNumber.New( 100_000_000),
+
 	InventoryEggs = {},
 	GrowingEggs = {},
 	InventoryAnimals = {},
-	BaseAnimals = {}
+	BaseAnimals = {},
+
+	TreadmillLevel = 1,
+	BaseLevel = 1,
+
+	Speed = 1
 }
 
 return Template

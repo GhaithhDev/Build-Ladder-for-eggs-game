@@ -60,14 +60,16 @@ function PopupController.Open(frame: Frame)
 	cancelTweens(frame)
 
 	local restingPosition = PopupController.restingPositions[frame]
-	frame.Position = restingPosition - BOUNCE_OFFSET
+	local startPositionOverwrite = frame:GetAttribute("ClosePosition")
+	frame.Position = startPositionOverwrite and startPositionOverwrite or restingPosition - BOUNCE_OFFSET
 	frame.Visible = true
 	SoundUtils.PlayLocalSound(SoundService.SFX.PopupOpen)
 
+	local overwriteOpenPosition = frame:GetAttribute("OpenPosition")
 	local bounceTween = TweenService:Create(
 		frame,
 		TweenInfo.new(BOUNCE_IN_TIME, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ Position = restingPosition }
+		{ Position = overwriteOpenPosition and overwriteOpenPosition or restingPosition }
 	)
 	bounceTween:Play()
 
@@ -91,10 +93,11 @@ function PopupController.Close(frame: Frame)
 	local restingPosition = PopupController.restingPositions[frame]
 	SoundUtils.PlayLocalSound(SoundService.SFX.PopupClose)
 
+	local overWriteSpawnPosition = frame:GetAttribute("ClosePosition")
 	local bounceTween = TweenService:Create(
 		frame,
 		TweenInfo.new(BOUNCE_OUT_TIME, Enum.EasingStyle.Back, Enum.EasingDirection.In),
-		{ Position = restingPosition - BOUNCE_OFFSET }
+		{ Position = overWriteSpawnPosition and overWriteSpawnPosition or restingPosition - BOUNCE_OFFSET }
 	)
 	bounceTween.Completed:Once(function()
 		frame.Visible = false
@@ -241,7 +244,7 @@ function PopupController.Init()
 	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
 	local mainGui = playerGui:WaitForChild("Main")
 
-	for _, frame in mainGui:GetChildren() do
+	for _, frame in mainGui:WaitForChild("Frames"):GetChildren() do
 		if not frame:IsA("Frame") then continue end
 
 		local closeButton = frame:FindFirstChild("CloseButton")
@@ -257,6 +260,7 @@ function PopupController.Init()
 		end
 
 		registerPopup(frame, closeInstance, icon)
+		print("registed frame",frame)
 	end
 
 	startProximityTriggers(mainGui)

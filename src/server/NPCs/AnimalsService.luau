@@ -25,6 +25,7 @@ local PathfindingAgent = require(script.Parent.PathfindingAgent)
 
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
+local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -56,6 +57,13 @@ type BaseAnimalData = {
 }
 
 local AnimalsService = {}
+
+-- Populated by SpawnBaseAnimal (via PathfindingAgent.SpawnNPC's opts.registry)
+-- so UnequipBaseAnimal/DespawnBaseAnimalModel can look up a running animal's
+-- state and despawn it properly (PathfindingAgent.DespawnNPC) instead of a
+-- bare model:Destroy(), which would leave RunLoop's Trove connections dangling
+-- until the loop notices model.Parent == nil on its next tick.
+local baseAnimalStates: { [Model]: any } = {}
 
 local function GetBase(plotFolder: Instance): Model?
 	return plotFolder:FindFirstChildWhichIsA("Model")
@@ -92,6 +100,38 @@ local function FindOwnedPlotFolder(player: Player): Instance?
 		end
 	end
 	return nil
+end
+
+local function CountBaseAnimals(baseAnimals): number
+	local count = 0
+	for _ in baseAnimals do
+		count += 1
+	end
+	return count
+end
+
+local function GetBaseCapacity(player: Player): number?
+	local level = DataManager.Get(player, "BaseLevel") or 1
+	local levelConfig = BaseUpgradesConfig.Levels[level]
+	return levelConfig and levelConfig.AnimalCapacity
+end
+
+local function FindBaseAnimalModel(plotFolder: Instance, animalId: string): Model?
+	for _, model in GetBaseAnimalsFolder(plotFolder):GetChildren() do
+		if model:GetAttribute("AnimalId") == animalId then
+			return model :: Model
+		end
+	end
+	return nil
+end
+
+local function DespawnBaseAnimalModel(model: Model)
+	local state = baseAnimalStates[model]
+	if state then
+		PathfindingAgent.DespawnNPC(state, baseAnimalStates)
+	else
+		model:Destroy()
+	end
 end
 
 local function GetRig(player: Player): Model?
@@ -360,6 +400,7 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, animalId: string, 
 		name = data.AnimalName,
 		parent = GetBaseAnimalsFolder(plotFolder),
 		agentParams = agentParams,
+		registry = baseAnimalStates,
 	})
 
 	model:SetAttribute("AnimalId", animalId)
@@ -535,14 +576,19 @@ function AnimalsService.ValidatePlaceAnimal(player: Player, clickedPosition: Vec
 		return -- outside the base, or too close to its edge
 	end
 
-	local removed = InventoryService.RemoveAnimal(player, animalId)
-	if not removed then
-		return -- stale tool / already placed elsewhere
-	end
-
 	local baseAnimals = DataManager.Get(player, "BaseAnimals")
 	if not baseAnimals then
 		return
+	end
+
+	local capacity = GetBaseCapacity(player)
+	if capacity and CountBaseAnimals(baseAnimals) >= capacity then
+		return -- base is full
+	end
+
+	local removed = InventoryService.RemoveAnimal(player, animalId)
+	if not removed then
+		return -- stale tool / already placed elsewhere
 	end
 
 	local offset = base.PrimaryPart.Position - position
@@ -569,8 +615,138 @@ function AnimalsService.RestoreBaseAnimals(plotFolder: Instance, player: Player)
 	end
 end
 
+-- UI-driven twin of ValidatePlaceAnimal: same InventoryAnimals -> BaseAnimals
+-- transfer, but there's no clicked position to place at (the request comes
+-- from the EquipAnimals UI, not an in-world click), so the spot is picked the
+-- same way the wander FSM already does via PickWanderTarget - a uniform
+-- random, ground-snapped point inside the base's own bounding box.
+function AnimalsService.EquipAnimalFromInventory(player: Player, animalId: string)
+	local plotFolder = FindOwnedPlotFolder(player)
+	local base = plotFolder and GetBase(plotFolder)
+	if not (plotFolder and base and base.PrimaryPart) then
+		return
+	end
+
+	local baseAnimals = DataManager.Get(player, "BaseAnimals")
+	if not baseAnimals then
+		return
+	end
+
+	local capacity = GetBaseCapacity(player)
+	if capacity and CountBaseAnimals(baseAnimals) >= capacity then
+		return -- base is full
+	end
+
+	local removed = InventoryService.RemoveAnimal(player, animalId)
+	if not removed then
+		return -- stale id / already placed elsewhere
+	end
+
+	-- nil excludeModel: SnapToGround's FilterDescendantsInstances = {nil} is
+	-- effectively empty, i.e. "exclude nothing" - correct here since (unlike
+	-- the wander loop) there's no NPC model yet to avoid self-hitting.
+	local position = PickWanderTarget(base, nil :: any, base.PrimaryPart.Position)
+	local offset = base.PrimaryPart.Position - position
+	local data: BaseAnimalData = {
+		AnimalName = removed.AnimalName,
+		Scale = removed.Scale,
+		Offset = { X = offset.X, Y = offset.Y, Z = offset.Z },
+	}
+	baseAnimals[animalId] = data
+
+	AnimalsService.SpawnBaseAnimal(plotFolder, animalId, data)
+end
+
+-- Mirror of EquipAnimalFromInventory: moves one animal back out of the base -
+-- despawns its wandering NPC (via DespawnBaseAnimalModel) and re-grants it as
+-- an inventory Tool with the same animalId (InventoryService.GrantAnimalWithId).
+function AnimalsService.UnequipBaseAnimal(player: Player, animalId: string)
+	local plotFolder = FindOwnedPlotFolder(player)
+	if not plotFolder then
+		return
+	end
+
+	local baseAnimals = DataManager.Get(player, "BaseAnimals")
+	local data = baseAnimals and baseAnimals[animalId]
+	if not data then
+		return
+	end
+
+	baseAnimals[animalId] = nil
+
+	local model = FindBaseAnimalModel(plotFolder, animalId)
+	if model then
+		DespawnBaseAnimalModel(model)
+	end
+
+	InventoryService.GrantAnimalWithId(player, animalId, data.AnimalName, data.Scale)
+end
+
+-- "Unequip All" button: snapshots BaseAnimals' keys first since
+-- UnequipBaseAnimal mutates that same table on every call.
+function AnimalsService.UnequipAllBaseAnimals(player: Player)
+	local baseAnimals = DataManager.Get(player, "BaseAnimals")
+	if not baseAnimals then
+		return
+	end
+
+	local ids = {}
+	for animalId in baseAnimals do
+		table.insert(ids, animalId)
+	end
+
+	for _, animalId in ids do
+		AnimalsService.UnequipBaseAnimal(player, animalId)
+	end
+end
+
+-- "Equip Best" button: ranks InventoryAnimals by AnimalsConfig's
+-- MoneyPerSecond (highest first) and equips down the list until the base's
+-- capacity for the player's current BaseLevel is reached.
+function AnimalsService.EquipBestAnimals(player: Player)
+	local baseAnimals = DataManager.Get(player, "BaseAnimals")
+	local inventoryAnimals = DataManager.Get(player, "InventoryAnimals")
+	local capacity = GetBaseCapacity(player)
+	if not (baseAnimals and inventoryAnimals and capacity) then
+		return
+	end
+
+	local candidates = {}
+	for animalId, data in inventoryAnimals do
+		local petConfig = AnimalsConfig.Pets[data.AnimalName]
+		table.insert(candidates, { Id = animalId, MoneyPerSecond = petConfig and petConfig.MoneyPerSecond or 0 })
+	end
+	table.sort(candidates, function(a, b)
+		return a.MoneyPerSecond > b.MoneyPerSecond
+	end)
+
+	for _, candidate in candidates do
+		if CountBaseAnimals(baseAnimals) >= capacity then
+			break
+		end
+		AnimalsService.EquipAnimalFromInventory(player, candidate.Id)
+	end
+end
+
 function AnimalsService.Start(Services)
 	Net:Connect(RemoteConfig.Animals.PlaceAnimal.Name, AnimalsService.ValidatePlaceAnimal)
+
+	Net:Connect(RemoteConfig.Animals.EquipAnimal.Name, function(player: Player, animalId)
+		if typeof(animalId) ~= "string" then
+			return
+		end
+		AnimalsService.EquipAnimalFromInventory(player, animalId)
+	end)
+
+	Net:Connect(RemoteConfig.Animals.UnequipAnimal.Name, function(player: Player, animalId)
+		if typeof(animalId) ~= "string" then
+			return
+		end
+		AnimalsService.UnequipBaseAnimal(player, animalId)
+	end)
+
+	Net:Connect(RemoteConfig.Animals.EquipBestAnimals.Name, AnimalsService.EquipBestAnimals)
+	Net:Connect(RemoteConfig.Animals.UnequipAllAnimals.Name, AnimalsService.UnequipAllBaseAnimals)
 end
 
 return AnimalsService

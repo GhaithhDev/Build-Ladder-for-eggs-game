@@ -1,3 +1,6 @@
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
 local ModelUtils = {}
 
 function ModelUtils.GetModelBottom(model: Model)
@@ -30,6 +33,85 @@ end
 -- differently-shaped model's size (see AnimalsService.ComputeAnimalScale).
 function ModelUtils.GetOverallSize(size: Vector3): number
 	return (size.X * size.Y * size.Z) ^ (1 / 3)
+end
+
+-- Drives `model`'s pivot from its current CFrame to `targetCFrame` over
+-- `duration` seconds via RunService.Heartbeat, using CFrame:Lerp (correct
+-- position lerp + rotation slerp) with TweenService:GetValue purely for the
+-- easing curve - PivotTo has to be called every frame, so this can't just be
+-- a TweenService:Create the way tweening a BasePart's own CFrame can.
+-- Auto-cancels if the model is destroyed mid-tween. Returns the connection
+-- so the caller can disconnect early if needed.
+function ModelUtils.TweenPivot(
+	model: Model,
+	targetCFrame: CFrame,
+	duration: number,
+	easingStyle: Enum.EasingStyle,
+	easingDirection: Enum.EasingDirection,
+	onComplete: (() -> ())?
+): RBXScriptConnection
+	local startCFrame = model:GetPivot()
+	local elapsed = 0
+	local connection: RBXScriptConnection
+	connection = RunService.Heartbeat:Connect(function(deltaTime: number)
+		if not model.Parent then
+			connection:Disconnect()
+			return
+		end
+
+		elapsed += deltaTime
+		local alpha = math.clamp(elapsed / duration, 0, 1)
+		local easedAlpha = TweenService:GetValue(alpha, easingStyle, easingDirection)
+		model:PivotTo(startCFrame:Lerp(targetCFrame, easedAlpha))
+
+		if alpha >= 1 then
+			connection:Disconnect()
+			if onComplete then
+				onComplete()
+			end
+		end
+	end)
+	return connection
+end
+
+-- Drives `model`'s Scale from its current value to `targetScale` over
+-- `duration` seconds via RunService.Heartbeat, calling Model:ScaleTo every
+-- frame - Model.Scale isn't a TweenService-supported property (a
+-- TweenService:Create to it silently no-ops), so this has to be driven
+-- manually the same way TweenPivot is, again using TweenService:GetValue
+-- purely for the easing curve. Auto-cancels if the model is destroyed
+-- mid-tween. Returns the connection so the caller can disconnect early if
+-- needed.
+function ModelUtils.TweenScale(
+	model: Model,
+	targetScale: number,
+	duration: number,
+	easingStyle: Enum.EasingStyle,
+	easingDirection: Enum.EasingDirection,
+	onComplete: (() -> ())?
+): RBXScriptConnection
+	local startScale = model:GetScale()
+	local elapsed = 0
+	local connection: RBXScriptConnection
+	connection = RunService.Heartbeat:Connect(function(deltaTime: number)
+		if not model.Parent then
+			connection:Disconnect()
+			return
+		end
+
+		elapsed += deltaTime
+		local alpha = math.clamp(elapsed / duration, 0, 1)
+		local easedAlpha = TweenService:GetValue(alpha, easingStyle, easingDirection)
+		model:ScaleTo(startScale + (targetScale - startScale) * easedAlpha)
+
+		if alpha >= 1 then
+			connection:Disconnect()
+			if onComplete then
+				onComplete()
+			end
+		end
+	end)
+	return connection
 end
 
 return ModelUtils

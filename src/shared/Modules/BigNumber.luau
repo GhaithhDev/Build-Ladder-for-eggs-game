@@ -78,8 +78,47 @@ function BigNumber.Add(a: BigNumber, b: BigNumber): BigNumber
 	return BigNumber.FromParts(bigger.mantissa + alignedMantissa, bigger.exponent)
 end
 
--- Compact display string: plain integer under 1000, then K/M/B/T/... suffixes (2
--- decimal places), falling back to scientific notation once the suffix table runs out.
+function BigNumber.Subtract(a: BigNumber, b: BigNumber): BigNumber
+	if b.mantissa == 0 then
+		return a
+	end
+	return BigNumber.Add(a, { mantissa = -b.mantissa, exponent = b.exponent })
+end
+
+-- Assumes both inputs are non-negative (true for every BigNumber this codebase
+-- produces - Cash and upgrade costs never go negative).
+function BigNumber.IsGreaterOrEqual(a: BigNumber, b: BigNumber): boolean
+	if a.mantissa == 0 then
+		return b.mantissa <= 0
+	end
+	if b.mantissa == 0 then
+		return true
+	end
+	if a.exponent ~= b.exponent then
+		return a.exponent > b.exponent
+	end
+	return a.mantissa >= b.mantissa
+end
+
+-- Truncates (never rounds up) to at most 2 decimal places and trims trailing
+-- zeros - e.g. 1.455 -> "1.45", 1.4 -> "1.4", 2.0 -> "2". Goes through a
+-- %.6f string first rather than math.floor(value * 100) / 100: 1.4 itself
+-- isn't exactly representable as a double (it's ~1.39999999999999991...), so
+-- multiplying by 100 and flooring can undershoot to "1.39" - formatting to 6
+-- decimals first lets the C library's correct rounding recover the intended
+-- value before we truncate the string.
+local function FormatTruncated(value: number): string
+	local integerPart, decimalPart = string.format("%.6f", value):match("^(-?%d+)%.(%d+)$")
+	decimalPart = decimalPart:sub(1, 2):gsub("0+$", "")
+	if decimalPart == "" then
+		return integerPart
+	end
+	return `{integerPart}.{decimalPart}`
+end
+
+-- Compact display string: plain integer under 1000, then K/M/B/T/... suffixes
+-- (up to 2 decimal places, trailing zeros trimmed), falling back to
+-- scientific notation once the suffix table runs out.
 function BigNumber.Format(n: BigNumber): string
 	if n.exponent < 3 then
 		return tostring(math.floor(n.mantissa * (10 ^ n.exponent)))
@@ -88,10 +127,10 @@ function BigNumber.Format(n: BigNumber): string
 	local suffixIndex = math.floor(n.exponent / 3)
 	if suffixIndex <= #SUFFIXES then
 		local scaledMantissa = n.mantissa * (10 ^ (n.exponent % 3))
-		return string.format("%.2f%s", scaledMantissa, SUFFIXES[suffixIndex])
+		return FormatTruncated(scaledMantissa) .. SUFFIXES[suffixIndex]
 	end
 
-	return string.format("%.2fe%d", n.mantissa, n.exponent)
+	return `{FormatTruncated(n.mantissa)}e{n.exponent}`
 end
 
 return BigNumber
