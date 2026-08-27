@@ -12,8 +12,9 @@
 	uses for BaseAnimals, and GrowingEggGuiController already uses for the
 	countdown billboard above each egg.
 
-	SkipTime (per-egg) and GrowAllEggs (header) are dev-product buttons, left
-	unwired until the monetization layer is wired up.
+	SkipTime (per-egg) and GrowAllEggs (header) prompt the GrowOneEgg/GrowAllEggs
+	dev products (see GrowingEggsService.RequestSkipEggGrowth/RequestGrowAllEggs) -
+	the actual skip only happens once MonetizationService confirms the purchase.
 ]]
 
 --//Services
@@ -94,6 +95,14 @@ local function AddEggCard(eggModel: Instance)
 			trackedGrowingCards[eggModel] = { fill = fill :: Frame, timeLabel = timeLabel :: TextLabel }
 		end
 
+		local skipFrame = card:FindFirstChild("SkipTime")
+		local skipButton = skipFrame and skipFrame:FindFirstChildOfClass("TextButton")
+		if skipButton then
+			skipButton.Activated:Connect(function()
+				Net:RemoteEvent(RemoteConfig.Eggs.RequestSkipEggGrowth.Name):FireServer(eggId)
+			end)
+		end
+
 		-- Growing -> Ready transition: HatchPrompt only ever appears once the
 		-- egg is fully grown (see GrowingEggsService.UpdateGrowingEgg), so this
 		-- fires exactly once per egg's lifecycle.
@@ -159,6 +168,15 @@ local function BuildUI(mainFrames: Instance)
 	local listLayout = activeEggsList:WaitForChild("UIListLayout")
 	growingEggTemplate = listLayout:WaitForChild("GrowingEggTemplate") :: Frame
 	readyEggTemplate = listLayout:WaitForChild("ReadytoHatchEggTemplate") :: Frame
+
+	local header = growingEggsFrame:WaitForChild("Header")
+	local growAllFrame = header:FindFirstChild("GrowAllEggs")
+	local growAllButton = growAllFrame and growAllFrame:FindFirstChildOfClass("TextButton")
+	if growAllButton then
+		growAllButton.Activated:Connect(function()
+			Net:RemoteEvent(RemoteConfig.Eggs.RequestGrowAllEggs.Name):FireServer()
+		end)
+	end
 end
 
 local function UpdateCountdowns()

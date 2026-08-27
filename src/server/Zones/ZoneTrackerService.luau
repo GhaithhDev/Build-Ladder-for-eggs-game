@@ -40,6 +40,19 @@ local function ClaimCarriedEggIfAny(player: Player, rig: Model)
 	InventoryService.GrantEgg(player, eggName, eggScale)
 end
 
+-- Snapshot of every player currently tracked as being in `zoneName` - used by
+-- NestResetService to find who needs pulling back across the border when a
+-- night event starts.
+function ZoneTrackerService.GetPlayersInZone(zoneName: string): { Player }
+	local players = {}
+	for player, zone in playerZones do
+		if zone == zoneName then
+			table.insert(players, player)
+		end
+	end
+	return players
+end
+
 function ZoneTrackerService.Start(Services)
 	local borderPart = workspace.Functional.ZoneBorders:WaitForChild("AnimalsBasesAreas") :: BasePart
 

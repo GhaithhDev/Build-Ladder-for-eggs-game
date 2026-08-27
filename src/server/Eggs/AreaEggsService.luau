@@ -191,6 +191,23 @@ function AreaEggsService.RestockNest(area: string, nestSlotIndex: number?, eggNa
     slot.eggModel = eggModel
 end
 
+-- Clears every nest on the map (destroying whatever egg each one currently
+-- holds, if any) and repopulates all of them fresh - the "as if the server
+-- just started" reset NestResetService runs on its periodic night event.
+function AreaEggsService.ResetAllNests()
+    SpawnEggsInAllAreas()
+end
+
+-- Destroys every egg currently lying dropped in the wild (voluntarily dropped
+-- or force-dropped by a guard catch) - these sit outside any nest Model, so
+-- ResetAllNests/ClearEggsInAllAreas never touches them on its own.
+function AreaEggsService.ClearDroppedEggs()
+    for eggModel in AreaEggsService.DroppedEggs do
+        eggModel:Destroy()
+    end
+    table.clear(AreaEggsService.DroppedEggs)
+end
+
 function AreaEggsService.Start(Services)
     SpawnsEggsService = Services.SpawnsEggsService
     AreaEndAtFolder = workspace.Functional.AreaEndAt
