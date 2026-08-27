@@ -74,6 +74,15 @@ local function GetGrowingEggsFolder(plotFolder: Instance): Folder
 	return folder :: Folder
 end
 
+local function FindGrowingEggModel(growingEggsFolder: Instance, eggId: string): Model?
+	for _, eggModel in growingEggsFolder:GetChildren() do
+		if eggModel:GetAttribute("EggId") == eggId then
+			return eggModel :: Model
+		end
+	end
+	return nil
+end
+
 -- Is `position` inside `base`'s bounding box, kept back from the edge by
 -- GrowingEggsConfig.EDGE_PADDING (X/Z only - placement is always
 -- ground-snapped, see SnapToGround).
@@ -575,6 +584,25 @@ local function PlayHatchSequence(eggModel: Model, plotFolder: Instance, player: 
 	end)
 end
 
+-- Shared by the world ProximityPrompt's Triggered handler and the UI-driven
+-- HatchEgg remote, so both paths get the exact same guards: refuses a second
+-- concurrent trigger (IsHatching) and a stale trigger from before the plot
+-- changed hands, then destroys the prompt (if any) before actually starting
+-- the hatch sequence.
+local function TryStartHatch(eggModel: Model, plotFolder: Instance, player: Player, prompt: ProximityPrompt?)
+	if eggModel:GetAttribute("IsHatching") then
+		return -- already hatching (race between two rapid triggers)
+	end
+	if plotFolder:GetAttribute(PlotConfig.OWNER_ATTRIBUTE) ~= player.UserId then
+		return -- plot changed owner since the prompt/card was created
+	end
+
+	if prompt then
+		prompt:Destroy()
+	end
+	PlayHatchSequence(eggModel, plotFolder, player)
+end
+
 -- "It's ready - come hatch it": mirrors AddCarryPrompt's convention
 -- (SpawnsEggsService.luau), but triggers PlayHatchSequence and destroys
 -- itself immediately on first valid trigger so a second in-flight Triggered
@@ -596,15 +624,7 @@ local function AddHatchPrompt(eggModel: Model, plotFolder: Instance)
 
 	local hatchPromptTrove = Trove.new()
 	hatchPromptTrove:Add(prompt.Triggered:Connect(function(player: Player)
-		if eggModel:GetAttribute("IsHatching") then
-			return -- already hatching (race between two rapid triggers)
-		end
-		if plotFolder:GetAttribute(PlotConfig.OWNER_ATTRIBUTE) ~= player.UserId then
-			return -- plot changed owner since the prompt was created
-		end
-
-		prompt:Destroy()
-		PlayHatchSequence(eggModel, plotFolder, player)
+		TryStartHatch(eggModel, plotFolder, player, prompt)
 	end))
 
 	local function clearPromptTrove()
@@ -812,6 +832,30 @@ local function UpdateGrowingEgg(eggModel: Model, plotFolder: Instance)
 	end
 end
 
+-- UI-driven twin of AddHatchPrompt's Triggered handler: hatches an egg by id
+-- instead of by ProximityPrompt hit-test. Readiness is checked the same way
+-- the world prompt signals it - a HatchPrompt only exists once the egg is
+-- fully grown - so there's no need to duplicate the growth-step math here.
+function GrowingEggsService.ValidateHatchEgg(player: Player, eggId: string)
+	if typeof(eggId) ~= "string" then
+		return
+	end
+
+	local plotFolder = FindOwnedPlotFolder(player)
+	local growingEggsFolder = plotFolder and plotFolder:FindFirstChild("GrowingEggs")
+	local eggModel = growingEggsFolder and FindGrowingEggModel(growingEggsFolder, eggId)
+	if not (plotFolder and eggModel) then
+		return
+	end
+
+	local prompt = eggModel.PrimaryPart:FindFirstChild("HatchPrompt") :: ProximityPrompt?
+	if not prompt then
+		return -- not ready yet
+	end
+
+	TryStartHatch(eggModel, plotFolder, player, prompt)
+end
+
 local function StartGrowthLoop()
 	task.spawn(function()
 		while true do
@@ -833,6 +877,7 @@ end
 
 function GrowingEggsService.Start(Services)
 	Net:Connect(RemoteConfig.Eggs.PlaceEgg.Name, ValidatePlaceEgg)
+	Net:Connect(RemoteConfig.Eggs.HatchEgg.Name, GrowingEggsService.ValidateHatchEgg)
 	StartGrowthLoop()
 end
 

@@ -31,7 +31,8 @@ return {
 	Eggs = {
 		CarryEgg = { Name = "CarryEgg", Type = "Event"}, -- Client to server
 		DropEgg = { Name = "DropEgg", Type = "Event" }, -- Client to server
-		PlaceEgg = { Name = "PlaceEgg", Type = "Event" } -- Client to server
+		PlaceEgg = { Name = "PlaceEgg", Type = "Event" }, -- Client to server
+		HatchEgg = { Name = "HatchEgg", Type = "Event" } -- Client to server (eggId)
 	},
 
 	Animals = {

@@ -1,0 +1,221 @@
+--[[
+	GrowingEggsController
+
+	Drives Main.Frames.GrowingEggs: lists every egg growing in the local
+	player's own base and lets ready ones be hatched from the UI instead of
+	only via the world ProximityPrompt.
+
+	PlayerData.GrowingEggs never replicates to the client (Manager.SyncToClient
+	skips table values), so the list is derived from the real Instances that
+	already replicate: the owned plot's GrowingEggs folder (EggId/StartTime/
+	ReadyTime attributes per model) - same convention EquipAnimalsController
+	uses for BaseAnimals, and GrowingEggGuiController already uses for the
+	countdown billboard above each egg.
+
+	SkipTime (per-egg) and GrowAllEggs (header) are dev-product buttons, left
+	unwired until the monetization layer is wired up.
+]]
+
+--//Services
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+--//Configs
+local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
+local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
+local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+
+--//Packages
+local Net = require(ReplicatedStorage.Shared.Packages.Net)
+
+local localPlayer = Players.LocalPlayer
+
+local GrowingEggsController = {}
+
+local activeEggsList: ScrollingFrame
+local growingEggTemplate: Frame
+local readyEggTemplate: Frame
+
+local eggCards: { [Model]: Frame } = {}
+local trackedGrowingCards: { [Model]: { fill: Frame, timeLabel: TextLabel } } = {}
+local ownedPlotFolder: Instance? = nil
+
+local function FormatCountdown(secondsLeft: number): string
+	if secondsLeft <= 0 then
+		return "Ready!"
+	end
+	return `{math.ceil(secondsLeft)}s`
+end
+
+local function IsEggReady(eggModel: Model): boolean
+	return eggModel.PrimaryPart and eggModel.PrimaryPart:FindFirstChild("HatchPrompt") ~= nil
+end
+
+local function DestroyCard(eggModel: Model)
+	local card = eggCards[eggModel]
+	if card then
+		card:Destroy()
+		eggCards[eggModel] = nil
+	end
+	trackedGrowingCards[eggModel] = nil
+end
+
+local function AddEggCard(eggModel: Instance)
+	if eggCards[eggModel] then
+		return
+	end
+
+	local eggId = eggModel:GetAttribute("EggId")
+	if typeof(eggId) ~= "string" then
+		return
+	end
+
+	local isReady = IsEggReady(eggModel :: Model)
+	local template = if isReady then readyEggTemplate else growingEggTemplate
+	local card = template:Clone()
+	card.Name = eggId
+	card.Visible = true
+
+	if isReady then
+		local hatchFrame = card:FindFirstChild("HatchEggs")
+		local hatchButton = hatchFrame and hatchFrame:FindFirstChildOfClass("TextButton")
+		if hatchButton then
+			hatchButton.Activated:Connect(function()
+				print("requesting to hatch egg with egg id: " .. eggId)
+				Net:RemoteEvent(RemoteConfig.Eggs.HatchEgg.Name):FireServer(eggId)
+			end)
+		end
+	else
+		local barFrame = card:FindFirstChild("BarFrame")
+		local fill = barFrame and barFrame:FindFirstChild("Fill")
+		local timeLabel = barFrame and barFrame:FindFirstChild("TextLabel")
+		if fill and timeLabel then
+			trackedGrowingCards[eggModel] = { fill = fill :: Frame, timeLabel = timeLabel :: TextLabel }
+		end
+
+		-- Growing -> Ready transition: HatchPrompt only ever appears once the
+		-- egg is fully grown (see GrowingEggsService.UpdateGrowingEgg), so this
+		-- fires exactly once per egg's lifecycle.
+		local addedConnection: RBXScriptConnection
+		addedConnection = eggModel.DescendantAdded:Connect(function(child: Instance)
+			if child.Name ~= "HatchPrompt" then
+				return
+			end
+			addedConnection:Disconnect()
+			DestroyCard(eggModel :: Model)
+			AddEggCard(eggModel)
+		end)
+	end
+
+	card.Parent = activeEggsList
+	eggCards[eggModel :: Model] = card
+end
+
+local function RemoveEggCard(eggModel: Instance)
+	DestroyCard(eggModel :: Model)
+end
+
+local function ClearEggCards()
+	for eggModel in eggCards do
+		DestroyCard(eggModel)
+	end
+end
+
+-- GrowingEggs is created lazily (only once the player places their first
+-- egg), so this has to also run if/when it first shows up under the owned
+-- plot, not just once at setup - see WatchOwnedPlot below.
+local function HookGrowingEggsFolder(folder: Instance)
+	ClearEggCards()
+	for _, eggModel in folder:GetChildren() do
+		AddEggCard(eggModel)
+	end
+	folder.ChildAdded:Connect(AddEggCard)
+	folder.ChildRemoved:Connect(RemoveEggCard)
+end
+
+local function WatchOwnedPlot(plotFolder: Instance)
+	local existing = plotFolder:FindFirstChild("GrowingEggs")
+	if existing then
+		HookGrowingEggsFolder(existing)
+	end
+
+	plotFolder.ChildAdded:Connect(function(child: Instance)
+		if child.Name == "GrowingEggs" then
+			HookGrowingEggsFolder(child)
+		end
+	end)
+	plotFolder.ChildRemoved:Connect(function(child: Instance)
+		if child.Name == "GrowingEggs" then
+			ClearEggCards()
+		end
+	end)
+end
+
+local function BuildUI(mainFrames: Instance)
+	local growingEggsFrame = mainFrames:WaitForChild("GrowingEggs") :: Frame
+	activeEggsList = growingEggsFrame:WaitForChild("ActiveEggs") :: ScrollingFrame
+
+	local listLayout = activeEggsList:WaitForChild("UIListLayout")
+	growingEggTemplate = listLayout:WaitForChild("GrowingEggTemplate") :: Frame
+	readyEggTemplate = listLayout:WaitForChild("ReadytoHatchEggTemplate") :: Frame
+end
+
+local function UpdateCountdowns()
+	local now = Workspace:GetServerTimeNow()
+	for eggModel, refs in trackedGrowingCards do
+		if not eggModel.Parent then
+			trackedGrowingCards[eggModel] = nil
+			continue
+		end
+
+		local startTime = eggModel:GetAttribute("StartTime")
+		local readyTime = eggModel:GetAttribute("ReadyTime")
+		if not (startTime and readyTime) then
+			continue
+		end
+
+		local fraction = if readyTime > startTime
+			then math.clamp((now - startTime) / (readyTime - startTime), 0, 1)
+			else 1
+		refs.fill.Size = UDim2.new(fraction, 0, 1, 0)
+		refs.timeLabel.Text = FormatCountdown(readyTime - now)
+	end
+end
+
+function GrowingEggsController.Start()
+	local playerGui = localPlayer:WaitForChild("PlayerGui")
+	local mainFrames = playerGui:WaitForChild("Main"):WaitForChild("Frames")
+	BuildUI(mainFrames)
+
+	local plotsFolder = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):WaitForChild("Plots")
+
+	local function ListenToPlot(plotFolder: Instance)
+		local function Refresh()
+			if plotFolder:GetAttribute(PlotConfig.OWNER_ATTRIBUTE) ~= localPlayer.UserId then
+				return
+			end
+			if ownedPlotFolder == plotFolder then
+				return -- already watching this plot
+			end
+			ownedPlotFolder = plotFolder
+			WatchOwnedPlot(plotFolder)
+		end
+		Refresh()
+		plotFolder:GetAttributeChangedSignal(PlotConfig.OWNER_ATTRIBUTE):Connect(Refresh)
+	end
+
+	for _, plotFolder in plotsFolder:GetChildren() do
+		ListenToPlot(plotFolder)
+	end
+	plotsFolder.ChildAdded:Connect(ListenToPlot)
+
+	task.spawn(function()
+		while true do
+			task.wait(GrowingEggsConfig.GUI_REFRESH_INTERVAL)
+			UpdateCountdowns()
+		end
+	end)
+end
+
+return GrowingEggsController

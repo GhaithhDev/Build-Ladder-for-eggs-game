@@ -73,14 +73,20 @@ function PopupController.Open(frame: Frame)
 	)
 	bounceTween:Play()
 
+	
 	local blurTween = TweenService:Create(
 		blur,
 		TweenInfo.new(BLUR_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		{ Size = BLUR_SIZE }
 	)
-	blurTween:Play()
 
-	activeTweens[frame] = { bounceTween, blurTween }
+	local applyBlur = not frame:GetAttribute("NoBlur")
+	if applyBlur then
+		blurTween:Play()
+	end
+	
+
+	activeTweens[frame] = { bounceTween, applyBlur and blurTween or nil }
 	currentOpenFrame = frame
 end
 
