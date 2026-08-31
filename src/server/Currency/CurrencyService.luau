@@ -30,6 +30,7 @@ local CurrencyConfig = require(ReplicatedStorage.Shared.Configs.CurrencyConfig)
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
 
 --//Services
+local AnimalsService = require(ServerScriptService.Server.NPCs.AnimalsService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 
 local CurrencyService = {}
@@ -74,7 +75,7 @@ local function Tick()
 		for _, data in baseAnimals do
 			local petConfig = AnimalsConfig.Pets[data.AnimalName]
 			if petConfig then
-				perSecond += petConfig.MoneyPerSecond
+				perSecond += petConfig.MoneyPerSecond * AnimalsService.GetSizeMoneyMultiplier(data.AnimalName, data.Scale)
 			end
 		end
 		if perSecond <= 0 then

@@ -14,37 +14,27 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+--//Packages
+local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
+
 local localPlayer = Players.LocalPlayer
 
 local REFRESH_INTERVAL = 1
 
 local NestResetCountdownController = {}
 
-local function BuildUI(): TextLabel
-	local screenGui = Instance.new("ScreenGui")
-	screenGui.Name = "NestResetCountdown"
-	screenGui.ResetOnSpawn = false
-	screenGui.IgnoreGuiInset = true
-
-	local label = Instance.new("TextLabel")
-	label.Name = "Countdown"
-	label.AnchorPoint = Vector2.new(1, 1)
-	label.Position = UDim2.new(1, -20, 1, -20)
-	label.Size = UDim2.fromOffset(220, 32)
-	label.BackgroundColor3 = Color3.new(0, 0, 0)
-	label.BackgroundTransparency = 0.4
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.Font = Enum.Font.GothamBold
-	label.TextScaled = true
-	label.Text = ""
-	label.Parent = screenGui
-
-	screenGui.Parent = localPlayer:WaitForChild("PlayerGui")
-	return label
+local function UpdateBarrierTime(secondsLeft: number)
+	local barrier = workspace.Functional:FindFirstChild("NightBarrier")
+	if not barrier then return end 
+	barrier:WaitForChild("SurfaceGui"):WaitForChild("Frame"):WaitForChild("Timer").Text = `{secondsLeft} Sec`
 end
 
 function NestResetCountdownController.Start()
-	local label = BuildUI()
+	local nightMorningFrame = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
+		:WaitForChild("Frames"):WaitForChild("Night/Morning")
+
+	local label = nightMorningFrame:WaitForChild("TextLabel")
+
 	local resetState = ReplicatedStorage:WaitForChild("NestResetState")
 
 	task.spawn(function()
@@ -53,10 +43,16 @@ function NestResetCountdownController.Start()
 			local eventEndsAt = resetState:GetAttribute("EventEndsAt") or 0
 
 			if eventEndsAt > now then
-				label.Text = `Morning in {math.ceil(eventEndsAt - now)}s`
+				local secondsLeft = math.ceil(eventEndsAt - now)
+				label.Text = ` in {TimeFormat.FormatDuration(secondsLeft)}`
+				nightMorningFrame:WaitForChild("Morning").Visible = true
+				nightMorningFrame:WaitForChild("Night").Visible = false
+				UpdateBarrierTime(secondsLeft)
 			else
 				local nextResetAt = resetState:GetAttribute("NextResetAt") or now
-				label.Text = `Night in {math.ceil(nextResetAt - now)}s`
+				label.Text = ` in {TimeFormat.FormatDuration(math.ceil(nextResetAt - now))}`
+				nightMorningFrame:WaitForChild("Morning").Visible = false
+				nightMorningFrame:WaitForChild("Night").Visible = true
 			end
 
 			task.wait(REFRESH_INTERVAL)

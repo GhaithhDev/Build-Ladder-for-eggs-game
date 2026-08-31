@@ -192,7 +192,8 @@ local function startProximityTriggers(mainGui: Instance)
 	local function SetupProximityTrigger(part: BasePart)
 		
 		if not part:IsA("BasePart") then return end
-		local frame = mainGui:FindFirstChild(part.Name)
+		local frames = mainGui:FindFirstChild("Frames")
+		local frame = frames:FindFirstChild(part.Name)
 		if frame and frame:IsA("Frame") and PopupController.restingPositions[frame] then
 			table.insert(triggers, { Part = part, Frame = frame })
 		end

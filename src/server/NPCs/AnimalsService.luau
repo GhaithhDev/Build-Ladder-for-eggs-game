@@ -255,6 +255,39 @@ local function ComputeAnimalScale(eggName: string, eggScale: number, animalName:
 	return (eggSize / animalSize) * AnimalsConfig.SCALE_MULTIPLIER
 end
 
+-- Memoized: a pure function of static replicated assets (egg/animal template
+-- bounding boxes never change at runtime), so it only ever needs computing
+-- once per species.
+local baselineScaleCache: { [string]: number } = {}
+
+local function GetBaselineScale(animalName: string): number?
+	local cached = baselineScaleCache[animalName]
+	if cached then
+		return cached
+	end
+
+	local petConfig = AnimalsConfig.Pets[animalName]
+	local baseline = petConfig and ComputeAnimalScale(petConfig.HatchesFrom, 1, animalName)
+	if baseline then
+		baselineScaleCache[animalName] = baseline
+	end
+	return baseline
+end
+
+-- 1 at a common (EggScale = 1) roll, growing linearly with how much bigger
+-- than that baseline this specific animal's roll turned out - mathematically
+-- equal to the animal's raw EggScale roll (ComputeAnimalScale is linear in
+-- eggScale, so the species-specific egg/animal-size-ratio constant cancels
+-- out of this ratio), recovered here from the persisted Scale without
+-- needing to persist EggScale separately.
+function AnimalsService.GetSizeMoneyMultiplier(animalName: string, scale: number): number
+	local baseline = GetBaselineScale(animalName)
+	if not baseline or baseline <= 0 then
+		return 1
+	end
+	return scale / baseline
+end
+
 -- Picks a uniform-random point inside `base`'s own bounding box, inset by
 -- GrowingEggsConfig.EDGE_PADDING on X/Z (the same "3 studs from the edge"
 -- padding GrowingEggsService.IsWithinBase uses for egg placement) - a
@@ -404,6 +437,14 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, animalId: string, 
 	-- client hover controller never has to touch GetBoundingBox() itself.
 	local _, size = model:GetBoundingBox()
 	model:SetAttribute("WeightKg", WeightConfig.ComputeWeight(size))
+
+	-- Cached the same way so BaseAnimalMoneyController's cosmetic popup can
+	-- mirror CurrencyService.Tick's real per-second payout without
+	-- recomputing the size multiplier itself.
+	local petConfig = AnimalsConfig.Pets[data.AnimalName]
+	if petConfig then
+		model:SetAttribute("MoneyPerSecond", petConfig.MoneyPerSecond * AnimalsService.GetSizeMoneyMultiplier(data.AnimalName, data.Scale))
+	end
 
 	state.mode = "Idle"
 	state.plotFolder = plotFolder

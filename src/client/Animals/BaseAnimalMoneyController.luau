@@ -4,10 +4,11 @@
 	Purely cosmetic: once per CurrencyConfig.CASH_TICK_INTERVAL, spawns a
 	disposable "+$X" popup (GeneratedMoneyGui) above every one of the local
 	player's own base animals, showing exactly what that animal just earned.
-	The amount is fully determined by shared config (AnimalsConfig.Pets[name].MoneyPerSecond
-	* CurrencyConfig.CASH_TICK_INTERVAL) - the same numbers CurrencyService's
-	server-side tick already sums into Cash - so no remote/server round trip
-	is needed here, just a local timer.
+	The amount is read straight off the model's own MoneyPerSecond attribute
+	(cached once by AnimalsService.SpawnBaseAnimal, already baked in with that
+	animal's size multiplier) times CurrencyConfig.CASH_TICK_INTERVAL - the
+	same number CurrencyService's server-side tick already sums into Cash -
+	so no remote/server round trip is needed here, just a local timer.
 ]]
 
 --//Services
@@ -132,9 +133,9 @@ function BaseAnimalMoneyController.Start()
 					continue
 				end
 
-				local petConfig = AnimalsConfig.Pets[model.Name]
-				if petConfig then
-					showMoneyPopup(model, petConfig.MoneyPerSecond * CurrencyConfig.CASH_TICK_INTERVAL)
+				local moneyPerSecond = model:GetAttribute("MoneyPerSecond")
+				if moneyPerSecond then
+					showMoneyPopup(model, moneyPerSecond * CurrencyConfig.CASH_TICK_INTERVAL)
 				end
 			end
 		end

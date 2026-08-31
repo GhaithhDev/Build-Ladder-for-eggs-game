@@ -43,11 +43,13 @@ local function OnRequestUpgrade(player: Player)
 	end
 
 	if not CurrencyService.TrySpend(player, BigNumber.New(levelConfig.UpgradeCost)) then
+		Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireClient(player, "error", "Not Enough Money")
 		return
 	end
 
 	DataManager.Set(player, "BaseLevel", nextLevel)
 	PlotAssignment.RefreshPlotBase(player)
+	Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireClient(player, "success", "Successfully Upgraded your Base!")
 end
 
 function PlotUpgradeService.Start()

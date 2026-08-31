@@ -588,12 +588,11 @@ local function PlayHatchSequence(eggModel: Model, plotFolder: Instance, player: 
 	end)
 end
 
--- Shared by the world ProximityPrompt's Triggered handler and the UI-driven
--- HatchEgg remote, so both paths get the exact same guards: refuses a second
--- concurrent trigger (IsHatching) and a stale trigger from before the plot
--- changed hands, then destroys the prompt (if any) before actually starting
--- the hatch sequence.
-local function TryStartHatch(eggModel: Model, plotFolder: Instance, player: Player, prompt: ProximityPrompt?)
+-- Shared by the world ProximityPrompt's (client-side) HatchEgg remote fire
+-- and the UI-driven HatchEgg remote, so both paths get the exact same
+-- guards: refuses a second concurrent trigger (IsHatching) and a stale
+-- trigger from before the plot changed hands.
+local function TryStartHatch(eggModel: Model, plotFolder: Instance, player: Player)
 	if eggModel:GetAttribute("IsHatching") then
 		return -- already hatching (race between two rapid triggers)
 	end
@@ -601,41 +600,7 @@ local function TryStartHatch(eggModel: Model, plotFolder: Instance, player: Play
 		return -- plot changed owner since the prompt/card was created
 	end
 
-	if prompt then
-		prompt:Destroy()
-	end
 	PlayHatchSequence(eggModel, plotFolder, player)
-end
-
--- "It's ready - come hatch it": mirrors AddCarryPrompt's convention
--- (SpawnsEggsService.luau), but triggers PlayHatchSequence and destroys
--- itself immediately on first valid trigger so a second in-flight Triggered
--- fire can never start the sequence twice.
-local function AddHatchPrompt(eggModel: Model, plotFolder: Instance)
-	local primaryPart = eggModel.PrimaryPart
-	if not primaryPart then
-		return
-	end
-
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "HatchPrompt"
-	prompt.ActionText = GrowingEggsConfig.HATCH_PROMPT_ACTION_TEXT
-	prompt.ObjectText = eggModel.Name
-	prompt.HoldDuration = GrowingEggsConfig.HATCH_PROMPT_HOLD_DURATION
-	prompt.MaxActivationDistance = GrowingEggsConfig.HATCH_PROMPT_MAX_DISTANCE
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = primaryPart
-
-	local hatchPromptTrove = Trove.new()
-	hatchPromptTrove:Add(prompt.Triggered:Connect(function(player: Player)
-		TryStartHatch(eggModel, plotFolder, player, prompt)
-	end))
-
-	local function clearPromptTrove()
-		hatchPromptTrove:Destroy()
-	end
-	eggModel.Destroying:Connect(clearPromptTrove)
-	prompt.Destroying:Connect(clearPromptTrove)
 end
 
 local function RandomReadyInterval(): number
@@ -644,15 +609,14 @@ local function RandomReadyInterval(): number
 end
 
 local function IsEggReadyOrHatching(eggModel: Model): boolean
-	return eggModel:GetAttribute("IsHatching")
-		or (eggModel.PrimaryPart ~= nil and eggModel.PrimaryPart:FindFirstChild("HatchPrompt") ~= nil)
+	return eggModel:GetAttribute("IsHatching") or eggModel:GetAttribute("Ready") == true
 end
 
 -- Snaps an already-growing egg straight to "fully grown, ready to hatch" -
 -- shared by both DevProduct fulfillments in Start(). Persists the shifted
 -- StartTime so a rejoin (RestoreGrowingEggs) still sees it as ready, and
--- immediately adds the HatchPrompt itself rather than waiting up to
--- GROWTH_CHECK_INTERVAL for UpdateGrowingEgg's next poll to notice.
+-- immediately marks it Ready rather than waiting up to GROWTH_CHECK_INTERVAL
+-- for UpdateGrowingEgg's next poll to notice.
 local function SkipEggGrowthNow(plotFolder: Instance, player: Player, eggId: string, eggModel: Model)
 	if IsEggReadyOrHatching(eggModel) then
 		return
@@ -679,7 +643,7 @@ local function SkipEggGrowthNow(plotFolder: Instance, player: Player, eggId: str
 	end
 
 	eggModel:SetAttribute("NextReadyAnimAt", now + RandomReadyInterval())
-	AddHatchPrompt(eggModel, plotFolder)
+	eggModel:SetAttribute("Ready", true)
 end
 
 -- Reusable spawn function used both for a fresh placement and for
@@ -865,7 +829,7 @@ local function UpdateGrowingEgg(eggModel: Model, plotFolder: Instance)
 	local nextAnimAt = eggModel:GetAttribute("NextReadyAnimAt")
 	if not nextAnimAt then
 		eggModel:SetAttribute("NextReadyAnimAt", now + RandomReadyInterval())
-		AddHatchPrompt(eggModel, plotFolder)
+		eggModel:SetAttribute("Ready", true)
 		return
 	end
 
@@ -875,10 +839,10 @@ local function UpdateGrowingEgg(eggModel: Model, plotFolder: Instance)
 	end
 end
 
--- UI-driven twin of AddHatchPrompt's Triggered handler: hatches an egg by id
--- instead of by ProximityPrompt hit-test. Readiness is checked the same way
--- the world prompt signals it - a HatchPrompt only exists once the egg is
--- fully grown - so there's no need to duplicate the growth-step math here.
+-- UI-driven twin of the world ProximityPrompt's HatchEgg remote fire:
+-- hatches an egg by id instead of by prompt hit-test. Readiness is checked
+-- via the same Ready attribute the world prompt is shown/hidden from - so
+-- there's no need to duplicate the growth-step math here.
 function GrowingEggsService.ValidateHatchEgg(player: Player, eggId: string)
 	if typeof(eggId) ~= "string" then
 		return
@@ -891,12 +855,11 @@ function GrowingEggsService.ValidateHatchEgg(player: Player, eggId: string)
 		return
 	end
 
-	local prompt = eggModel.PrimaryPart:FindFirstChild("HatchPrompt") :: ProximityPrompt?
-	if not prompt then
+	if not eggModel:GetAttribute("Ready") then
 		return -- not ready yet
 	end
 
-	TryStartHatch(eggModel, plotFolder, player, prompt)
+	TryStartHatch(eggModel, plotFolder, player)
 end
 
 -- Prompts the (single, not per-egg) GrowOneEgg dev product for one specific

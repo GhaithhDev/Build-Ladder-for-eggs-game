@@ -20,10 +20,27 @@ AnimalsConfig.Pets = {
 
     --WetLands
     Goose = {
-        MoneyPerSecond = 20,
+        MoneyPerSecond = 75,
         HatchesFrom = "Goose Egg",
     },
+    ["Bombardino Crocodilo"] = {
+        MoneyPerSecond = 100,
+        HatchesFrom = "Bombardino Crocodilo Egg",
+    },
+    ["Bombombini Gusini"] = {
+        MoneyPerSecond = 130,
+        HatchesFrom = "Bombombini Gusini Egg",
+    },
+    ["Ruota Rana"] = {
+        MoneyPerSecond = 130,
+        HatchesFrom = "Ruota Rana Egg",
+    },
+    ["Turtle"] = {
+        MoneyPerSecond = 130,
+        HatchesFrom = "Turtle Egg",
+    },
 
+    
     --SandLands
     Scorpion = {
         MoneyPerSecond = 50,
