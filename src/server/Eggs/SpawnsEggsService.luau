@@ -24,9 +24,10 @@ local SpawnedEggsFolder = workspace.Functional.Spawns.Eggs
 local function SpawnNest(eggModel: Model)
     --Spawn nest NestModel and position it so that it's bottom is at the egg bottom
     -- nest model scale should be modified so that visible horizontal size should be 125% than the egg visible horizontal size
-    local eggCFrame, eggSize = eggModel:GetBoundingBox()
+    local pivotPosition = eggModel:GetPivot().Position
+    local _, eggSize = eggModel:GetBoundingBox()
     local eggHorizontalSize = math.max(eggSize.X, eggSize.Z)
-    local eggBottom = Vector3.new(eggCFrame.Position.X, eggCFrame.Position.Y - eggSize.Y / 2, eggCFrame.Position.Z)
+    local eggBottom = Vector3.new(pivotPosition.X, ModelUtils.GetModelBottom(eggModel), pivotPosition.Z)
 
     local nest = NestModel:Clone()
     local _, nestSize = nest:GetBoundingBox()
@@ -34,6 +35,7 @@ local function SpawnNest(eggModel: Model)
 
     nest:ScaleTo((eggHorizontalSize * EggsConfig.NEST_SCALE_MULTIPLIER) / nestHorizontalSize)
     ModelUtils.AlignModelBottom(nest, eggBottom)
+    ModelUtils.DisableDescendantsCollision(nest, true)
 
     nest.Parent = eggModel.Parent
     eggModel.Parent = nest
@@ -120,6 +122,7 @@ function SpawnsEggsService.SpawnEgg(eggName: string, eggScale: number, spawnPosi
     eggModel:SetAttribute("EggScale", eggScale)
     eggModel:SetAttribute("Area", area)
     ModelUtils.AlignModelBottom(eggModel, Vector3.new(spawnPosition.X,GroundHeight,spawnPosition.Z))
+    ModelUtils.DisableDescendantsCollision(eggModel, true)
     eggModel.Parent = SpawnedEggsFolder
 
     if addNest then
@@ -159,6 +162,7 @@ function SpawnsEggsService.CreateEggTool(eggName: string, eggScale: number, eggI
         end
         part.Anchored = false
         part.CanCollide = false
+        part.CanQuery = true
         part.Massless = true
         if part ~= primaryPart then
             local weld = part:FindFirstChildWhichIsA("WeldConstraint") or Instance.new("WeldConstraint")

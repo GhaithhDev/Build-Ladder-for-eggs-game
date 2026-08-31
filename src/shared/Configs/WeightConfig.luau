@@ -4,7 +4,7 @@ local WeightConfig = {}
 -- for real-world density, just tuned so a roughly egg-sized bounding box
 -- (a few hundred studs^3) reads as a satisfying few thousand Kg once run
 -- through NumberFormat.Format.
-WeightConfig.KG_PER_STUD3 = 10
+WeightConfig.KG_PER_STUD3 = 10 / 1000
 WeightConfig.MIN_WEIGHT_KG = 1
 
 function WeightConfig.ComputeWeight(size: Vector3): number

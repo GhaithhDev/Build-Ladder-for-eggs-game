@@ -2,18 +2,34 @@ local AnimalsConfig = {}
 
 
 AnimalsConfig.Pets = {
+
+    --GreenFields
     Chicken = {
         MoneyPerSecond = 10,
-        HatchesFrom = "Dragon",
+		HatchesFrom = "Chicken Egg",
     },
+    ["Pipi Avocado"] = {
+        MoneyPerSecond = 25,
+		HatchesFrom = "Pipi Avocado Egg",
+    },
+    ["Pipi Kiwi"] = {
+        MoneyPerSecond = 50,
+		HatchesFrom = "Pipi Kiwi Egg",
+    },
+
+
+    --WetLands
     Goose = {
         MoneyPerSecond = 20,
-        HatchesFrom = "Snake",
+        HatchesFrom = "Goose Egg",
     },
+
+    --SandLands
     Scorpion = {
         MoneyPerSecond = 50,
-        HatchesFrom = "Stud",
-    }
+        HatchesFrom = "Scorpion Egg",
+    },
+
 }
 
 -- Reverse lookup built once: which pet a given egg name hatches into.

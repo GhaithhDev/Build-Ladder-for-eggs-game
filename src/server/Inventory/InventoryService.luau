@@ -47,6 +47,7 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 		if part:IsA("BasePart") then
 			part.Anchored = false
 			part.CanCollide = false
+		part.CanQuery = true
 			part.Massless = true
 		end
 	end

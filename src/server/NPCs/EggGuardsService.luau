@@ -378,6 +378,7 @@ local function locomote(state)
 	if not humanoid or humanoid.Health <= 0 then return end
 
 	if state.mode == "Chasing" then
+		print("chasing, chasing...")
 		local target = state.target
 		if not (target and target.Parent) then return end
 

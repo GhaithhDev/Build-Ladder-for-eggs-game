@@ -168,13 +168,7 @@ local function SpawnBareEgg(eggName: string, eggScale: number, position: Vector3
 	eggModel:SetAttribute("EggName", eggName)
 	eggModel:SetAttribute("EggScale", eggScale)
 
-	-- WeightHoverController's mouse raycast only hits CanQuery parts - make
-	-- sure that's true regardless of how the template's parts were authored.
-	for _, part in eggModel:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.CanQuery = true
-		end
-	end
+	ModelUtils.DisableDescendantsCollision(eggModel, true)
 
 	-- Cached once here so WeightHoverController never has to touch
 	-- GetBoundingBox() itself - same idea as AnimalsService.SpawnBaseAnimal's WeightKg.

@@ -379,13 +379,7 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, animalId: string, 
 	model:ScaleTo(data.Scale)
 	ModelUtils.AlignModelBottom(model, spawnPosition)
 
-	-- WeightHoverController's mouse raycast only hits CanQuery parts - make
-	-- sure that's true regardless of how the template's parts were authored.
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.CanQuery = true
-		end
-	end
+	ModelUtils.DisableDescendantsCollision(model, true)
 
 	local agentParams = {
 		AgentRadius = getAgentRadius(model),
@@ -495,6 +489,7 @@ local function PlayHatchShowcase(plotFolder: Instance, player: Player, animalNam
 
 	local model = template:Clone()
 	model:ScaleTo(scale)
+	ModelUtils.DisableDescendantsCollision(model, true)
 
 	local primaryPart = model.PrimaryPart or model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not primaryPart then

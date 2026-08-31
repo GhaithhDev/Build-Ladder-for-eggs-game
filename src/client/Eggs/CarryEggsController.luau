@@ -49,7 +49,6 @@ local function ListenToCharacter(character: Model)
 
 	characterTrove:Connect(character.ChildAdded, function(child)
 		if IsEgg(child) then
-			print(child)
 			SetCarrying(true)
 		end
 	end)

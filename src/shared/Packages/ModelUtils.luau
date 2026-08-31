@@ -35,6 +35,19 @@ function ModelUtils.GetOverallSize(size: Vector3): number
 	return (size.X * size.Y * size.Z) ^ (1 / 3)
 end
 
+-- Sets CanCollide = false on every BasePart descendant of `model`, with
+-- CanQuery set to `canQuery` on each - for spawned models that shouldn't
+-- physically collide with players/props but may still need to be hit by
+-- raycasts or mouse/ProximityPrompt targeting.
+function ModelUtils.DisableDescendantsCollision(model: Model, canQuery: boolean)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+			part.CanQuery = canQuery
+		end
+	end
+end
+
 -- Drives `model`'s pivot from its current CFrame to `targetCFrame` over
 -- `duration` seconds via RunService.Heartbeat, using CFrame:Lerp (correct
 -- position lerp + rotation slerp) with TweenService:GetValue purely for the

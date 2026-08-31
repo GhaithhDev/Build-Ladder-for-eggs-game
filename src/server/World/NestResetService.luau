@@ -14,9 +14,10 @@
 	and toggled instantly (CanCollide flipped, no tween) before anyone gets
 	teleported, so there's never a window where the border is physically open
 	while the cosmetic wall is still mid-rise or not yet visible. barrier is
-	the visible one players actually see rise/fall - a plain procedural Part,
-	since no barrier asset exists yet (placeholder mockup, same spirit as the
-	bottom-right countdown HUD in NestResetCountdownController).
+	the visible one players actually see rise/fall. Both are cloned from
+	ReplicatedStorage.Shared.Assets.NightBarrier/NightBarrierSeal (same
+	convention as NestModel/Eggs) - their Size there is the source of truth
+	for how tall the seal/rise is.
 
 	NestResetState (a Configuration replicated under ReplicatedStorage, mirror
 	of ReplicatedTween's ReplicatedStorage.ReplicatedTweens convention) is the
@@ -93,35 +94,26 @@ end
 function NestResetService.Start()
 	local borderPart = Workspace.Functional.ZoneBorders:WaitForChild("AnimalsBasesAreas") :: BasePart
 	local groundY = borderPart.Position.Y
+	local Assets = ReplicatedStorage.Shared.Assets
 
-	local restCFrame = CFrame.new(borderPart.Position.X, groundY + NestResetConfig.BARRIER_SIZE.Y / 2, borderPart.Position.Z)
-	local hiddenCFrame = restCFrame - Vector3.new(0, NestResetConfig.BARRIER_SIZE.Y, 0)
+	local function RestCFrame(size: Vector3): CFrame
+		return CFrame.new(borderPart.Position.X, groundY + size.Y / 2, borderPart.Position.Z)
+	end
 
 	-- Purely cosmetic - the "rise from underground" tween players see. Never
 	-- collides itself; sealCollider (below) is what actually blocks passage,
 	-- so this can rise on its own unhurried schedule without leaving a gap.
-	local barrier = Instance.new("Part")
-	barrier.Name = "NightBarrier"
-	barrier.Anchored = true
-	barrier.CanCollide = false
-	barrier.CanQuery = false
-	barrier.Material = Enum.Material.Neon
-	barrier.Color = Color3.fromRGB(20, 20, 45)
-	barrier.Size = NestResetConfig.BARRIER_SIZE
-	barrier.CFrame = hiddenCFrame
+	local barrier = (Assets:WaitForChild("NightBarrier") :: BasePart):Clone()
+	local barrierRestCFrame = RestCFrame(barrier.Size)
+	local barrierHiddenCFrame = barrierRestCFrame - Vector3.new(0, barrier.Size.Y + 2, 0)
+	barrier.CFrame = barrierHiddenCFrame
 	barrier.Parent = Workspace.Functional
 
 	-- Invisible, always sitting at full height - toggling CanCollide is instant,
 	-- so the border is sealed the moment the event starts, before anyone can
 	-- react and sprint through the still-rising (or not-yet-visible) barrier.
-	local sealCollider = Instance.new("Part")
-	sealCollider.Name = "NightBarrierSeal"
-	sealCollider.Anchored = true
-	sealCollider.CanCollide = false
-	sealCollider.CanQuery = false
-	sealCollider.Transparency = 1
-	sealCollider.Size = NestResetConfig.BARRIER_SIZE
-	sealCollider.CFrame = restCFrame
+	local sealCollider = (Assets:WaitForChild("NightBarrierSeal") :: BasePart):Clone()
+	sealCollider.CFrame = RestCFrame(sealCollider.Size)
 	sealCollider.Parent = Workspace.Functional
 
 	resetState = Instance.new("Configuration")
@@ -150,9 +142,9 @@ function NestResetService.Start()
 			sealCollider.CanCollide = true
 			PullPlayersBack(borderPart, groundY)
 
-			barrier.CFrame = hiddenCFrame -- defensive: guarantees the rise always starts from hidden
+			barrier.CFrame = barrierHiddenCFrame -- defensive: guarantees the rise always starts from hidden
 			TweenService:Create(Lighting, TweenInfo.new(NestResetConfig.BARRIER_RISE_TIME), { ClockTime = 0 }):Play()
-			ReplicatedTween.Tween(barrier, TweenInfo.new(NestResetConfig.BARRIER_RISE_TIME), { CFrame = restCFrame })
+			ReplicatedTween.Tween(barrier, TweenInfo.new(NestResetConfig.BARRIER_RISE_TIME), { CFrame = barrierRestCFrame })
 
 			task.wait(NestResetConfig.BARRIER_RISE_TIME)
 			AreaEggsService.ResetAllNests()
@@ -162,7 +154,7 @@ function NestResetService.Start()
 
 			sealCollider.CanCollide = false
 			TweenService:Create(Lighting, TweenInfo.new(NestResetConfig.BARRIER_FALL_TIME), { ClockTime = originalClockTime }):Play()
-			ReplicatedTween.Tween(barrier, TweenInfo.new(NestResetConfig.BARRIER_FALL_TIME), { CFrame = hiddenCFrame })
+			ReplicatedTween.Tween(barrier, TweenInfo.new(NestResetConfig.BARRIER_FALL_TIME), { CFrame = barrierHiddenCFrame })
 
 			task.wait(NestResetConfig.BARRIER_FALL_TIME)
 			resetState:SetAttribute("EventEndsAt", 0)
