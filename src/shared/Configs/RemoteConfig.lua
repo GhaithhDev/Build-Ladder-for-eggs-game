@@ -51,5 +51,25 @@ return {
 
 	Base = {
 		RequestUpgrade = { Name = "RequestBaseUpgrade", Type = "Event" } -- Client to server
-	}
+	},
+	
+	Shop = {
+		RequestXpBoost = { Name = "RequestXpBoost", Type = "Event" },
+		RequestGamePassPurchase = { Name = "RequestGamePassPurchase", Type = "Event" },
+		-- Function (not Event) so the client can await the answer before
+		-- marking Treadmill tiles owned - same reasoning as Inventory's
+		-- GetInventoryStatus.
+		GetShopStatus = { Name = "GetShopStatus", Type = "Function" },
+		RequestServerBoost = { Name = "RequestServerBoost", Type = "Event" },
+	},
+
+	AnimalIndex = {
+		-- Function so the client can await the result before building the
+		-- panel - same reasoning as GroupRewards.GetStatus (named
+		-- GetIndexStatus here since "GetStatus" is already taken there).
+		GetStatus = { Name = "GetIndexStatus", Type = "Function" },
+		-- Function (biomeButtonName) -> boolean success, so the client can
+		-- await the claim before refreshing the reward button.
+		ClaimBiomeReward = { Name = "ClaimBiomeReward", Type = "Function" },
+	},
 }

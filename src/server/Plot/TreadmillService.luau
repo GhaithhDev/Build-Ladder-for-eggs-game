@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
+local SpeedPassService = require(ServerScriptService.Server.Monetization.SpeedPassService)
 
 --//Configs
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
@@ -95,6 +96,10 @@ local function ApplyWalkSpeed(player: Player)
 	end
 end
 
+function TreadmillService.ApplySpeed(player: Player)
+	ApplyWalkSpeed(player)
+end
+
 local function SetupPlayer(player: Player)
 	DataManager.YieldUntilLoadedOrReleased(player)
 	if not player:IsDescendantOf(Players) then
@@ -159,7 +164,7 @@ local function LockPlayer(player: Player, marker: BasePart)
 	humanoid.WalkSpeed = 0
 	rootPart.AssemblyLinearVelocity = Vector3.zero
 	rootPart.AssemblyAngularVelocity = Vector3.zero
-	local anchorCFrame = CFrame.new(marker.Position + Vector3.new(0, TreadmillConfig.STAND_HEIGHT_OFFSET, 0)) * CFrame.Angles(0, math.rad(-90), 0)
+	local anchorCFrame = marker.CFrame * CFrame.new(0, TreadmillConfig.STAND_HEIGHT_OFFSET, 0)
 	character:PivotTo(anchorCFrame)
 	lockedPlayers[player] = { anchorCFrame = anchorCFrame }
 
@@ -242,7 +247,8 @@ local function TickSpeedGain()
 		local level = DataManager.Get(player, "TreadmillLevel") or 1
 		local levelConfig = TreadmillConfig.Levels[level]
 		if levelConfig then
-			DataManager.Add(player, "Speed", levelConfig.SpeedPerSecond)
+			local amount = levelConfig.SpeedPerSecond * SpeedPassService.GetMultiplierForPlayer(player)
+			DataManager.Add(player, "Speed", amount)
 		end
 	end
 end
@@ -275,7 +281,10 @@ local function OnRequestUpgrade(player: Player)
 	DataManager.Set(player, "TreadmillLevel", nextLevel)
 end
 
-function TreadmillService.Start()
+function TreadmillService.Start(Services)
+
+	SpeedPassService = Services.SpeedPassService
+	
 	for _, player in Players:GetPlayers() do
 		task.spawn(SetupPlayer, player)
 	end

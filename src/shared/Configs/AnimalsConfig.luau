@@ -1,20 +1,29 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
+
 local AnimalsConfig = {}
 
 
+-- Image is a placeholder (rbxassetid://0) for every entry until real asset
+-- ids are filled in - used by AnimalIndex's per-animal cards.
 AnimalsConfig.Pets = {
 
     --GreenFields
     Chicken = {
         MoneyPerSecond = 10,
-		HatchesFrom = "Chicken Egg",
+        HatchesFrom = "Chicken Egg",
+        Image = "rbxassetid://0",
     },
     ["Pipi Avocado"] = {
         MoneyPerSecond = 25,
-		HatchesFrom = "Pipi Avocado Egg",
+        HatchesFrom = "Pipi Avocado Egg",
+        Image = "rbxassetid://0",
     },
     ["Pipi Kiwi"] = {
         MoneyPerSecond = 50,
-		HatchesFrom = "Pipi Kiwi Egg",
+        HatchesFrom = "Pipi Kiwi Egg",
+        Image = "rbxassetid://0",
     },
 
 
@@ -22,29 +31,35 @@ AnimalsConfig.Pets = {
     Goose = {
         MoneyPerSecond = 75,
         HatchesFrom = "Goose Egg",
+        Image = "rbxassetid://0",
     },
     ["Bombardino Crocodilo"] = {
         MoneyPerSecond = 100,
         HatchesFrom = "Bombardino Crocodilo Egg",
+        Image = "rbxassetid://0",
     },
     ["Bombombini Gusini"] = {
         MoneyPerSecond = 130,
         HatchesFrom = "Bombombini Gusini Egg",
+        Image = "rbxassetid://0",
     },
     ["Ruota Rana"] = {
         MoneyPerSecond = 130,
         HatchesFrom = "Ruota Rana Egg",
+        Image = "rbxassetid://0",
     },
     ["Turtle"] = {
         MoneyPerSecond = 130,
         HatchesFrom = "Turtle Egg",
+        Image = "rbxassetid://0",
     },
 
-    
+
     --SandLands
     Scorpion = {
         MoneyPerSecond = 50,
         HatchesFrom = "Scorpion Egg",
+        Image = "rbxassetid://0",
     },
 
 }
@@ -53,6 +68,16 @@ AnimalsConfig.Pets = {
 AnimalsConfig.PetForEgg = {}
 for animalName, data in AnimalsConfig.Pets do
 	AnimalsConfig.PetForEgg[data.HatchesFrom] = animalName
+end
+
+-- Derived, not stored - the egg a pet HatchesFrom already carries a Rarity
+-- (EggsConfig.Eggs), so this is the single source of truth instead of a
+-- second, hand-synced Rarity field on the pet itself. Used by AnimalIndex to
+-- pick which rarity-specific card/stat template to use for an animal.
+function AnimalsConfig.GetRarity(animalName: string): string?
+	local petConfig = AnimalsConfig.Pets[animalName]
+	local eggConfig = petConfig and EggsConfig.Eggs[petConfig.HatchesFrom]
+	return eggConfig and eggConfig.Rarity
 end
 
 -- Spawned animal's uniform scale = (egg's footprint radius / animal
@@ -76,7 +101,7 @@ AnimalsConfig.ARRIVE_EPSILON = 1.5
 
 
 AnimalsConfig.SHOWCASE_SPIN_STEPS = 4
-AnimalsConfig.SHOWCASE_SPIN_TIME = 3 
+AnimalsConfig.SHOWCASE_SPIN_TIME = 3
 AnimalsConfig.SHOWCASE_SPIN_SPEED = 90
 -- World-space offset applied to the egg's own center (ExplodeEgg's `center`)
 -- to get where the pet actually appears/spins during the showcase - e.g. a

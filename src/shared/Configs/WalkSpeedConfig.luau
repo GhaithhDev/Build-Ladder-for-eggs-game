@@ -1,19 +1,46 @@
 local WalkSpeedConfig = {}
 
--- Speed-stat -> Humanoid.WalkSpeed. Speed grows unbounded (uncapped,
--- persistent - a maxed treadmill grants 500/s), so this asymptotically
--- approaches, but never reaches, MAX_WALK_SPEED via a simple rational curve.
--- HALF_BONUS_SPEED is tuned against TreadmillConfig's SpeedPerSecond scale so
--- low-level grinding is a slow multi-hour climb, while a maxed treadmill
--- closes most of the gap in well under a minute.
-WalkSpeedConfig.BASE_WALK_SPEED = 50 -- Start walk speed
-WalkSpeedConfig.MAX_WALK_SPEED = 300
-WalkSpeedConfig.HALF_BONUS_SPEED = 35000
+-- Speed-stat -> Humanoid.WalkSpeed breakpoints: WALKSPEED_FROM_SPEED[walkSpeed]
+-- is the Speed stat required to reach that WalkSpeed. ComputeWalkSpeed
+-- linearly interpolates between consecutive breakpoints (clamped outside the
+-- table's range) - each later breakpoint demands a far larger Speed jump than
+-- the last, so progress naturally decelerates without a separate asymptotic
+-- curve.
+WalkSpeedConfig.WALKSPEED_FROM_SPEED = {
+	[50] = 0,
+	[150] = 5_000_000,
+	[225] = 1_000_000_000,
+	[300] = 5_000_000_000,
+}
+
+local sortedBreakpoints = {}
+for walkSpeed, speedRequired in WalkSpeedConfig.WALKSPEED_FROM_SPEED do
+	table.insert(sortedBreakpoints, { WalkSpeed = walkSpeed, Speed = speedRequired })
+end
+table.sort(sortedBreakpoints, function(a, b)
+	return a.Speed < b.Speed
+end)
 
 function WalkSpeedConfig.ComputeWalkSpeed(speed: number): number
-	local progress = math.max(speed - 1, 0)
-	local bonusRange = WalkSpeedConfig.MAX_WALK_SPEED - WalkSpeedConfig.BASE_WALK_SPEED
-	return WalkSpeedConfig.BASE_WALK_SPEED + bonusRange * progress / (progress + WalkSpeedConfig.HALF_BONUS_SPEED)
+	local first = sortedBreakpoints[1]
+	if speed <= first.Speed then
+		return first.WalkSpeed
+	end
+
+	local last = sortedBreakpoints[#sortedBreakpoints]
+	if speed >= last.Speed then
+		return last.WalkSpeed
+	end
+
+	for i = 1, #sortedBreakpoints - 1 do
+		local lower, upper = sortedBreakpoints[i], sortedBreakpoints[i + 1]
+		if speed <= upper.Speed then
+			local progress = (speed - lower.Speed) / (upper.Speed - lower.Speed)
+			return lower.WalkSpeed + (upper.WalkSpeed - lower.WalkSpeed) * progress
+		end
+	end
+
+	return last.WalkSpeed
 end
 
 return WalkSpeedConfig

@@ -224,7 +224,7 @@ local function startProximityTriggers(mainGui: Instance)
 				local part, frame = trigger.Part, trigger.Frame
 				local wasInside = playerInsideZone[part] or false
 				local isInside = Vector3Utils.isInsideBox(rootPart.Position, part)
-
+				print("checking proximity for", frame.Name, "wasInside:", wasInside, "isInside:", isInside)
 				if isInside and not wasInside then
 					if not frame.Visible then
 						openedByProximity[frame] = true

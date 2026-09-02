@@ -10,7 +10,12 @@
 -- entry still at 0.
 return {
 	GamePasses = {
-		
+		SpeedPass = {
+			Tier2 = 3610006200,
+			Tier4 = 3610006259,
+			Tier8 = 3610006311,
+			Tier16 = 3610006357,
+		},
 	},
 
 	DevProducts = {

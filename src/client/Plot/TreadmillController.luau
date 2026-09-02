@@ -33,6 +33,7 @@ local TreadmillController = {}
 
 local setupContainer: Folder? = nil -- holds this session's cloned models; recreated on every (re)assignment
 local treadmillModel: Model? = nil
+local treadmillRestCFrame: CFrame? = nil -- the TreadmillCFrame marker's CFrame, cached once per assignment
 local upgradeSignGui: { Price: TextLabel, Counter: TextLabel } | nil = nil
 local ownedPlotFolder: Instance? = nil -- the plot setupContainer currently belongs to, if any
 
@@ -42,6 +43,7 @@ local function ClearSetup()
 		setupContainer = nil
 	end
 	treadmillModel = nil
+	treadmillRestCFrame = nil
 	upgradeSignGui = nil
 	ownedPlotFolder = nil
 end
@@ -147,11 +149,13 @@ local function SpawnTreadmillSetup(plotFolder: Instance)
 	end)
 
 	-- Treadmill model, initial placement (no pop animation on first spawn).
+	treadmillRestCFrame = (markers:WaitForChild("TreadmillCFrame") :: BasePart).CFrame
+
 	local level = localPlayer.PlayerData.TreadmillLevel.Value
 	local template = BaseModels.Treadmills:FindFirstChild(tostring(level))
 	if template then
 		local model = template:Clone()
-		model:PivotTo((markers:WaitForChild("TreadmillCFrame") :: BasePart).CFrame)
+		model:PivotTo(treadmillRestCFrame)
 		model.Parent = container
 		treadmillModel = model
 	end
@@ -181,8 +185,8 @@ function TreadmillController.Start()
 	treadmillLevelValue:GetPropertyChangedSignal("Value"):Connect(function()
 		local level = treadmillLevelValue.Value
 		RefreshSignText(level)
-		if treadmillModel then
-			SwapTreadmillModel(treadmillModel:GetPivot(), level)
+		if treadmillModel and treadmillRestCFrame then
+			SwapTreadmillModel(treadmillRestCFrame, level)
 		end
 	end)
 

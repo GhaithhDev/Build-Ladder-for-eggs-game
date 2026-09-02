@@ -55,6 +55,15 @@ function CurrencyService.TrySpend(player: Player, cost: BigNumber.BigNumber): bo
 	return true
 end
 
+-- Grant-side counterpart to TrySpend - the reusable primitive any service
+-- should call to add Cash instead of hand-rolling Get/Add/Set/Sync.
+function CurrencyService.Add(player: Player, amount: number)
+	local currentCash = BigNumber.FromAny(DataManager.Get(player, "Cash"))
+	local newCash = BigNumber.Add(currentCash, BigNumber.New(amount))
+	DataManager.Set(player, "Cash", newCash)
+	SyncCashAttributes(player, newCash)
+end
+
 local function InitPlayerCash(player: Player)
 	DataManager.YieldUntilLoadedOrReleased(player)
 	if not player:IsDescendantOf(Players) then

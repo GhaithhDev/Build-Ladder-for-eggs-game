@@ -11,7 +11,12 @@ local Template = {
 	TreadmillLevel = 1,
 	BaseLevel = 1,
 
-	Speed = 1
+	Speed = 1,
+
+	OwnedPasses = {},
+
+	DiscoveredAnimals = {},
+	ClaimedIndexRewards = {},
 }
 
 return Template

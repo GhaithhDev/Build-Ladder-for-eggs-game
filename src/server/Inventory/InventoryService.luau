@@ -151,6 +151,7 @@ end
 -- profile under InventoryAnimals keyed by a fresh id, and handed over as an
 -- equivalent Tool sharing that same id - same shape as GrantEgg.
 function InventoryService.GrantAnimal(player: Player, animalName: string, scale: number)
+	DataManager.SetOwned(player, "DiscoveredAnimals", animalName, true)
 	InventoryService.GrantAnimalWithId(player, HttpService:GenerateGUID(false), animalName, scale)
 end
 

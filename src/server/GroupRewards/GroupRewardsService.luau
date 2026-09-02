@@ -5,6 +5,8 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local GroupRewardsConfig = require(ReplicatedStorage.Shared.Configs.GroupRewardsConfig)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local GroupService = game:GetService("GroupService")
+local TreadmillService = require(ServerScriptService.Server.Plot.TreadmillService)
 
 local OWNED_CATEGORY = "GroupRewards"
 local REWARD_ID = "GroupJoinLike"
@@ -22,6 +24,16 @@ local function getStatus(player: Player)
 	}
 end
 
+local function rewardPlayer(player: Player)
+	DataManager.Add(player, "Speed", GroupRewardsConfig.SpeedRewardAmount)
+	Net:RemoteEvent("Notify"):FireClient(
+		player,
+		"success",
+		`+{NumberFormat.Format(GroupRewardsConfig.SpeedRewardAmount)} Speed! Thanks for joining the group!`
+	)
+	TreadmillService.ApplySpeed(player)
+end
+
 local function claimReward(player: Player)
 	if hasClaimed(player) then
 		Net:RemoteEvent("Notify"):FireClient(player, "error", "You've already claimed this reward!")
@@ -29,18 +41,20 @@ local function claimReward(player: Player)
 	end
 	if not player:IsInGroup(GroupRewardsConfig.GroupId) then
 		Net:RemoteEvent("Notify"):FireClient(player, "error", "Join the group first!")
+		GroupService:PromptJoinAsync(player, GroupRewardsConfig.GroupId)
 		return
 	end
 
-	print("rewarding player the join group reward ".. player.Name )
 	DataManager.SetOwned(player, OWNED_CATEGORY, REWARD_ID, true)
-
-	Net:RemoteEvent("Notify"):FireClient(player, "success", `+{NumberFormat.Format(GroupRewardsConfig.XpReward)} XP! Thanks for joining the group!`)
+	rewardPlayer(player)
 end
 
-function GroupRewardsService.Start()
+function GroupRewardsService.Start(Services)
+	TreadmillService = Services.TreadmillService
 	if GroupRewardsConfig.GroupId == 0 then
-		warn("GroupRewardsService: GroupId has a placeholder value (0) - replace it in GroupRewardsConfig before shipping")
+		warn(
+			"GroupRewardsService: GroupId has a placeholder value (0) - replace it in GroupRewardsConfig before shipping"
+		)
 	end
 
 	Net:Handle("GetStatus", getStatus)
