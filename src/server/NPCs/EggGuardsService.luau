@@ -86,6 +86,7 @@ local function setMode(state, newMode: string)
 	local previousAnimation = state.animations[previousMode]
 	local nextAnimation = state.animations[newMode]
 	state.mode = newMode
+	state.model:SetAttribute("Mode", newMode)
 
 	if previousAnimation and previousAnimation ~= nextAnimation then
 		AnimationService.Stop(state.model, previousAnimation)
@@ -451,6 +452,7 @@ local function spawnEggGuardAt(part: BasePart)
 	})
 
 	state.mode = "Idle"
+	state.model:SetAttribute("Mode", "Idle")
 	state.target = nil
 	state.retrieveEgg = nil
 	state.carriedEgg = nil
@@ -509,6 +511,8 @@ function EggGuardsService.Start()
 			spawnEggGuardAt(part)
 		end
 	end
+
+	workspace.Map.Areas.EggGuards:ClearAllChildren()
 end
 
 return EggGuardsService

@@ -43,6 +43,19 @@ EggsConfig.Eggs = {
 		Rarity = "Rare",
 		GrowTime = 45,
 	},
+
+	--WildWoods
+	["Tiger Egg"] = {
+		Rarity = "Epic",
+		GrowTime = 100,
+	},
+
+	--FrozenLands
+	["Yeti Egg"] = {
+		Rarity = "Legendary",
+		GrowTime = 150,
+	}
+
 }
 
 EggsConfig.EggsInEachArea = 5
@@ -65,9 +78,13 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Scorpion Egg", Chance = 0.3 },
 	},
 
-	WildWoods = {},
+	WildWoods = {
+		{ Name = "Tiger Egg", Chance = 1 },
+	},
 
-	FrozenLands = {},
+	FrozenLands = {
+		{ Name = "Yeti Egg", Chance = 1 },
+	},
 
 	LavaLands = {},
 }

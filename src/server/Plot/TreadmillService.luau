@@ -164,7 +164,7 @@ local function LockPlayer(player: Player, marker: BasePart)
 	humanoid.WalkSpeed = 0
 	rootPart.AssemblyLinearVelocity = Vector3.zero
 	rootPart.AssemblyAngularVelocity = Vector3.zero
-	local anchorCFrame = marker.CFrame * CFrame.new(0, TreadmillConfig.STAND_HEIGHT_OFFSET, 0)
+	local anchorCFrame = marker.CFrame * CFrame.new(0, TreadmillConfig.STAND_HEIGHT_OFFSET, 0) * CFrame.Angles(0, math.rad(180), 0)
 	character:PivotTo(anchorCFrame)
 	lockedPlayers[player] = { anchorCFrame = anchorCFrame }
 

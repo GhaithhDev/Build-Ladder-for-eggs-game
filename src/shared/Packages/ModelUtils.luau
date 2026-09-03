@@ -9,6 +9,13 @@ function ModelUtils.GetModelBottom(model: Model)
 	return bottomY
 end
 
+function ModelUtils.GetModelTop(model: Model)
+	local boundingCFrame, boundingSize = model:GetBoundingBox()
+	local topY = boundingCFrame.Position.Y + boundingSize.Y / 2
+	return Vector3.new(boundingCFrame.Position.X, topY, boundingCFrame.Position.Z)
+end
+
+
 function ModelUtils.AlignModelBottom(model: Model, targetPosition: Vector3)
 	local boundingCFrame , _ = model:GetBoundingBox()
 	local bottomY = ModelUtils.GetModelBottom(model)

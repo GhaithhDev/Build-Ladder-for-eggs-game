@@ -62,6 +62,12 @@ AnimalsConfig.Pets = {
         Image = "rbxassetid://0",
     },
 
+    --WildWoods
+    Tiger = {
+        MoneyPerSecond = 200,
+        HatchesFrom = "Tiger Egg",
+        Image = "rbxassetid://0",
+    }
 }
 
 -- Reverse lookup built once: which pet a given egg name hatches into.
