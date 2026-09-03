@@ -54,7 +54,13 @@ EggsConfig.Eggs = {
 	["Yeti Egg"] = {
 		Rarity = "Legendary",
 		GrowTime = 150,
-	}
+	},
+
+	--LavaLands
+	["Lava Turtle Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 200,
+	},
 
 }
 
@@ -86,7 +92,9 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Yeti Egg", Chance = 1 },
 	},
 
-	LavaLands = {},
+	LavaLands = { 
+		{ Name = "Lava Turtle Egg", Chance = 1 },
+	},
 }
 
 -- Order matters: closest-to-spawn area first. Drives AreaEggsService.GetAreaAtPosition's

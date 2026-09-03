@@ -14,7 +14,6 @@ local MOVE_AMOUNT = 6
 --//Cache
 local SleepingGuiTemplate = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")
     :WaitForChild("BillBoards"):WaitForChild("SleepingGui")
-local eggGuardsFolder = nil
 local activeGuards = {}
 
 local SleepingOverHeadController = {}
@@ -74,7 +73,6 @@ local function SetupEggGuard(guard: Model)
 end
 
 local function SetupEggGuardsFolder(folder: Folder)
-    eggGuardsFolder = folder
     for _, child in ipairs(folder:GetChildren()) do
        SetupEggGuard(child)
     end

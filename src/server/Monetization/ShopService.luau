@@ -17,16 +17,21 @@ local MonetizationService = require(ServerScriptService.Server.Monetization.Mone
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local ShopService = {}
 
+-- Returns { [categoryName] = { [passId] = owned } } across every
+-- MonetizationConfig.GamePasses category, so a new category (e.g. Boosts) is
+-- readable client-side with no change here.
 local function getShopStatus(player: Player)
-	
-	local speedPass = {}
-	for passId in MonetizationConfig.GamePasses.SpeedPass do
-		speedPass[passId] = MonetizationService.OwnsPass(player, "SpeedPass", passId)
+	local status = {}
+
+	for categoryName, category in MonetizationConfig.GamePasses do
+		local owned = {}
+		for passId in category do
+			owned[passId] = MonetizationService.OwnsPass(player, categoryName, passId)
+		end
+		status[categoryName] = owned
 	end
 
-	return {
-		SpeedPass = speedPass,
-	}
+	return status
 end
 
 local function onRequestGamePassPurchase(player: Player, category: string, passId: string)

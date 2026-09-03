@@ -26,6 +26,7 @@ local PathfindingAgent = require(script.Parent.PathfindingAgent)
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
+local BoostPassesConfig = require(ReplicatedStorage.Shared.Configs.BoostPassesConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -42,6 +43,7 @@ local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
+local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 
 local AnimalModels = ReplicatedStorage.Shared.Assets.Animals
@@ -288,6 +290,31 @@ function AnimalsService.GetSizeMoneyMultiplier(animalName: string, scale: number
 	return scale / baseline
 end
 
+-- What one placed animal earns per second: its species rate, scaled by how big
+-- this particular animal rolled and by its owner's Money2x pass. The single
+-- source of truth for both CurrencyService.Tick's real payout and the model's
+-- MoneyPerSecond attribute, so the client's floating popup can't drift from
+-- what's actually being paid.
+--
+-- Money2x is confined to this passive pet income on purpose - the shop tile
+-- promises "Double your obtained Cash from Pets", so CurrencyService.Add (index
+-- rewards, money packs) stays unmultiplied.
+function AnimalsService.GetAnimalMoneyPerSecond(player: Player, animalName: string, scale: number): number
+	local petConfig = AnimalsConfig.Pets[animalName]
+	if not petConfig then
+		return 0
+	end
+
+	local perSecond = petConfig.MoneyPerSecond * AnimalsService.GetSizeMoneyMultiplier(animalName, scale)
+
+	local money2x = BoostPassesConfig.Money2x
+	if MonetizationService.OwnsPass(player, "Boosts", money2x.PassId) then
+		perSecond *= money2x.Multiplier
+	end
+
+	return perSecond
+end
+
 -- Picks a uniform-random point inside `base`'s own bounding box, inset by
 -- GrowingEggsConfig.EDGE_PADDING on X/Z (the same "3 studs from the edge"
 -- padding GrowingEggsService.IsWithinBase uses for egg placement) - a
@@ -393,7 +420,7 @@ end
 -- `data.Offset` (base.PrimaryPart.Position - spawnPosition, captured once at
 -- hatch time) is the sole source of truth for where the animal belongs, so
 -- both call sites resolve to the same spot.
-function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, animalId: string, data: BaseAnimalData): Model?
+function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, animalId: string, data: BaseAnimalData): Model?
 	local base = GetBase(plotFolder)
 	if not (base and base.PrimaryPart) then
 		return nil
@@ -439,12 +466,10 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, animalId: string, 
 	model:SetAttribute("WeightKg", WeightConfig.ComputeWeight(size))
 
 	-- Cached the same way so BaseAnimalMoneyController's cosmetic popup can
-	-- mirror CurrencyService.Tick's real per-second payout without
-	-- recomputing the size multiplier itself.
-	local petConfig = AnimalsConfig.Pets[data.AnimalName]
-	if petConfig then
-		model:SetAttribute("MoneyPerSecond", petConfig.MoneyPerSecond * AnimalsService.GetSizeMoneyMultiplier(data.AnimalName, data.Scale))
-	end
+	-- mirror CurrencyService.Tick's real per-second payout without recomputing
+	-- it. RefreshMoneyPerSecond rewrites this whenever the owner's Money2x
+	-- ownership changes mid-session.
+	model:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale))
 
 	state.mode = "Idle"
 	state.plotFolder = plotFolder
@@ -635,7 +660,7 @@ function AnimalsService.ValidatePlaceAnimal(player: Player, clickedPosition: Vec
 	}
 	baseAnimals[animalId] = data
 
-	AnimalsService.SpawnBaseAnimal(plotFolder, animalId, data)
+	AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data)
 end
 
 -- Re-spawns every base animal saved in this player's profile - called once
@@ -647,7 +672,27 @@ function AnimalsService.RestoreBaseAnimals(plotFolder: Instance, player: Player)
 	end
 
 	for animalId, data in baseAnimals do
-		AnimalsService.SpawnBaseAnimal(plotFolder, animalId, data)
+		AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data)
+	end
+end
+
+-- Rewrites the cached MoneyPerSecond attribute on every animal already standing
+-- in this player's base. Needed because the attribute is baked at spawn: buying
+-- Money2x changes what CurrencyService.Tick pays immediately, and without this
+-- the client's popups would keep showing the old rate until those animals were
+-- respawned. Registered on the pass grant in Start().
+function AnimalsService.RefreshMoneyPerSecond(player: Player)
+	local plotFolder = FindOwnedPlotFolder(player)
+	local baseAnimals = plotFolder and DataManager.Get(player, "BaseAnimals")
+	if not (plotFolder and baseAnimals) then
+		return
+	end
+
+	for animalId, data in baseAnimals do
+		local model = FindBaseAnimalModel(plotFolder, animalId)
+		if model then
+			model:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale))
+		end
 	end
 end
 
@@ -690,7 +735,7 @@ function AnimalsService.EquipAnimalFromInventory(player: Player, animalId: strin
 	}
 	baseAnimals[animalId] = data
 
-	AnimalsService.SpawnBaseAnimal(plotFolder, animalId, data)
+	AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data)
 end
 
 -- Mirror of EquipAnimalFromInventory: moves one animal back out of the base -
@@ -783,6 +828,8 @@ function AnimalsService.Start(Services)
 
 	Net:Connect(RemoteConfig.Animals.EquipBestAnimals.Name, AnimalsService.EquipBestAnimals)
 	Net:Connect(RemoteConfig.Animals.UnequipAllAnimals.Name, AnimalsService.UnequipAllBaseAnimals)
+
+	MonetizationService.RegisterPassGrantedHandler("Boosts", BoostPassesConfig.Money2x.PassId, AnimalsService.RefreshMoneyPerSecond)
 end
 
 return AnimalsService

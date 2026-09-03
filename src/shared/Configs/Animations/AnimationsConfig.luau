@@ -29,5 +29,10 @@ return {
 	YetiWalk = "rbxassetid://103228858799786",
 	YetiRun = "rbxassetid://79776862736848",
 
+	["Lava TurtleSleep"] = "rbxassetid://133444673612194",
+	["Lava TurtleWakeup"] = "rbxassetid://130102214357890",
+	["Lava TurtleWalk"] = "rbxassetid://125034382972428",
+	["Lava TurtleRun"] = "rbxassetid://85394999503769",
+
 	PlayerTreadmillRun = "rbxassetid://913376220"
 }

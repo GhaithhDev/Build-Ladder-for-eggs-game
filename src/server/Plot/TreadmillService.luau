@@ -24,7 +24,12 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 local SpeedPassService = require(ServerScriptService.Server.Monetization.SpeedPassService)
-
+local ServerBoostService = require(ServerScriptService.Server.Monetization.ServerBoostService)
+-- Injected in Start() from Services (see IndexService/PacksService) rather than
+-- require()d here - it's only read from TickSpeedGain, which can't run before
+-- Start has assigned it.
+local TrailsAndAurasService
+local AdminService
 --//Configs
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -247,7 +252,11 @@ local function TickSpeedGain()
 		local level = DataManager.Get(player, "TreadmillLevel") or 1
 		local levelConfig = TreadmillConfig.Levels[level]
 		if levelConfig then
-			local amount = levelConfig.SpeedPerSecond * SpeedPassService.GetMultiplierForPlayer(player)
+			local amount = levelConfig.SpeedPerSecond
+				* SpeedPassService.GetMultiplierForPlayer(player)
+				* ServerBoostService.GetMultiplier()
+				* TrailsAndAurasService.GetSpeedMultiplier(player)
+				* AdminService.GetXpMultiplier()
 			DataManager.Add(player, "Speed", amount)
 		end
 	end
@@ -284,7 +293,11 @@ end
 function TreadmillService.Start(Services)
 
 	SpeedPassService = Services.SpeedPassService
-	
+	ServerBoostService = Services.ServerBoostService
+	TrailsAndAurasService = Services.TrailsAndAurasService
+	AdminService = Services.AdminService
+
+
 	for _, player in Players:GetPlayers() do
 		task.spawn(SetupPlayer, player)
 	end

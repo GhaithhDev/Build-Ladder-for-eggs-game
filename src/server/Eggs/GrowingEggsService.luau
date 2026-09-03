@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 
 --//Configs
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
+local BoostPassesConfig = require(ReplicatedStorage.Shared.Configs.BoostPassesConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
@@ -905,12 +906,28 @@ function GrowingEggsService.RequestGrowAllEggs(player: Player)
 	MonetizationService.PromptPurchaseById(player, MonetizationConfig.DevProducts.GrowAllEggs)
 end
 
+-- Rate multiplier on how fast this plot owner's eggs accrue growth progress.
+-- Deliberately a rate, not a shorter GrowTime: EggsConfig's GrowTime stays the
+-- egg's own property, and progress already earned is never re-scaled, so buying
+-- the pass speeds up the remaining growth instead of retroactively completing
+-- eggs that were already half-grown.
+local function GetHatchSpeedMultiplier(plotFolder: Instance): number
+	local ownerId = plotFolder:GetAttribute(PlotConfig.OWNER_ATTRIBUTE)
+	local player = ownerId and Players:GetPlayerByUserId(ownerId)
+	local hatchSpeed2x = BoostPassesConfig.HatchSpeed2x
+	if player and MonetizationService.OwnsPass(player, "Boosts", hatchSpeed2x.PassId) then
+		return hatchSpeed2x.Multiplier
+	end
+	return 1
+end
+
 -- Shifts a still-growing egg's StartTime/ReadyTime (and the persisted
 -- PlayerData.GrowingEggs[eggId].StartTime) backward by bonusSeconds - the
 -- same "shift both timestamps by the same delta" trick SkipEggGrowthNow uses
 -- for an instant full-skip, applied incrementally every growth tick instead
--- so a night event's boosted growth animates smoothly rather than jumping.
-local function ApplyNightGrowthBonus(eggModel: Model, plotFolder: Instance, bonusSeconds: number)
+-- so boosted growth animates smoothly rather than jumping. Carries both the
+-- server-wide night scale and the owner's HatchSpeed2x pass.
+local function ApplyGrowthBonus(eggModel: Model, plotFolder: Instance, bonusSeconds: number)
 	if IsEggReadyOrHatching(eggModel) then
 		return
 	end
@@ -935,10 +952,7 @@ local function StartGrowthLoop()
 		while true do
 			task.wait(GrowingEggsConfig.GROWTH_CHECK_INTERVAL)
 
-			local growthTimeScale = NestResetService.GetGrowthTimeScale()
-			local bonusSeconds = if growthTimeScale > 1
-				then (growthTimeScale - 1) * GrowingEggsConfig.GROWTH_CHECK_INTERVAL
-				else 0
+			local nightTimeScale = NestResetService.GetGrowthTimeScale()
 
 			for _, plotFolder in plotSpawns:GetChildren() do
 				local growingEggsFolder = plotFolder:FindFirstChild("GrowingEggs")
@@ -946,15 +960,45 @@ local function StartGrowthLoop()
 					continue
 				end
 
+				-- Two independent rate multipliers (server-wide night event and
+				-- the owner's HatchSpeed2x pass) compose by multiplying, then
+				-- become the extra seconds of progress this tick is worth.
+				local growthTimeScale = nightTimeScale * GetHatchSpeedMultiplier(plotFolder)
+				local bonusSeconds = if growthTimeScale > 1
+					then (growthTimeScale - 1) * GrowingEggsConfig.GROWTH_CHECK_INTERVAL
+					else 0
+
 				for _, eggModel in growingEggsFolder:GetChildren() do
 					if bonusSeconds > 0 then
-						ApplyNightGrowthBonus(eggModel, plotFolder, bonusSeconds)
+						ApplyGrowthBonus(eggModel, plotFolder, bonusSeconds)
 					end
 					UpdateGrowingEgg(eggModel, plotFolder)
 				end
 			end
 		end
 	end)
+end
+
+-- Finishes every egg still growing in the player's base immediately. Shared by
+-- the GrowAllEggs dev product's fulfillment and the admin panel, which needs
+-- the effect without the purchase RequestGrowAllEggs prompts for. Returns how
+-- many eggs it actually skipped.
+function GrowingEggsService.GrowAllEggsNow(player: Player): number
+	local plotFolder = FindOwnedPlotFolder(player)
+	local growingEggsFolder = plotFolder and plotFolder:FindFirstChild("GrowingEggs")
+	if not (plotFolder and growingEggsFolder) then
+		return 0
+	end
+
+	local skipped = 0
+	for _, eggModel in growingEggsFolder:GetChildren() do
+		local eggId = eggModel:GetAttribute("EggId")
+		if typeof(eggId) == "string" then
+			SkipEggGrowthNow(plotFolder, player, eggId, eggModel)
+			skipped += 1
+		end
+	end
+	return skipped
 end
 
 function GrowingEggsService.Start(Services)
@@ -978,20 +1022,7 @@ function GrowingEggsService.Start(Services)
 		end
 	end)
 
-	MonetizationService.RegisterConsumable(MonetizationConfig.DevProducts.GrowAllEggs, function(player: Player)
-		local plotFolder = FindOwnedPlotFolder(player)
-		local growingEggsFolder = plotFolder and plotFolder:FindFirstChild("GrowingEggs")
-		if not (plotFolder and growingEggsFolder) then
-			return
-		end
-
-		for _, eggModel in growingEggsFolder:GetChildren() do
-			local eggId = eggModel:GetAttribute("EggId")
-			if typeof(eggId) == "string" then
-				SkipEggGrowthNow(plotFolder, player, eggId, eggModel)
-			end
-		end
-	end)
+	MonetizationService.RegisterConsumable(MonetizationConfig.DevProducts.GrowAllEggs, GrowingEggsService.GrowAllEggsNow)
 
 	Players.PlayerRemoving:Connect(function(player)
 		pendingSkipEggId[player] = nil

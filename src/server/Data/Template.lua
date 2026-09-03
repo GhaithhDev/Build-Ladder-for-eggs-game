@@ -15,6 +15,11 @@ local Template = {
 
 	OwnedPasses = {},
 
+	-- "" means nothing equipped - the sentinel TrailsConfig/AurasConfig's
+	-- GetMultiplierForEquipped already treats as a 1x multiplier.
+	EquippedTrail = "",
+	EquippedAura = "",
+
 	DiscoveredAnimals = {},
 	ClaimedIndexRewards = {},
 }

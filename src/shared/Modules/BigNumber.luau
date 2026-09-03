@@ -17,6 +17,13 @@ local INSIGNIFICANT_EXPONENT_GAP = 17
 
 local SUFFIXES = { "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
 
+-- OrderedDataStore only accepts integers, so a BigNumber is packed into one
+-- order-preserving integer: the exponent picks the decade band, the mantissa
+-- fills it. Kept under 2^53 so the key stays an exactly-representable double.
+local ORDERED_MANTISSA_SCALE = 1e12 -- mantissa [1, 10) -> [1e12, 1e13)
+local ORDERED_EXPONENT_STRIDE = 1e13
+local MAX_ORDERED_EXPONENT = 600 -- 600 * 1e13 = 6e15 < 2^53
+
 function BigNumber.FromParts(mantissa: number, exponent: number): BigNumber
 	if mantissa == 0 then
 		return { mantissa = 0, exponent = 0 }
@@ -131,6 +138,31 @@ function BigNumber.Format(n: BigNumber): string
 	end
 
 	return `{FormatTruncated(n.mantissa)}e{n.exponent}`
+end
+
+-- Packs a BigNumber into a single monotonic integer suitable for
+-- OrderedDataStore:SetAsync. Anything below 1 (including zero) sits at the
+-- floor - the leaderboard has no use for sub-currency-unit ranking.
+function BigNumber.ToOrderedKey(n: BigNumber): number
+	if n.mantissa <= 0 or n.exponent < 0 then
+		return 0
+	end
+
+	local exponent = math.min(n.exponent, MAX_ORDERED_EXPONENT)
+	return exponent * ORDERED_EXPONENT_STRIDE + math.floor(n.mantissa * ORDERED_MANTISSA_SCALE)
+end
+
+-- Inverse of ToOrderedKey, accurate to the ~12 significant digits the key
+-- carries - enough to render a leaderboard row without storing a second,
+-- display-only copy of the value.
+function BigNumber.FromOrderedKey(key: number): BigNumber
+	if key <= 0 then
+		return BigNumber.Zero()
+	end
+
+	local exponent = math.floor(key / ORDERED_EXPONENT_STRIDE)
+	local mantissa = (key % ORDERED_EXPONENT_STRIDE) / ORDERED_MANTISSA_SCALE
+	return BigNumber.FromParts(mantissa, exponent)
 end
 
 return BigNumber

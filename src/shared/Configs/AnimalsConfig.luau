@@ -67,7 +67,14 @@ AnimalsConfig.Pets = {
         MoneyPerSecond = 200,
         HatchesFrom = "Tiger Egg",
         Image = "rbxassetid://0",
-    }
+    },
+
+    --LavaLands
+    ["Lava Turtle"] = {
+        MoneyPerSecond = 200,
+        HatchesFrom = "Lava Turtle Egg",
+        Image = "rbxassetid://0",
+    },
 }
 
 -- Reverse lookup built once: which pet a given egg name hatches into.

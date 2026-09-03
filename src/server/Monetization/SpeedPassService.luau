@@ -8,8 +8,10 @@
 	multiplier to PlayerData.SpeedPassMultiplier so XpPerPress's client-side
 	prediction stays eventually consistent after a purchase - GamePass grants
 	flow through ProcessReceipt's fully generic path with no per-category
-	callback to hook, so polling is the only way to notice a change (same
-	reasoning ServerBoostService's own sync loop already relies on).
+	callback of their own, so this polls to notice a change (same reasoning
+	ServerBoostService's own sync loop already relies on). A purchase-time hook
+	does now exist - MonetizationService.RegisterPassGrantedHandler - so this
+	loop could be converted if the 3s lag ever matters.
 ]]
 
 local Players = game:GetService("Players")

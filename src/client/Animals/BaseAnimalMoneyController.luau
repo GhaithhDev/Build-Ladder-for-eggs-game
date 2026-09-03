@@ -5,10 +5,12 @@
 	disposable "+$X" popup (GeneratedMoneyGui) above every one of the local
 	player's own base animals, showing exactly what that animal just earned.
 	The amount is read straight off the model's own MoneyPerSecond attribute
-	(cached once by AnimalsService.SpawnBaseAnimal, already baked in with that
-	animal's size multiplier) times CurrencyConfig.CASH_TICK_INTERVAL - the
-	same number CurrencyService's server-side tick already sums into Cash -
-	so no remote/server round trip is needed here, just a local timer.
+	(written by AnimalsService.SpawnBaseAnimal from GetAnimalMoneyPerSecond, so
+	it already carries both that animal's size multiplier and the owner's
+	Money2x pass, and is rewritten by RefreshMoneyPerSecond when that pass is
+	bought) times CurrencyConfig.CASH_TICK_INTERVAL - the same number
+	CurrencyService's server-side tick already sums into Cash - so no
+	remote/server round trip is needed here, just a local timer.
 ]]
 
 --//Services

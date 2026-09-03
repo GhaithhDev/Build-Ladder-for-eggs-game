@@ -16,6 +16,10 @@ local MonetizationService = {}
 -- Dynamically registered by feature services (e.g. TeleportService) at their own
 local consumableHandlers: { [number]: (Player, any) -> () } = {}
 
+-- Keyed by buildOwnedKey(category, passId); a list per pass, so more than one
+-- service can react to the same grant.
+local passGrantedHandlers: { [string]: { (Player) -> () } } = {}
+
 -- Ownership keys are namespaced by category ("Treadmills_Gold", "Trails_Ember")
 -- so the same bare pass name can be reused across categories without colliding
 -- in the flat OwnedPasses store.
@@ -27,11 +31,36 @@ function MonetizationService.OwnsPass(player: Player, category: string, passId: 
 	return DataManager.Owns(player, OWNED_CATEGORY, buildOwnedKey(category, passId))
 end
 
+-- Registers a callback fired right after a pass is granted, for effects baked
+-- into already-spawned state that won't otherwise notice (e.g. the
+-- MoneyPerSecond attribute cached on each base animal at spawn). Pass grants
+-- run through processReceipt's fully generic path with nothing per-category to
+-- hook onto, so without this the only option is polling. Safe to call from any
+-- service's Start(), regardless of ordering.
+function MonetizationService.RegisterPassGrantedHandler(category: string, passId: string, onGranted: (Player) -> ())
+	local key = buildOwnedKey(category, passId)
+	local handlers = passGrantedHandlers[key]
+	if not handlers then
+		handlers = {}
+		passGrantedHandlers[key] = handlers
+	end
+	table.insert(handlers, onGranted)
+end
+
+-- task.spawn per handler so a slow or erroring listener can't stall the
+-- ProcessReceipt callback Roblox is waiting on.
+local function firePassGranted(player: Player, category: string, passId: string)
+	for _, handler in passGrantedHandlers[buildOwnedKey(category, passId)] or {} do
+		task.spawn(handler, player)
+	end
+end
+
 -- Plain (non-save-confirmed) grant for non-Robux paths (e.g. a Wins purchase)
 -- where the durability guarantees grantPassAndConfirmSave exists for aren't
 -- needed - there's no real-money charge to protect against a lost grant.
 function MonetizationService.GrantPass(player: Player, category: string, passId: string)
 	DataManager.SetOwned(player, OWNED_CATEGORY, buildOwnedKey(category, passId), true)
+	firePassGranted(player, category, passId)
 end
 
 -- Generic prompt with no MonetizationConfig lookup - usable for both GamePasses
@@ -78,6 +107,10 @@ local function grantPassAndConfirmSave(player: Player, category: string, passId:
 		waited += 0.25
 	end
 	connection:Disconnect()
+
+	if saved then
+		firePassGranted(player, category, passId)
+	end
 
 	return saved
 end

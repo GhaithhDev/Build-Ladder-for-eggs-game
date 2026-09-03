@@ -53,6 +53,13 @@ local NestResetService = {}
 local resetState: Configuration
 local nightGrowthEndsAt = 0
 
+-- Built once in Start, but read by RunNightEvent, which the scheduled loop and
+-- the admin panel's Instant Night command both call.
+local barrier: BasePart
+local sealCollider: BasePart
+local activeBarrierCFrame: CFrame
+local barrierHiddenCFrame: CFrame
+
 
 local function PullPlayersBack(borderPart: BasePart, groundY: number)
 	local targetZ = borderPart.Position.Z + NestResetConfig.TELEPORT_BUFFER
@@ -90,20 +97,67 @@ function NestResetService.GetGrowthTimeScale(): number
 	return 1
 end
 
+-- One full night cycle: seal -> rise -> reset nests -> hold -> fall. Called by
+-- the scheduled loop below and directly by the admin panel's Instant Night
+-- command, so it yields for the whole event duration and refuses to start a
+-- second one on top of a running one (two overlapping barrier tweens would
+-- fight over the same Part and leave the border in whichever state finished
+-- last). Returns false if an event was already in progress.
+function NestResetService.RunNightEvent(): boolean
+	if nightGrowthEndsAt > Workspace:GetServerTimeNow() then
+		return false
+	end
+
+	local originalClockTime = Lighting.ClockTime
+	local eventEndsAt = Workspace:GetServerTimeNow()
+		+ NestResetConfig.BARRIER_RISE_TIME
+		+ NestResetConfig.BARRIER_HOLD_TIME
+		+ NestResetConfig.BARRIER_FALL_TIME
+	resetState:SetAttribute("EventEndsAt", eventEndsAt)
+	nightGrowthEndsAt = eventEndsAt
+
+	-- Seal first, teleport second: closing this instantly (a direct
+	-- CanCollide flip, not a tween) before anyone gets pulled back means
+	-- there's no window where the border sits open and unsealed for a
+	-- fast player to sprint through ahead of the cosmetic barrier.
+	sealCollider.CanCollide = true
+	PullPlayersBack(sealCollider, sealCollider.Position.Y)
+
+	barrier.CFrame = barrierHiddenCFrame -- defensive: guarantees the rise always starts from hidden
+	TweenService:Create(Lighting, TweenInfo.new(NestResetConfig.BARRIER_RISE_TIME), { ClockTime = 0 }):Play()
+	ReplicatedTween.Tween(barrier, TweenInfo.new(NestResetConfig.BARRIER_RISE_TIME), { CFrame = activeBarrierCFrame })
+
+	task.wait(NestResetConfig.BARRIER_RISE_TIME)
+	AreaEggsService.ResetAllNests()
+	AreaEggsService.ClearDroppedEggs()
+
+	task.wait(NestResetConfig.BARRIER_HOLD_TIME)
+
+	sealCollider.CanCollide = false
+	TweenService:Create(Lighting, TweenInfo.new(NestResetConfig.BARRIER_FALL_TIME), { ClockTime = originalClockTime }):Play()
+	ReplicatedTween.Tween(barrier, TweenInfo.new(NestResetConfig.BARRIER_FALL_TIME), { CFrame = barrierHiddenCFrame })
+	Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireAllClients("info", "All Eggs have been Reset!")
+
+	task.wait(NestResetConfig.BARRIER_FALL_TIME)
+	resetState:SetAttribute("EventEndsAt", 0)
+	nightGrowthEndsAt = 0
+	return true
+end
+
 function NestResetService.Start()
 	local sealColliderCframe = workspace.Functional.ZoneBorders.AnimalsBasesAreas.CFrame :: CFrame
 	local Assets = ReplicatedStorage.Shared.Assets
-	local barrier = (Assets.NightBarrier :: BasePart):Clone()
-	
-	local activeBarrierCFrame = barrier.CFrame
-	local barrierHiddenCFrame = activeBarrierCFrame - Vector3.new(0, barrier.Size.Y + 2, 0)
+	barrier = (Assets.NightBarrier :: BasePart):Clone()
+
+	activeBarrierCFrame = barrier.CFrame
+	barrierHiddenCFrame = activeBarrierCFrame - Vector3.new(0, barrier.Size.Y + 2, 0)
 	barrier.CFrame = barrierHiddenCFrame
 	barrier.Parent = Workspace.Functional
 
 	-- Invisible, always sitting at full height - toggling CanCollide is instant,
 	-- so the border is sealed the moment the event starts, before anyone can
 	-- react and sprint through the still-rising (or not-yet-visible) barrier.
-	local sealCollider = (Assets.NightBarrierSeal :: BasePart):Clone()
+	sealCollider = (Assets.NightBarrierSeal :: BasePart):Clone()
 	sealCollider.CFrame = sealColliderCframe
 	sealCollider.Parent = Workspace.Functional
 
@@ -117,40 +171,7 @@ function NestResetService.Start()
 		while true do
 			resetState:SetAttribute("NextResetAt", Workspace:GetServerTimeNow() + NestResetConfig.RESET_INTERVAL)
 			task.wait(NestResetConfig.RESET_INTERVAL)
-
-			local originalClockTime = Lighting.ClockTime
-			local eventEndsAt = Workspace:GetServerTimeNow()
-				+ NestResetConfig.BARRIER_RISE_TIME
-				+ NestResetConfig.BARRIER_HOLD_TIME
-				+ NestResetConfig.BARRIER_FALL_TIME
-			resetState:SetAttribute("EventEndsAt", eventEndsAt)
-			nightGrowthEndsAt = eventEndsAt
-
-			-- Seal first, teleport second: closing this instantly (a direct
-			-- CanCollide flip, not a tween) before anyone gets pulled back means
-			-- there's no window where the border sits open and unsealed for a
-			-- fast player to sprint through ahead of the cosmetic barrier.
-			sealCollider.CanCollide = true
-			PullPlayersBack(sealCollider, sealColliderCframe.Position.Y)
-
-			barrier.CFrame = barrierHiddenCFrame -- defensive: guarantees the rise always starts from hidden
-			TweenService:Create(Lighting, TweenInfo.new(NestResetConfig.BARRIER_RISE_TIME), { ClockTime = 0 }):Play()
-			ReplicatedTween.Tween(barrier, TweenInfo.new(NestResetConfig.BARRIER_RISE_TIME), { CFrame = activeBarrierCFrame })
-
-			task.wait(NestResetConfig.BARRIER_RISE_TIME)
-			AreaEggsService.ResetAllNests()
-			AreaEggsService.ClearDroppedEggs()
-
-			task.wait(NestResetConfig.BARRIER_HOLD_TIME)
-
-			sealCollider.CanCollide = false
-			TweenService:Create(Lighting, TweenInfo.new(NestResetConfig.BARRIER_FALL_TIME), { ClockTime = originalClockTime }):Play()
-			ReplicatedTween.Tween(barrier, TweenInfo.new(NestResetConfig.BARRIER_FALL_TIME), { CFrame = barrierHiddenCFrame })
-			Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireAllClients("info", "All Eggs have been Reset!")
-
-			task.wait(NestResetConfig.BARRIER_FALL_TIME)
-			resetState:SetAttribute("EventEndsAt", 0)
-			nightGrowthEndsAt = 0
+			NestResetService.RunNightEvent()
 		end
 	end)
 end

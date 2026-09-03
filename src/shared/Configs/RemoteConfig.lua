@@ -26,15 +26,23 @@ return {
 
 	Inventory = {
 		SwitchCategory = { Name = "SwitchCategory", Type = "Event" },
+		GetInventoryStatus = { Name = "GetInventoryStatus", Type = "Function" },
+		-- BuyWithCash/EquipItem are Functions (not Events) so the client can
+		-- await server completion before refreshing status - an Event fired
+		-- right before a status refresh isn't guaranteed to have finished
+		-- processing yet.
+		BuyWithCash = { Name = "BuyWithCash", Type = "Function" },
+		RequestRobuxPurchase = { Name = "RequestRobuxPurchase", Type = "Event" },
+		EquipItem = { Name = "EquipItem", Type = "Function" },
 	},
-	
+
 	Eggs = {
-		CarryEgg = { Name = "CarryEgg", Type = "Event"}, -- Client to server
+		CarryEgg = { Name = "CarryEgg", Type = "Event" }, -- Client to server
 		DropEgg = { Name = "DropEgg", Type = "Event" }, -- Client to server
 		PlaceEgg = { Name = "PlaceEgg", Type = "Event" }, -- Client to server
 		HatchEgg = { Name = "HatchEgg", Type = "Event" }, -- Client to server (eggId)
 		RequestSkipEggGrowth = { Name = "RequestSkipEggGrowth", Type = "Event" }, -- Client to server (eggId) - prompts the GrowOneEgg dev product
-		RequestGrowAllEggs = { Name = "RequestGrowAllEggs", Type = "Event" } -- Client to server - prompts the GrowAllEggs dev product
+		RequestGrowAllEggs = { Name = "RequestGrowAllEggs", Type = "Event" }, -- Client to server - prompts the GrowAllEggs dev product
 	},
 
 	Animals = {
@@ -42,25 +50,39 @@ return {
 		EquipAnimal = { Name = "EquipAnimal", Type = "Event" }, -- Client to server (animalId)
 		UnequipAnimal = { Name = "UnequipAnimal", Type = "Event" }, -- Client to server (animalId)
 		EquipBestAnimals = { Name = "EquipBestAnimals", Type = "Event" }, -- Client to server
-		UnequipAllAnimals = { Name = "UnequipAllAnimals", Type = "Event" } -- Client to server
+		UnequipAllAnimals = { Name = "UnequipAllAnimals", Type = "Event" }, -- Client to server
 	},
 
 	Treadmill = {
-		RequestUpgrade = { Name = "RequestTreadmillUpgrade", Type = "Event" } -- Client to server
+		RequestUpgrade = { Name = "RequestTreadmillUpgrade", Type = "Event" }, -- Client to server
 	},
 
 	Base = {
-		RequestUpgrade = { Name = "RequestBaseUpgrade", Type = "Event" } -- Client to server
+		RequestUpgrade = { Name = "RequestBaseUpgrade", Type = "Event" }, -- Client to server
 	},
-	
+
 	Shop = {
-		RequestXpBoost = { Name = "RequestXpBoost", Type = "Event" },
 		RequestGamePassPurchase = { Name = "RequestGamePassPurchase", Type = "Event" },
 		-- Function (not Event) so the client can await the answer before
 		-- marking Treadmill tiles owned - same reasoning as Inventory's
 		-- GetInventoryStatus.
 		GetShopStatus = { Name = "GetShopStatus", Type = "Function" },
+		RequestSpeedBoost = { Name = "RequestSpeedBoost", Type = "Event" },
 		RequestServerBoost = { Name = "RequestServerBoost", Type = "Event" },
+		-- Client to server (packType "Money"|"Speed", index) - one remote for
+		-- both pack sections, the way RequestGamePassPurchase is generic over
+		-- GamePasses categories.
+		RequestPackPurchase = { Name = "RequestPackPurchase", Type = "Event" },
+	},
+
+	Admin = {
+		-- Functions (not Events) so the panel can await the outcome and show
+		-- it - same reasoning as Inventory.BuyWithCash above. A command may
+		-- also be queued for an offline target, so "it worked" is the only
+		-- signal the admin gets about where it actually landed.
+		RunCommand = { Name = "AdminRunCommand", Type = "Function" }, -- (command, args) -> ok, message
+		ResolveTarget = { Name = "AdminResolveTarget", Type = "Function" }, -- (name) -> resolution
+		GetStatus = { Name = "AdminGetStatus", Type = "Function" }, -- () -> isAdmin
 	},
 
 	AnimalIndex = {

@@ -2,7 +2,8 @@
 	CurrencyService
 
 	Passive income: once per second, every player's PlayerData.BaseAnimals adds its
-	AnimalsConfig.Pets[animalName].MoneyPerSecond into PlayerData.Cash. Deliberately a
+	AnimalsService.GetAnimalMoneyPerSecond (species rate, size roll and the owner's
+	Money2x pass) into PlayerData.Cash. Deliberately a
 	single data-driven, server-wide loop rather than piggybacked onto each animal's own
 	PathfindingAgent.RunLoop (AnimalsService) - economy bookkeeping shouldn't be
 	coupled to whether a given animal's visual NPC instance happens to be spawned, and
@@ -14,7 +15,9 @@
 	(CashMantissa/CashExponent) on the Player instance rather than through
 	DataManager.SyncToClient (which silently skips table values) - the same
 	Attribute + GetAttributeChangedSignal pattern ReplicatedTween/GrowingEggGuiController
-	already use for other continuously-changing values.
+	already use for other continuously-changing values. SyncCash also writes the
+	formatted string into the leaderstats StringValue for the Roblox player list;
+	every cash mutation funnels through it, so no call site updates that itself.
 ]]
 
 --//Services
@@ -23,7 +26,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 --//Configs
-local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local CurrencyConfig = require(ReplicatedStorage.Shared.Configs.CurrencyConfig)
 
 --//Modules
@@ -35,9 +37,15 @@ local DataManager = require(ServerScriptService.Server.Data.Manager)
 
 local CurrencyService = {}
 
-local function SyncCashAttributes(player: Player, cash: BigNumber.BigNumber)
+local function SyncCash(player: Player, cash: BigNumber.BigNumber)
 	player:SetAttribute("CashMantissa", cash.mantissa)
 	player:SetAttribute("CashExponent", cash.exponent)
+
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local cashStat = leaderstats and leaderstats:FindFirstChild("Cash")
+	if cashStat then
+		cashStat.Value = BigNumber.Format(cash)
+	end
 end
 
 -- Affordability check + deduction + attribute resync in one call - the
@@ -51,7 +59,7 @@ function CurrencyService.TrySpend(player: Player, cost: BigNumber.BigNumber): bo
 
 	local newCash = BigNumber.Subtract(currentCash, cost)
 	DataManager.Set(player, "Cash", newCash)
-	SyncCashAttributes(player, newCash)
+	SyncCash(player, newCash)
 	return true
 end
 
@@ -61,7 +69,15 @@ function CurrencyService.Add(player: Player, amount: number)
 	local currentCash = BigNumber.FromAny(DataManager.Get(player, "Cash"))
 	local newCash = BigNumber.Add(currentCash, BigNumber.New(amount))
 	DataManager.Set(player, "Cash", newCash)
-	SyncCashAttributes(player, newCash)
+	SyncCash(player, newCash)
+end
+
+-- Overwrites the balance outright. The third of the three primitives (with
+-- TrySpend and Add) that own every Cash mutation, so the attribute + leaderstats
+-- resync can't be forgotten at a call site.
+function CurrencyService.Set(player: Player, cash: BigNumber.BigNumber)
+	DataManager.Set(player, "Cash", cash)
+	SyncCash(player, cash)
 end
 
 local function InitPlayerCash(player: Player)
@@ -70,7 +86,11 @@ local function InitPlayerCash(player: Player)
 		return
 	end
 
-	SyncCashAttributes(player, BigNumber.FromAny(DataManager.Get(player, "Cash")))
+	-- Data/init.lua sets Profiles[player] (which unblocks the yield above) one
+	-- line before it builds leaderstats, so the folder isn't guaranteed to exist
+	-- yet. SetupLeaderstats is idempotent - calling it here just closes that gap.
+	DataManager.SetupLeaderstats(player)
+	SyncCash(player, BigNumber.FromAny(DataManager.Get(player, "Cash")))
 end
 
 local function Tick()
@@ -80,12 +100,11 @@ local function Tick()
 			continue
 		end
 
+		-- Same function that writes each animal's MoneyPerSecond attribute, so
+		-- the client's popups always add up to exactly what's paid here.
 		local perSecond = 0
 		for _, data in baseAnimals do
-			local petConfig = AnimalsConfig.Pets[data.AnimalName]
-			if petConfig then
-				perSecond += petConfig.MoneyPerSecond * AnimalsService.GetSizeMoneyMultiplier(data.AnimalName, data.Scale)
-			end
+			perSecond += AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale)
 		end
 		if perSecond <= 0 then
 			continue
@@ -96,7 +115,7 @@ local function Tick()
 		local newCash = BigNumber.Add(currentCash, delta)
 
 		DataManager.Set(player, "Cash", newCash)
-		SyncCashAttributes(player, newCash)
+		SyncCash(player, newCash)
 	end
 end
 

@@ -73,20 +73,12 @@ function Manager.SetupLeaderstats(Player)
 	Leaderstats.Name = "leaderstats"
 	Leaderstats.Parent = Player
 
-	local Wins = Instance.new("NumberValue")
-	Wins.Name = "Wins"
-	Wins.Value = 0
-	Wins.Parent = Leaderstats
-
-	local Shrink = Instance.new("NumberValue")
-	Shrink.Name = "Shrink"
-	Shrink.Value = 0
-	Shrink.Parent = Leaderstats
-
-	local Rebirths = Instance.new("NumberValue")
-	Rebirths.Name = "Rebirths"
-	Rebirths.Value = 0
-	Rebirths.Parent = Leaderstats
+	-- StringValue, not NumberValue: Cash is a BigNumber table, so the player list
+	-- shows the formatted string CurrencyService writes here on every cash change.
+	local Cash = Instance.new("StringValue")
+	Cash.Name = "Cash"
+	Cash.Value = "0"
+	Cash.Parent = Leaderstats
 end
 
 function Manager.YieldUntilLoadedOrReleased(Player: Player)

@@ -13,14 +13,21 @@ local plotSpawns = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):W
 
 local PlotAssignment = {}
 
+-- Picks a random free plot instead of always the first one, so players joining
+-- an empty server don't all get bunched at the same end of the map.
 local function FindEmptyPlot(): Instance?
+	local emptyPlots = {}
 	for _, plotFolder in plotSpawns:GetChildren() do
 		local owner = plotFolder:GetAttribute(PlotConfig.OWNER_ATTRIBUTE)
 		if owner == nil or owner == PlotConfig.UNOWNED_OWNER_ID then
-			return plotFolder
+			table.insert(emptyPlots, plotFolder)
 		end
 	end
-	return nil
+
+	if #emptyPlots == 0 then
+		return nil
+	end
+	return emptyPlots[math.random(#emptyPlots)]
 end
 
 local function GetOwnedPlotFolder(player: Player): Instance?
