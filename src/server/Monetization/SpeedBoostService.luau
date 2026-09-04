@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local SpeedBoostConfig = require(ReplicatedStorage.Shared.Configs.SpeedBoostConfig)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
@@ -48,7 +49,7 @@ local function onSpeedBoostPurchased(player: Player, durationMinutes: number)
 	local currentExpiresAt = DataManager.Get(player, "SpeedBoostExpiresAt") or 0
 	local newExpiresAt = math.max(currentExpiresAt, os.time()) + durationMinutes * 60
 	DataManager.Set(player, "SpeedBoostExpiresAt", newExpiresAt)
-	Net:RemoteEvent("Notify"):FireClient(player, "success", `2x Speed boost +{durationMinutes} minutes!`)
+	Notify.Send(player, "success", `2x Speed boost +{durationMinutes} minutes!`)
 end
 
 local function onRequestSpeedBoost(player: Player, durationMinutes: number)
@@ -59,7 +60,7 @@ local function onRequestSpeedBoost(player: Player, durationMinutes: number)
 	local productId = configIndex and speedBoostProducts and speedBoostProducts[configIndex]
 	if not productId or productId == 0 then
 		warn(`SpeedBoostService: DevProducts.SpeedBoost has no valid ProductId for {durationMinutes} minutes (index {tostring(configIndex)}) - replace it in MonetizationConfig before shipping`)
-		Net:RemoteEvent("Notify"):FireClient(player, "error", "That boost isn't available yet!")
+		Notify.Send(player, "error", "That boost isn't available yet!")
 		return
 	end
 

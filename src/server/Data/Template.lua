@@ -1,7 +1,7 @@
 local BigNumber = require(game.ReplicatedStorage.Shared.Modules.BigNumber)
 
 local Template = {
-	Cash = BigNumber.New( 100_000_000),
+	Cash = BigNumber.New( 0),
 
 	InventoryEggs = {},
 	GrowingEggs = {},
@@ -19,6 +19,10 @@ local Template = {
 	-- GetMultiplierForEquipped already treats as a 1x multiplier.
 	EquippedTrail = "",
 	EquippedAura = "",
+
+	-- Same "" sentinel: BatsConfig.Resolve turns it into BatsConfig.DEFAULT_BAT,
+	-- so a player with nothing equipped is holding the Normal Bat.
+	EquippedBat = "",
 
 	DiscoveredAnimals = {},
 	ClaimedIndexRewards = {},

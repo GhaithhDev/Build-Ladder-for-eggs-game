@@ -4,77 +4,202 @@ local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 
 local AnimalsConfig = {}
 
-
 -- Image is a placeholder (rbxassetid://0) for every entry until real asset
 -- ids are filled in - used by AnimalIndex's per-animal cards.
 AnimalsConfig.Pets = {
 
-    --GreenFields
-    Chicken = {
-        MoneyPerSecond = 10,
-        HatchesFrom = "Chicken Egg",
-        Image = "rbxassetid://0",
-    },
-    ["Pipi Avocado"] = {
-        MoneyPerSecond = 25,
-        HatchesFrom = "Pipi Avocado Egg",
-        Image = "rbxassetid://0",
-    },
-    ["Pipi Kiwi"] = {
-        MoneyPerSecond = 50,
-        HatchesFrom = "Pipi Kiwi Egg",
-        Image = "rbxassetid://0",
-    },
+	--GreenFields
+	Chicken = {
+		MoneyPerSecond = 10,
+		HatchesFrom = "Chicken Egg",
+		Image = "rbxassetid://87325198896135",
+	},
+	["Pipi Avocado"] = {
+		MoneyPerSecond = 25,
+		HatchesFrom = "Pipi Avocado Egg",
+		Image = "rbxassetid://102577179201630",
+	},
+	["Pipi Kiwi"] = {
+		MoneyPerSecond = 50,
+		HatchesFrom = "Pipi Kiwi Egg",
+		Image = "rbxassetid://103228762850539",
+	},
+	["CapyBara"] = {
+		MoneyPerSecond = 75,
+		HatchesFrom = "CapyBara Egg",
+		Image = "rbxassetid://88006449559002",
+	},
+	["Raccoon"] = {
+		MoneyPerSecond = 100,
+		HatchesFrom = "Raccoon Egg",
+		Image = "rbxassetid://119216709665047",
+	},
+	["Wolf"] = {
+		MoneyPerSecond = 150,
+		HatchesFrom = "Wolf Egg",
+		Image = "rbxassetid://84573741346069",
+	},
 
+	--WetLands
+	Goose = {
+		MoneyPerSecond = 75,
+		HatchesFrom = "Goose Egg",
+		Image = "rbxassetid://81538692660376",
+	},
+	["Bombardino Crocodilo"] = {
+		MoneyPerSecond = 100,
+		HatchesFrom = "Bombardino Crocodilo Egg",
+		Image = "rbxassetid://115836725179101",
+	},
+	["Bombombini Gusini"] = {
+		MoneyPerSecond = 130,
+		HatchesFrom = "Bombombini Gusini Egg",
+		Image = "rbxassetid://105070264203710",
+	},
+	["Ruota Rana"] = {
+		MoneyPerSecond = 130,
+		HatchesFrom = "Ruota Rana Egg",
+		Image = "rbxassetid://112804643962007",
+	},
+	["Turtle"] = {
+		MoneyPerSecond = 130,
+		HatchesFrom = "Turtle Egg",
+		Image = "rbxassetid://77896801689258",
+	},
+	["Frog"] = {
+		MoneyPerSecond = 150,
+		HatchesFrom = "Frog Egg",
+		Image = "rbxassetid://102958959746423",
+	},
 
-    --WetLands
-    Goose = {
-        MoneyPerSecond = 75,
-        HatchesFrom = "Goose Egg",
-        Image = "rbxassetid://0",
-    },
-    ["Bombardino Crocodilo"] = {
-        MoneyPerSecond = 100,
-        HatchesFrom = "Bombardino Crocodilo Egg",
-        Image = "rbxassetid://0",
-    },
-    ["Bombombini Gusini"] = {
-        MoneyPerSecond = 130,
-        HatchesFrom = "Bombombini Gusini Egg",
-        Image = "rbxassetid://0",
-    },
-    ["Ruota Rana"] = {
-        MoneyPerSecond = 130,
-        HatchesFrom = "Ruota Rana Egg",
-        Image = "rbxassetid://0",
-    },
-    ["Turtle"] = {
-        MoneyPerSecond = 130,
-        HatchesFrom = "Turtle Egg",
-        Image = "rbxassetid://0",
-    },
+	--SandLands
+	Camel = {
+		MoneyPerSecond = 150,
+		HatchesFrom = "Camel Egg",
+		Image = "rbxassetid://127213290198795",
+	},
+	Elephant = {
+		MoneyPerSecond = 200,
+		HatchesFrom = "Elephant Egg",
+		Image = "rbxassetid://91926676744621",
+	},
 
+	["Fragilo Camilo"] = {
+		MoneyPerSecond = 250,
+		HatchesFrom = "Fragilo Camilo Egg",
+		Image = "rbxassetid://128948529659427",
+	},
+	["Spider"] = {
+		MoneyPerSecond = 400,
+		HatchesFrom = "Spider Egg",
+		Image = "rbxassetid://111495451652785",
+	},
+	["Lirili Larila"] = {
+		MoneyPerSecond = 600,
+		HatchesFrom = "Lirili Larila Egg",
+		Image = "rbxassetid://94784182967894",
+	},
+	Scorpion = {
+		MoneyPerSecond = 750,
+		HatchesFrom = "Scorpion Egg",
+		Image = "rbxassetid://117538563028814",
+	},
 
-    --SandLands
-    Scorpion = {
-        MoneyPerSecond = 50,
-        HatchesFrom = "Scorpion Egg",
-        Image = "rbxassetid://0",
-    },
+	--WildWoods
+	Tiger = {
+		MoneyPerSecond = 1000,
+		HatchesFrom = "Tiger Egg",
+		Image = "rbxassetid://111085165570615",
+	},
+	["Orangutini Ananasini"] = {
+		MoneyPerSecond = 1250,
+		HatchesFrom = "Orangutini Ananasini Egg",
+		Image = "rbxassetid://109207281389294",
+	},
+	["Udin Din Din Dun Egg"] = {
+		MoneyPerSecond = 1500,
+		HatchesFrom = "Udin Din Din Dun Egg",
+		Image = "rbxassetid://93280175698088",
+	},
+	["Pandaccini Bananini"] = {
+		MoneyPerSecond = 2000,
+		HatchesFrom = "Pandaccini Bananini Egg",
+		Image = "rbxassetid://85092789495495",
+	},
+	["Chimpanzini Bananini"] = {
+		MoneyPerSecond = 2500,
+		HatchesFrom = "Chimpanzini Bananini Egg",
+		Image = "rbxassetid://76826047905691",
+	},
+	["Big Foot"] = {
+		MoneyPerSecond = 3000,
+		HatchesFrom = "Big Foot Egg",
+		Image = "rbxassetid://129733658519141 ",
+	},
 
-    --WildWoods
-    Tiger = {
-        MoneyPerSecond = 200,
-        HatchesFrom = "Tiger Egg",
-        Image = "rbxassetid://0",
-    },
+	--FrozenLands
+	Yeti = {
+		MoneyPerSecond = 4000,
+		HatchesFrom = "Yeti Egg",
+		Image = "rbxassetid://75449331235760",
+	},
+	["Frozen Tiger"] = {
+		MoneyPerSecond = 5000,
+		HatchesFrom = "Frozen Tiger Egg",
+		Image = "rbxassetid://70894284061600",
+	},
+	["Polar Bear"] = {
+		MoneyPerSecond = 6000,
+		HatchesFrom = "Polar Bear Egg",
+		Image = "rbxassetid://124354704471847",
+	},
+	["Penguin"] = {
+		MoneyPerSecond = 7000,
+		HatchesFrom = "Penguin Egg",
+		Image = "rbxassetid://86774216290309",
+	},
+	["Frozen Scorpion"] = {
+		MoneyPerSecond = 7500,
+		HatchesFrom = "Frozen Scorpion Egg",
+		Image = "rbxassetid://124159064004322",
+	},
+	["Mammoth"] = {
+		MoneyPerSecond = 8000,
+		HatchesFrom = "Mammoth Egg",
+		Image = "rbxassetid://100738251651463",
+	},
 
-    --LavaLands
-    ["Lava Turtle"] = {
-        MoneyPerSecond = 200,
-        HatchesFrom = "Lava Turtle Egg",
-        Image = "rbxassetid://0",
-    },
+	--LavaLands
+	["Lava Frog"] = {
+		MoneyPerSecond = 9000,
+		HatchesFrom = "Lava Frog Egg",
+		Image = "rbxassetid://106082372447894",
+	},
+	["Lava Tiger"] = {
+		MoneyPerSecond = 10000,
+		HatchesFrom = "Lava Tiger Egg",
+		Image = "rbxassetid://121834196012808",
+	},
+	["Lava Spider"] = {
+		MoneyPerSecond = 11000,
+		HatchesFrom = "Lava Spider Egg",
+		Image = "rbxassetid://73327777476447",
+	},
+	["Lava Scorpion"] = {
+		MoneyPerSecond = 12000,
+		HatchesFrom = "Lava Scorpion Egg",
+		Image = "rbxassetid://98685978669592",
+	},
+	["Lava Mammoth"] = {
+		MoneyPerSecond = 13000,
+		HatchesFrom = "Lava Mammoth Egg",
+		Image = "rbxassetid://101969369048339",
+	},
+	["Lava Turtle"] = {
+		MoneyPerSecond = 14000,
+		HatchesFrom = "Lava Turtle Egg",
+		Image = "rbxassetid://72397733862272",
+	},
 }
 
 -- Reverse lookup built once: which pet a given egg name hatches into.
@@ -82,7 +207,6 @@ AnimalsConfig.PetForEgg = {}
 for animalName, data in AnimalsConfig.Pets do
 	AnimalsConfig.PetForEgg[data.HatchesFrom] = animalName
 end
-
 -- Derived, not stored - the egg a pet HatchesFrom already carries a Rarity
 -- (EggsConfig.Eggs), so this is the single source of truth instead of a
 -- second, hand-synced Rarity field on the pet itself. Used by AnimalIndex to
@@ -112,7 +236,6 @@ AnimalsConfig.LOCOMOTION_STEP = 0.2
 AnimalsConfig.REPATH_DISTANCE = 4
 AnimalsConfig.ARRIVE_EPSILON = 1.5
 
-
 AnimalsConfig.SHOWCASE_SPIN_STEPS = 4
 AnimalsConfig.SHOWCASE_SPIN_TIME = 3
 AnimalsConfig.SHOWCASE_SPIN_SPEED = 90
@@ -122,7 +245,7 @@ AnimalsConfig.SHOWCASE_SPIN_SPEED = 90
 AnimalsConfig.SHOWCASE_SPIN_POSITION_OFFSET = Vector3.new(0, 0, 0)
 AnimalsConfig.SHOWCASE_ARC_PEAK_HEIGHT = 5
 AnimalsConfig.SHOWCASE_FLIGHT_TIME = 0.6
-AnimalsConfig.SHOWCASE_TARGET_OFFSET = Vector3.new(0, 2,0) -- roughly torso height, in front of the player - same idea as EggsConfig.CARRY_OFFSET
+AnimalsConfig.SHOWCASE_TARGET_OFFSET = Vector3.new(0, 2, 0) -- roughly torso height, in front of the player - same idea as EggsConfig.CARRY_OFFSET
 AnimalsConfig.SHOWCASE_TRAIL_LIFETIME = 0.35
 AnimalsConfig.SHOWCASE_HIGHLIGHT_FILL_TRANSPARENCY = 0.5
 AnimalsConfig.SHOWCASE_HIGHLIGHT_OUTLINE_TRANSPARENCY = 0

@@ -11,6 +11,7 @@ local IsTesting = false
 --//Packages
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Assets
@@ -154,15 +155,15 @@ function SpawnsEggsService.CreateEggTool(eggName: string, eggScale: number, eggI
         warn(`Egg {eggName} doesn't have a primary part therefore it can't be turned into a tool`)
         return nil
     end
-    primaryPart.Name = "Handle"
 
+    --Weld model to itself
     for _, part in eggModel:GetDescendants() do
         if not part:IsA("BasePart") then
             continue
         end
         part.Anchored = false
         part.CanCollide = false
-        part.CanQuery = true
+        part.CanQuery = false
         part.Massless = true
         if part ~= primaryPart then
             local weld = part:FindFirstChildWhichIsA("WeldConstraint") or Instance.new("WeldConstraint")
@@ -172,22 +173,37 @@ function SpawnsEggsService.CreateEggTool(eggName: string, eggScale: number, eggI
         end
     end
 
+    --Tool creation
     local tool = Instance.new("Tool")
+    local handle = PartUtils.createInvisiblePart()
+	handle.Name = "Handle"
+	handle.CanCollide = false
+	handle.Anchored = false
+	handle.Massless = true 
+    handle.Parent = tool
+
+    --Tool name
     tool.Name = eggName
     local weight = SpawnsEggsService.GetEggWeight(eggName, eggScale)
     if weight then
         tool.Name = `{eggName} ({NumberFormat.Format(weight)} Kg)`
     end
+    
+    --Tool settings
     tool.RequiresHandle = true
+    tool.TextureId = EggsConfig.Eggs[eggName].Image
     tool:SetAttribute("EggName", eggName)
     tool:SetAttribute("EggScale", eggScale)
     tool:SetAttribute("EggId", eggId)
     tool:SetAttribute("Category","Eggs")
 
-    for _, child in eggModel:GetChildren() do
-        child.Parent = tool
-    end
-    eggModel:Destroy()
+    eggModel.Parent = tool
+	
+    local size = eggModel:GetExtentsSize()
+	local newWeld = Instance.new("WeldConstraint",primaryPart)
+    eggModel:PivotTo(CFrame.new( handle.Position + Vector3.new(0, size.y/2,-size.z/2))  )
+	newWeld.Part0 = handle 
+	newWeld.Part1 = primaryPart
 
     return tool
 end

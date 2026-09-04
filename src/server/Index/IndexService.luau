@@ -18,6 +18,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Services
 local CurrencyService = require(ServerScriptService.Server.Currency.CurrencyService)
@@ -36,7 +37,9 @@ local function getStatus(player: Player)
 	}
 end
 
-local function isBiomeComplete(player: Player, area: string): boolean
+-- Exported: BatsService derives which bats a player can equip from this rather
+-- than storing an unlock set, so the two can never disagree.
+function IndexService.IsBiomeComplete(player: Player, area: string): boolean
 	local animals = IndexConfig.GetAnimalsForArea(area)
 	if #animals == 0 then
 		return false
@@ -56,12 +59,12 @@ local function claimBiomeReward(player: Player, biomeButtonName: string): boolea
 	end
 
 	if DataManager.Owns(player, OWNED_CATEGORY, area) then
-		Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireClient(player, "error", "You've already claimed this reward!")
+		Notify.Send(player, "error", "You've already claimed this reward!")
 		return false
 	end
 
-	if not isBiomeComplete(player, area) then
-		Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireClient(player, "error", "Discover every animal in this biome first!")
+	if not IndexService.IsBiomeComplete(player, area) then
+		Notify.Send(player, "error", "Discover every animal in this biome first!")
 		return false
 	end
 
@@ -76,7 +79,7 @@ local function claimBiomeReward(player: Player, biomeButtonName: string): boolea
 	DataManager.Add(player, "Speed", reward.Speed)
 	TreadmillService.ApplySpeed(player)
 
-	Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireClient(player, "success", `Biome complete! Reward claimed.`)
+	Notify.Send(player, "success", `Biome complete! Reward claimed.`)
 	return true
 end
 

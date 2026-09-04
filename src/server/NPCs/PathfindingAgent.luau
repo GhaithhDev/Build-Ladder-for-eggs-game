@@ -156,26 +156,151 @@ function PathfindingAgent.StopPath(state)
 	end
 end
 
--- LOS clear -> steer straight (cheap, tracks moving targets);
--- LOS blocked -> SimplePath, recomputed only when stale or inactive.
-function PathfindingAgent.MoveToward(state, toPos: Vector3, opts: { computeBudget: (() -> boolean)?, repathDistance: number? }?)
+-- Ignore any velocity sample spanning more than this - the NPC sat idle, the
+-- target was re-parented, or our own loop stalled on a yielding path compute,
+-- and the implied speed would be garbage in every one of those cases.
+local MAX_SAMPLE_DT = 0.5
+-- Weight of the newest sample against the running one. Low enough to ride out
+-- a single jittery replication frame, high enough to follow a real direction
+-- change within a couple of ticks.
+local LEAD_SMOOTHING = 0.4
+
+-- Horizontal velocity of a moving target, derived from positions sampled across
+-- our own ticks rather than from AssemblyLinearVelocity: a player character is
+-- network-owned by its client, so its replicated velocity spikes on jumps and
+-- knockback, while position deltas stay smooth. Returns the offset to lead by,
+-- clamped, or zero until there's a usable sample.
+local function sampleLeadOffset(state, targetPart: BasePart, leadTime: number, maxLead: number): Vector3
+	local now = os.clock()
+	local position = targetPart.Position
+
+	-- A new target carries none of the previous one's velocity.
+	if state._leadTarget ~= targetPart then
+		state._leadTarget = targetPart
+		state._leadLastPos = position
+		state._leadLastClock = now
+		state._leadVelocity = Vector3.zero
+		return Vector3.zero
+	end
+
+	local dt = now - (state._leadLastClock or now)
+	if dt <= 0 or dt > MAX_SAMPLE_DT then
+		state._leadLastPos = position
+		state._leadLastClock = now
+		return Vector3.zero
+	end
+
+	local delta = position - state._leadLastPos
+	-- Flat: guards chase along the ground, so vertical lead only ever aims into
+	-- the floor or the sky.
+	local sampled = Vector3.new(delta.X, 0, delta.Z) / dt
+	local velocity = (state._leadVelocity or Vector3.zero):Lerp(sampled, LEAD_SMOOTHING)
+
+	state._leadLastPos = position
+	state._leadLastClock = now
+	state._leadVelocity = velocity
+
+	local lead = velocity * leadTime
+	if lead.Magnitude > maxLead then
+		lead = lead.Unit * maxLead
+	end
+	return lead
+end
+
+--[[
+	LOS clear -> steer straight (cheap, tracks moving targets);
+	LOS blocked -> SimplePath, recomputed only when stale or inactive.
+
+	opts:
+		computeBudget: (() -> boolean)?  -- defaults to the global token bucket
+		repathDistance: number?          -- target drift (studs) that forces a fresh path
+		aimOvershoot: number?            -- studs to extend the aim point past toPos (straight-steer branch only)
+		leadTarget: BasePart?            -- lead this part's motion; omit for a static destination
+		leadTime: number?                -- seconds of that motion to lead by
+		maxLead: number?                 -- clamp on the lead offset
+]]
+function PathfindingAgent.MoveToward(state, toPos: Vector3, opts: { computeBudget: (() -> boolean)?, repathDistance: number?, aimOvershoot: number?, leadTarget: BasePart?, leadTime: number?, maxLead: number? }?)
 	opts = opts or {}
 	local computeBudget = opts.computeBudget or PathfindingAgent.TakeComputeToken
 	local repathDistance = opts.repathDistance or 6
 
+	-- Sampled every call, not just in the branch that reads it, so the stuck
+	-- check below always compares against the immediately preceding tick.
+	local now = os.clock()
+	local dt = now - (state.lastNPCClock or now)
+	local npcSpeed = math.huge
+	if state.lastNPCPosition and dt > 0 and dt <= MAX_SAMPLE_DT then
+		npcSpeed = (state.root.Position - state.lastNPCPosition).Magnitude / dt
+	end
+	state.lastNPCPosition = state.root.Position
+	state.lastNPCClock = now
+
 	local losParams = state._losParams or PathfindingAgent.BuildLosParams(state.model)
-	if PathfindingAgent.HasLineOfSight(state.root.CFrame, toPos, losParams, state.model:GetExtentsSize()) then
-		
-		PathfindingAgent.StopPath(state)
-		state.humanoid:MoveTo(toPos)
+	local extents = state.model:GetExtentsSize()
+
+	if PathfindingAgent.HasLineOfSight(state.root.CFrame, toPos, losParams, extents) then
+		state._blockedTicks = 0
+
+		-- Only cancel an in-progress SimplePath on the actual blocked->clear
+		-- transition - re-issuing MoveTo below already replaces any prior
+		-- WalkToPoint target on its own, so calling StopPath (which self-
+		-- issues MoveTo(root.Position), a full stop) on every tick here was
+		-- forcing the humanoid to stop-and-reaccelerate 10x/sec the entire
+		-- time LOS stayed clear, which read as stutter/a big speed loss right
+		-- when a chase closed in (the range at which LOS usually clears).
+		if state.path.Status == "Active" then
+			PathfindingAgent.StopPath(state)
+		end
+
+		local aim = toPos
+
+		-- Lead cancels the lag between where the target actually is and the
+		-- position we can see: our own tick period plus, for a player, however
+		-- long their character took to replicate to the server.
+		if opts.leadTarget then
+			local lead = sampleLeadOffset(state, opts.leadTarget, opts.leadTime or 0.2, opts.maxLead or 8)
+			-- Leading swings the heading off the raw target, so it can point
+			-- into geometry the target itself wasn't behind. Same LOS test
+			-- decides: unreachable in a straight line means no lead this tick.
+			if lead.Magnitude > 0 then
+				local predicted = toPos + lead
+				if PathfindingAgent.HasLineOfSight(state.root.CFrame, predicted, losParams, extents) then
+					aim = predicted
+				end
+			end
+		end
+
+		-- Overshoot extends along the SAME horizontal heading, so it never
+		-- changes where the NPC walks - it only pushes WalkToPoint far enough
+		-- out that the humanoid stays out of its arrival taper and holds full
+		-- WalkSpeed instead of slowing to a stop every time it catches up to a
+		-- point that was only ever a few studs ahead.
+		local overshoot = opts.aimOvershoot
+		if overshoot and overshoot > 0 then
+			local flat = Vector3.new(aim.X - state.root.Position.X, 0, aim.Z - state.root.Position.Z)
+			if flat.Magnitude > 0.05 then
+				aim = aim + flat.Unit * overshoot
+			end
+		end
+
+		state.humanoid:MoveTo(aim)
 	else
+		-- One ray of the three clipping a corner shouldn't tear down a
+		-- perfectly good straight-line chase, so only a sustained block hands
+		-- over to pathfinding; a single blocked tick coasts on the MoveTo
+		-- already in flight.
+		state._blockedTicks = (state._blockedTicks or 0) + 1
+		if state._blockedTicks < BasePathFindingConfig.BLOCKED_TICKS_BEFORE_PATH then
+			return
+		end
+
+		-- Path targets are never led or overshot: SimplePath owns arrival, and
+		-- moving the goal around only churns recomputes.
 		local targetMoved = (toPos - (state.lastPathTarget or Vector3.zero)).Magnitude
-		local npcMoved = state.lastNPCPosition and (state.root.Position - state.lastNPCPosition).Magnitude or 0
-		local isStuck = npcMoved < BasePathFindingConfig.STUCK_DISTANCE
+		local isStuck = npcSpeed < BasePathFindingConfig.STUCK_SPEED
 		if isStuck then
 			debugPrint( "[" .. state.model.Name .. "]" .. "NPC appears stuck; forcing a new path")
 		end
-		state.lastNPCPosition = state.root.Position
 		if state.path.Status ~= "Active" or targetMoved > repathDistance or isStuck then
 			debugPrint( "[" .. state.model.Name .. "]" .. "computing new path to: ", toPos, "targetMoved: ", targetMoved, "lastPathTarget: ", state.lastPathTarget)
 			if computeBudget() then
@@ -266,7 +391,14 @@ function PathfindingAgent.SpawnNPC(opts): { [string]: any }
 		trove = trove,
 
 		lastPathTarget = nil,
+		lastNPCPosition = nil,
+		lastNPCClock = nil,
 		_losParams = nil,
+		_blockedTicks = 0,
+		_leadTarget = nil,
+		_leadLastPos = nil,
+		_leadLastClock = nil,
+		_leadVelocity = nil,
 		_alive = true,
 	}
 

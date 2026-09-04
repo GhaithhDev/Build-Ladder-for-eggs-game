@@ -6,6 +6,10 @@
 	its own Template clone stamped into Main.Notifications.NotificationsFrame
 	(a UIListLayout container), so multiple toasts stack and animate
 	independently without needing to queue or interrupt each other.
+
+	NotificationController.Show is the client-side equivalent of the server's
+	Notify module, for rejections the client already knows about and never sends
+	a remote for (AdminController's missing-target guard).
 ]]
 
 --//Services
@@ -32,6 +36,9 @@ local SHRUNK_SCALE = 0.6
 local MODE_NAMES = { error = "Error", success = "Success", info = "Info" }
 
 local NotiifcationGradientsContainer = nil
+local notificationsFrame: Frame
+local template: Frame
+
 local NotificationController = {}
 
 local function EnsureUIScale(instance: GuiObject): UIScale
@@ -47,61 +54,78 @@ local function SetGradient(textLabel: TextLabel, modeName: string)
 	NotiifcationGradientsContainer[modeName]:Clone().Parent = textLabel
 end
 
-function NotificationController.Start()
-	local notificationsFrame = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
+-- Resolved on first use rather than once in Start, because Show is callable
+-- from any controller and the bootstrap task.spawns every Start in dictionary
+-- order - a caller can reach a toast before this controller's own Start runs.
+local function EnsureFrames()
+	if notificationsFrame then
+		return
+	end
+	notificationsFrame = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
 		:WaitForChild("Notifications"):WaitForChild("NotificationsFrame")
-	local template = notificationsFrame:WaitForChild("Template") :: Frame
+	template = notificationsFrame:WaitForChild("Template") :: Frame
 	NotiifcationGradientsContainer = notificationsFrame:WaitForChild("NotificationGradients")
 	template.Visible = false
+end
 
-	local function ShowNotification(mode: string, message: string)
-		local modeName = MODE_NAMES[mode] or "Info"
+local function ShowNotification(mode: string, message: string)
+	EnsureFrames()
 
-		local notif = template:Clone()
-		local textLabel = notif:WaitForChild("NotificationText") :: TextLabel
-		textLabel.Text = message
-		SetGradient(textLabel, modeName)
+	local modeName = MODE_NAMES[mode] or "Info"
 
-		local fadableProps = GuiFadeUtils.CollectFadableProperties(notif)
-		local uiScale = EnsureUIScale(notif)
+	local notif = template:Clone()
+	local textLabel = notif:WaitForChild("NotificationText") :: TextLabel
+	textLabel.Text = message
+	SetGradient(textLabel, modeName)
 
-		uiScale.Scale = SHRUNK_SCALE
-		GuiFadeUtils.SnapFadableProperties(fadableProps, 1)
-		notif.Visible = true
-		notif.Parent = notificationsFrame
+	local fadableProps = GuiFadeUtils.CollectFadableProperties(notif)
+	local uiScale = EnsureUIScale(notif)
 
-		local sound = SoundService.SFX:FindFirstChild(modeName)
-		SoundUtils.PlayLocalSound(sound)
+	uiScale.Scale = SHRUNK_SCALE
+	GuiFadeUtils.SnapFadableProperties(fadableProps, 1)
+	notif.Visible = true
+	notif.Parent = notificationsFrame
 
-		local enterTween = TweenService:Create(
-			uiScale,
-			TweenInfo.new(ENTER_TIME, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out),
-			{ Scale = 1 }
-		)
-		enterTween:Play()
-		GuiFadeUtils.TweenFadableProperties(fadableProps, function(entry)
-			return entry.original
-		end, ENTER_TIME)
+	local sound = SoundService.SFX:FindFirstChild(modeName)
+	SoundUtils.PlayLocalSound(sound)
 
-		task.wait(HOLD_TIME)
+	local enterTween = TweenService:Create(
+		uiScale,
+		TweenInfo.new(ENTER_TIME, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out),
+		{ Scale = 1 }
+	)
+	enterTween:Play()
+	GuiFadeUtils.TweenFadableProperties(fadableProps, function(entry)
+		return entry.original
+	end, ENTER_TIME)
 
-		local exitTween = TweenService:Create(
-			uiScale,
-			TweenInfo.new(EXIT_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-			{ Scale = SHRUNK_SCALE }
-		)
-		exitTween:Play()
-		GuiFadeUtils.TweenFadableProperties(fadableProps, function()
-			return 1
-		end, EXIT_TIME)
+	task.wait(HOLD_TIME)
 
-		exitTween.Completed:Wait()
-		notif:Destroy()
-	end
+	local exitTween = TweenService:Create(
+		uiScale,
+		TweenInfo.new(EXIT_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Scale = SHRUNK_SCALE }
+	)
+	exitTween:Play()
+	GuiFadeUtils.TweenFadableProperties(fadableProps, function()
+		return 1
+	end, EXIT_TIME)
 
-	Net:Connect(RemoteConfig.Notifications.Notify.Name, function(mode: string, message: string)
-		task.spawn(ShowNotification, mode, message)
-	end)
+	exitTween.Completed:Wait()
+	notif:Destroy()
+end
+
+-- Same (kind, message) signature as the server's Notify.Send, so it can be
+-- handed to Net:Connect directly. Spawned because a toast's hold time is a
+-- yield the caller shouldn't wait on.
+function NotificationController.Show(mode: string, message: string)
+	task.spawn(ShowNotification, mode, message)
+end
+
+function NotificationController.Start()
+	EnsureFrames()
+
+	Net:Connect(RemoteConfig.Notifications.Notify.Name, NotificationController.Show)
 end
 
 return NotificationController

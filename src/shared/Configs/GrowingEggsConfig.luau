@@ -51,7 +51,11 @@ GrowingEggsConfig.READY_ANIM_HIGHLIGHT_FILL_TRANSPARENCY = 0.5
 GrowingEggsConfig.READY_ANIM_HIGHLIGHT_OUTLINE_TRANSPARENCY = 0
 
 -- Hatch prompt: appears on a growing egg the moment it's fully grown (mirrors
--- SpawnsEggsService.AddCarryPrompt's convention).
+-- SpawnsEggsService.AddCarryPrompt's convention). MAX_DISTANCE is clearance
+-- past the egg's own footprint, not an absolute radius - HatchPromptController
+-- adds half the model's widest horizontal span on top, so an egg rolled at a
+-- high EggScale is reachable from every side rather than only from whichever
+-- one its (often off-centre) PrimaryPart happens to sit nearest.
 GrowingEggsConfig.HATCH_PROMPT_ACTION_TEXT = "Hatch"
 GrowingEggsConfig.HATCH_PROMPT_HOLD_DURATION = 0.5
 GrowingEggsConfig.HATCH_PROMPT_MAX_DISTANCE = 8

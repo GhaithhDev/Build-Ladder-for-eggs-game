@@ -30,6 +30,10 @@ local blur: BlurEffect
 local currentOpenFrame: Frame?
 local activeTweens: { [Frame]: { Tween } } = {}
 
+-- Main.Frames, resolved in Init and read again in Start to match OpenFrames
+-- marker parts against the popups registered from it.
+local framesFolder: Instance
+
 -- True only while a frame is open *because* the player walked into its
 -- OpenFrames trigger zone - lets leaving the zone auto-close it, without
 -- also closing a frame the player opened manually (icon click) while
@@ -183,45 +187,45 @@ end
 -- convention as SpawnZombiePositions/ObstaclePaths) open Main.<Name> when
 -- the player walks within range - only parts whose name matches an
 -- already-registered popup (present in restingPositions) are wired.
-local function startProximityTriggers(mainGui: Instance)
-	local openFramesFolder = workspace:FindFirstChild("Functional") and workspace.Functional:FindFirstChild("OpenFrames")
-	if not openFramesFolder then return end
+--
+-- Keyed by part rather than held in an array so a part streaming out is a
+-- single nil-out of both tables - workspace.StreamingEnabled is on, so these
+-- marker parts come and go as the player moves, and an array would need a
+-- linear scan that mutates itself mid-iteration.
+local function startProximityTriggers(framesFolder: Instance)
+	local openFramesFolder = workspace:WaitForChild("Functional"):WaitForChild("OpenFrames")
 
-	local triggers: { { Part: BasePart, Frame: Frame } } = {}
+	local triggers: { [BasePart]: Frame } = {}
+	local playerInsideZone: { [BasePart]: boolean } = {}
 
-	local function SetupProximityTrigger(part: BasePart)
-		
+	local function SetupProximityTrigger(part: Instance)
 		if not part:IsA("BasePart") then return end
-		local frames = mainGui:FindFirstChild("Frames")
-		local frame = frames:FindFirstChild(part.Name)
+		local frame = framesFolder:FindFirstChild(part.Name)
 		if frame and frame:IsA("Frame") and PopupController.restingPositions[frame] then
-			table.insert(triggers, { Part = part, Frame = frame })
+			triggers[part] = frame
 		end
 	end
-	
+
 	for _, part in openFramesFolder:GetChildren() do
 		SetupProximityTrigger(part)
 	end
 	openFramesFolder.ChildAdded:Connect(SetupProximityTrigger)
 	openFramesFolder.ChildRemoved:Connect(function(part)
-		for index , trigger in ipairs(triggers) do
-			if trigger.Part == part then
-				table.remove(triggers,index)
-			end
-		end
+		triggers[part] = nil
+		playerInsideZone[part] = nil
 	end)
-	if #triggers == 0 then return end
 
-	local playerInsideZone: { [BasePart]: boolean } = {}
-
+	-- Started unconditionally, even with nothing registered yet: with streaming
+	-- on, the marker parts routinely haven't replicated by the time this runs,
+	-- and they arrive through ChildAdded above - gating the loop on the initial
+	-- count would leave those late arrivals in a table nothing ever reads.
 	task.spawn(function()
 		while true do
 			task.wait(PROXIMITY_CHECK_INTERVAL)
 			local character = LocalPlayer.Character
 			local rootPart = character and character:FindFirstChild("HumanoidRootPart")
 			if not rootPart then continue end
-			for _, trigger in triggers do
-				local part, frame = trigger.Part, trigger.Frame
+			for part, frame in triggers do
 				local wasInside = playerInsideZone[part] or false
 				local isInside = Vector3Utils.isInsideBox(rootPart.Position, part)
 				if isInside and not wasInside then
@@ -243,14 +247,15 @@ local function startProximityTriggers(mainGui: Instance)
 end
 
 function PopupController.Init()
-	
+
 
 	ensureBlur()
 
 	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
 	local mainGui = playerGui:WaitForChild("Main")
+	framesFolder = mainGui:WaitForChild("Frames")
 
-	for _, frame in mainGui:WaitForChild("Frames"):GetChildren() do
+	for _, frame in framesFolder:GetChildren() do
 		if not frame:IsA("Frame") then continue end
 
 		local closeButton = frame:FindFirstChild("CloseButton")
@@ -266,12 +271,16 @@ function PopupController.Init()
 		end
 
 		registerPopup(frame, closeInstance, icon)
-		print("registed frame",frame)
 	end
+end
 
-	startProximityTriggers(mainGui)
-
-	print(PopupController)
+-- Separate from Init because resolving the OpenFrames folder has to wait on
+-- replication, and the bootstrap calls every Init inline (a yield here stalls
+-- every other controller) while it task.spawns each Start. The split is also
+-- what guarantees restingPositions is fully populated before any trigger is
+-- matched against it, since every Init runs before the first Start.
+function PopupController.Start()
+	startProximityTriggers(framesFolder)
 end
 
 return PopupController

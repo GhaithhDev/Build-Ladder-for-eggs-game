@@ -61,6 +61,12 @@ local STATUS_TEXT = {
 	NotFound = "no such Roblox user",
 }
 
+-- Shown when a Player/Give row is pressed with no resolved target. Split in
+-- two because an empty box and a name the server couldn't find are different
+-- mistakes, and "type a name" is actively misleading for the second.
+local NO_TARGET_MESSAGE = "Type a target player name first!"
+local BAD_TARGET_MESSAGE = "No Roblox user by that name - check the spelling!"
+
 local function sortedByTitle(list)
 	table.sort(list, function(a, b) return a.Title < b.Title end)
 	return list
@@ -127,12 +133,16 @@ function AdminController.Start(Controllers)
 	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
 	local panel = playerGui:WaitForChild("Main"):WaitForChild("Frames"):WaitForChild("AdminPanel")
 	local popupController = Controllers.PopupController
+	local notificationController = Controllers.NotificationController
 
 	local targetBar = panel:WaitForChild("TargetBar")
 	local nameBox = targetBar.NameInput.TextBox
 	local statusLabel = targetBar.Status
 	local picker = panel:WaitForChild("Picker")
 	local entryTemplate = picker:WaitForChild("Entry")
+	local searchBar = panel:WaitForChild("SearchBar")
+	local searchBox = searchBar.SearchInput.TextBox
+	local searchCount = searchBar.Status
 
 	local currentTarget: { UserId: number, Name: string, State: string }? = nil
 	local actionButtons: { { Button: TextButton, NeedsTarget: boolean } } = {}
@@ -141,13 +151,94 @@ function AdminController.Start(Controllers)
 	-- Picker
 	------------------------------------------------------------------
 
-	local function closePicker()
-		picker.Visible = false
+	-- A ScrollingFrame child resolves BOTH its Position and its Size against
+	-- AbsoluteCanvasSize, so growing the canvas to fit more entries would grow
+	-- the entries too. Everything below is therefore expressed as a fraction of
+	-- the panel's height and divided by the canvas scale at render time, which
+	-- keeps each entry the same size on screen no matter how long the list is.
+	-- The three constants are the donor row's own rhythm (0.08 tall, 0.0917
+	-- apart, first at 0.062) measured against the original canvas scale of 2.
+	local ENTRY_HEIGHT = 0.08 * 2
+	local ENTRY_STEP = 0.0917 * 2
+	local FIRST_ENTRY = 0.062 * 2
+	local BOTTOM_PADDING = 0.06
+
+	local pickerItems: { any } = {}
+	local pickerCallback: (({ Id: string, Title: string }) -> ())? = nil
+
+	local function clearEntries()
 		for _, child in picker:GetChildren() do
 			if child ~= entryTemplate then
 				child:Destroy()
 			end
 		end
+	end
+
+	local function closePicker()
+		picker.Visible = false
+		searchBar.Visible = false
+		pickerCallback = nil
+		clearEntries()
+	end
+
+	local function renderEntries(items)
+		clearEntries()
+
+		-- An empty result set would otherwise be an unexplained blank scroll
+		-- area, so it gets one inert row saying so.
+		local isEmpty = #items == 0
+		if isEmpty then
+			items = { { Id = "NoMatches", Title = "No matches", Hint = "" } }
+		end
+
+		local windowScale = picker.AbsoluteSize.Y / math.max(1, panel.AbsoluteSize.Y)
+		local contentScale = FIRST_ENTRY + math.max(0, #items - 1) * ENTRY_STEP
+			+ ENTRY_HEIGHT / 2 + BOTTOM_PADDING
+		-- Never shrink below the visible window, or short lists would scroll.
+		local canvasScale = math.max(windowScale, contentScale)
+		picker.CanvasSize = UDim2.fromScale(0, canvasScale)
+		picker.CanvasPosition = Vector2.zero
+		picker.ScrollingEnabled = contentScale > windowScale
+
+		for index, item in items do
+			local entry = entryTemplate:Clone()
+			entry.Name = item.Id
+			entry.Visible = true
+			entry.Size = UDim2.fromScale(0.94, ENTRY_HEIGHT / canvasScale)
+			entry.Position = UDim2.fromScale(0.5, (FIRST_ENTRY + (index - 1) * ENTRY_STEP) / canvasScale)
+			entry.Title.Text = item.Title
+			entry.Hint.Text = item.Hint
+			if isEmpty then
+				entry.SpawnFrame.Visible = false
+			else
+				entry.SpawnFrame.Toggle.Activated:Connect(function()
+					local callback = pickerCallback
+					closePicker()
+					if callback then
+						callback(item)
+					end
+				end)
+			end
+			entry.Parent = picker
+		end
+	end
+
+	local function applyFilter()
+		local query = searchBox.Text:lower():gsub("^%s+", ""):gsub("%s+$", "")
+		if query == "" then
+			renderEntries(pickerItems)
+			searchCount.Text = `{#pickerItems} options`
+			return
+		end
+
+		local matches = {}
+		for _, item in pickerItems do
+			if item.Title:lower():find(query, 1, true) or item.Hint:lower():find(query, 1, true) then
+				table.insert(matches, item)
+			end
+		end
+		renderEntries(matches)
+		searchCount.Text = `{#matches} of {#pickerItems}`
 	end
 
 	local function openPicker(sourceName: string, onPicked: ({ Id: string, Title: string }) -> ())
@@ -157,34 +248,32 @@ function AdminController.Start(Controllers)
 			return
 		end
 
-		closePicker()
-		for index, item in source() do
-			local entry = entryTemplate:Clone()
-			entry.Name = item.Id
-			entry.Visible = true
-			-- Same first-row offset and spacing the donor rows use, so picker
-			-- entries sit on the identical rhythm as the command rows.
-			entry.Position = UDim2.fromScale(0.5, 0.062 + (index - 1) * 0.0917)
-			entry.Title.Text = item.Title
-			entry.Hint.Text = item.Hint
-			entry.SpawnFrame.Toggle.Activated:Connect(function()
-				onPicked(item)
-				closePicker()
-			end)
-			entry.Parent = picker
-		end
+		pickerItems = source()
+		pickerCallback = onPicked
+		searchBox.Text = ""
+		applyFilter()
+		searchBar.Visible = true
 		picker.Visible = true
 	end
+
+	searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+		if picker.Visible then
+			applyFilter()
+		end
+	end)
 
 	------------------------------------------------------------------
 	-- Target bar
 	------------------------------------------------------------------
 
+	-- Dims a target-less row's button but leaves it clickable: an Interactable =
+	-- false button fires no Activated at all, so pressing one would give no
+	-- feedback beyond the dimming itself. Clicking it now says what's missing,
+	-- and the guard in wireRow is what actually blocks the command.
 	local function refreshActionButtons()
 		local enabled = currentTarget ~= nil and currentTarget.State ~= "NotFound"
 		for _, entry in actionButtons do
 			local usable = not entry.NeedsTarget or enabled
-			entry.Button.Interactable = usable
 			entry.Button.BackgroundTransparency = usable and 0 or DISABLED_TRANSPARENCY
 		end
 	end
@@ -256,7 +345,20 @@ function AdminController.Start(Controllers)
 
 		button.Activated:Connect(function()
 			if needsTarget and not currentTarget then
-				return
+				-- Clicking a button while the name box still has focus releases
+				-- that focus first, so FocusLost's resolve is typically still
+				-- waiting on the server at this moment - resolve again rather
+				-- than rejecting a good name that just hasn't come back yet.
+				if nameBox.Text ~= "" then
+					resolveTarget()
+				end
+				if not currentTarget then
+					notificationController.Show(
+						"error",
+						nameBox.Text == "" and NO_TARGET_MESSAGE or BAD_TARGET_MESSAGE
+					)
+					return
+				end
 			end
 
 			if CONFIRM_COMMANDS[commandName] and not awaitingConfirm then

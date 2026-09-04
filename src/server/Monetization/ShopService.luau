@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -38,12 +39,12 @@ local function onRequestGamePassPurchase(player: Player, category: string, passI
 	local categoryPasses = MonetizationConfig.GamePasses[category]
 	local productId = categoryPasses and categoryPasses[passId]
 	if not productId or productId == 0 then
-		Net:RemoteEvent("Notify"):FireClient(player, "error", "That item isn't purchasable yet.")
+		Notify.Send(player, "error", "That item isn't purchasable yet.")
 		return
 	end
 
 	if MonetizationService.OwnsPass(player, category, passId) then
-		Net:RemoteEvent("Notify"):FireClient(player, "error", `You already own {passId}!`)
+		Notify.Send(player, "error", `You already own {passId}!`)
 		return
 	end
 

@@ -5,12 +5,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 --//Configs
+local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig)
 local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
@@ -36,20 +38,17 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 		warn(`Animal {animalName} doesn't have a primary part therefore it can't be turned into a tool`)
 		return nil
 	end
-	primaryPart.Name = "Handle"
 
-	local humanoid = animalModel:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid:Destroy()
-	end
-
-	for _, part in animalModel:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.Anchored = false
-			part.CanCollide = false
-		part.CanQuery = true
-			part.Massless = true
-		end
+	-- The live-NPC rig template ships with its own Humanoid (+ Animator) -
+	-- a held/backpack Tool is a static prop, not a moving NPC, and equipping
+	-- a Tool reparents it under the player's Character, so a second Humanoid
+	-- left in here would end up as a descendant of the character alongside
+	-- the player's own - Roblox's character control scripts get confused
+	-- about which Humanoid governs movement when that happens, which is what
+	-- was leaving players unable to move after equipping an animal.
+	local strayHumanoid = animalModel:FindFirstChildOfClass("Humanoid")
+	if strayHumanoid then
+		strayHumanoid:Destroy()
 	end
 
 	local _, size = animalModel:GetBoundingBox()
@@ -58,15 +57,31 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 	local tool = Instance.new("Tool")
 	tool.Name = `{animalName} ({NumberFormat.Format(weight)} Kg)`
 	tool.RequiresHandle = true
+	tool.TextureId = AnimalsConfig.Pets[animalName].Image
 	tool:SetAttribute("AnimalName", animalName)
 	tool:SetAttribute("Scale", scale)
 	tool:SetAttribute("AnimalId", animalId)
 	tool:SetAttribute("Category", "Pets")
 
-	for _, child in animalModel:GetChildren() do
-		child.Parent = tool
+	animalModel.Parent = tool
+	for _, part in animalModel:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Massless = true
+			part.CanCollide = false
+			part.Anchored = false
+		end
 	end
-	animalModel:Destroy()
+	local handle = PartUtils.createInvisiblePart()
+	handle.Name = "Handle"
+	handle.Parent = tool
+	handle.CanCollide = false
+	handle.Anchored = false
+	handle.Massless = true 
+	
+	local newWeld = Instance.new("Motor6D",primaryPart)
+	newWeld.Part0 = handle
+	newWeld.Part1 = primaryPart
+	newWeld.C1 = CFrame.new(0,-size.y/2,size.z/2)
 
 	return tool
 end

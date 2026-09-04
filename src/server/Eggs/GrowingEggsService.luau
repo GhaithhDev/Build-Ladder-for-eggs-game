@@ -31,6 +31,7 @@ local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Modules
 local GrowingEggScale = require(ReplicatedStorage.Shared.Modules.GrowingEggScale)
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween)
 
 --//Services
@@ -47,11 +48,20 @@ local plotSpawns = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):W
 -- Offset is stored as plain X/Y/Z numbers, not a Vector3 - DataStores can
 -- only hold UTF-8/JSON-safe data (numbers, strings, booleans, nested tables
 -- of those), so a raw Vector3 in the profile fails to save.
+--
+-- OffsetIsLocal: true means Offset is base.PrimaryPart.CFrame:PointToObjectSpace(position)
+-- (rotation-safe - restores to the same relative spot no matter which way the
+-- assigned plot is facing). Missing/false means Offset predates this and is a
+-- raw base.PrimaryPart.Position - position world-space delta, which silently
+-- assumed every plot shared the same rotation - kept working exactly as
+-- before for data saved under the old scheme rather than reinterpreting (and
+-- likely relocating) it under the new one.
 type GrowingEggData = {
 	EggName: string,
 	EggScale: number,
 	StartTime: number,
 	Offset: { X: number, Y: number, Z: number },
+	OffsetIsLocal: boolean?,
 }
 
 local GrowingEggsService = {}
@@ -300,7 +310,11 @@ local function PlayReadyPulse(eggModel: Model)
 
 	task.delay(GrowingEggsConfig.READY_ANIM_WIGGLE_TIME, function()
 		ReanchorParts(parts, primaryPart, restCFrame)
-		if not eggModel.Parent then
+		-- Reanchor first, then bail: leaving the followers unanchored drops
+		-- them through the floor. IsHatching means PlayHatchSequence has taken
+		-- over ScaleFraction and the highlight, so a pulse still in flight must
+		-- stop writing to both rather than settle on top of the hatch.
+		if not eggModel.Parent or eggModel:GetAttribute("IsHatching") then
 			return
 		end
 
@@ -319,7 +333,7 @@ local function PlayReadyPulse(eggModel: Model)
 		)
 
 		task.delay(GrowingEggsConfig.READY_ANIM_SCALE_TIME + GrowingEggsConfig.READY_ANIM_HOLD_TIME, function()
-			if not eggModel.Parent then
+			if not eggModel.Parent or eggModel:GetAttribute("IsHatching") then
 				return
 			end
 
@@ -638,9 +652,18 @@ local function SkipEggGrowthNow(plotFolder: Instance, player: Player, eggId: str
 	eggModel:SetAttribute("ReadyTime", now)
 	eggModel:SetAttribute("GrowthStep", TOTAL_GROWTH_STEPS)
 
+	-- A superseding tween rather than a bare .Value write: a growth-step tween
+	-- may still be in flight, and only another tween on the same value retires
+	-- it on both realms (ReplicatedTween keeps one live tween per instance).
+	-- Reusing the growth-step timing and ease means an instant-grown egg
+	-- springs to full size exactly like a normal growth step.
 	local scaleFractionValue = eggModel:FindFirstChild("ScaleFraction")
 	if scaleFractionValue then
-		scaleFractionValue.Value = 1
+		ReplicatedTween.Tween(
+			scaleFractionValue,
+			TweenInfo.new(GrowingEggsConfig.GROWTH_STEP_TWEEN_TIME, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Value = 1 }
+		)
 	end
 
 	eggModel:SetAttribute("NextReadyAnimAt", now + RandomReadyInterval())
@@ -648,9 +671,11 @@ local function SkipEggGrowthNow(plotFolder: Instance, player: Player, eggId: str
 end
 
 -- Reusable spawn function used both for a fresh placement and for
--- session-restore. `eggData.Offset` (base.PrimaryPart.Position - restPosition,
--- captured once at placement time) is the sole source of truth for where the
--- egg belongs, so both call sites resolve to the same spot.
+-- session-restore. `eggData.Offset`
+-- (base.PrimaryPart.CFrame:PointToObjectSpace(restPosition), captured once at
+-- placement time) is the sole source of truth for where the egg belongs, so
+-- both call sites resolve to the same spot regardless of which way the
+-- assigned plot happens to be facing.
 function GrowingEggsService.SpawnGrowingEgg(
 	plotFolder: Instance,
 	eggId: string,
@@ -669,7 +694,9 @@ function GrowingEggsService.SpawnGrowingEgg(
 	end
 
 	local offset = Vector3.new(eggData.Offset.X, eggData.Offset.Y, eggData.Offset.Z)
-	local restPosition = base.PrimaryPart.Position - offset
+	local restPosition = if eggData.OffsetIsLocal
+		then base.PrimaryPart.CFrame:PointToWorldSpace(offset)
+		else base.PrimaryPart.Position - offset -- legacy world-space data, unchanged behavior
 
 	local readyTime = eggData.StartTime + growTime
 	local step, fraction = ComputeStep(eggData.StartTime, readyTime)
@@ -679,7 +706,11 @@ function GrowingEggsService.SpawnGrowingEgg(
 		return nil
 	end
 
-	eggModel.Parent = GetGrowingEggsFolder(plotFolder)
+	-- Everything below is built onto the still-unparented model, and the parent
+	-- assignment comes last, so the egg replicates as one complete piece. An
+	-- attribute written after parenting arrives as its own delta, and
+	-- HatchPromptController gates on EggId the moment the model appears - an
+	-- egg whose model lands a beat ahead of its id would never get a prompt.
 	eggModel:SetAttribute("EggId", eggId)
 	eggModel:SetAttribute("StartTime", eggData.StartTime)
 	eggModel:SetAttribute("ReadyTime", readyTime)
@@ -703,6 +734,8 @@ function GrowingEggsService.SpawnGrowingEgg(
 	highlight.OutlineTransparency = 1
 	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	highlight.Parent = eggModel
+
+	eggModel.Parent = GetGrowingEggsFolder(plotFolder)
 
 	if isPlacingNow then
 		PlayPlaceJuice(eggModel)
@@ -748,6 +781,10 @@ local function ValidatePlaceEgg(player: Player, clickedPosition: Vector3)
 
 	local position = SnapToGround(clickedPosition, rig)
 	if not position or not IsWithinBase(base, position) then
+		-- Throttled, not Send: PlaceEgg fires on every left-click while an egg
+		-- Tool is equipped, so panning the camera over open ground would
+		-- otherwise stack one toast per click.
+		Notify.Throttled(player, "error", "Can't place egg here!")
 		return -- outside the base, or too close to its edge
 	end
 
@@ -759,6 +796,7 @@ local function ValidatePlaceEgg(player: Player, clickedPosition: Vector3)
 	end
 
 	if not IsFreeInBase(GetGrowingEggsFolder(plotFolder), position, radius) then
+		Notify.Throttled(player, "error", "Too close to another egg!")
 		return -- too close to an already-growing egg
 	end
 
@@ -772,12 +810,13 @@ local function ValidatePlaceEgg(player: Player, clickedPosition: Vector3)
 		return
 	end
 
-	local offset = base.PrimaryPart.Position - position
+	local offset = base.PrimaryPart.CFrame:PointToObjectSpace(position)
 	local eggData: GrowingEggData = {
 		EggName = removed.EggName,
 		EggScale = removed.EggScale,
 		StartTime = Workspace:GetServerTimeNow(),
 		Offset = { X = offset.X, Y = offset.Y, Z = offset.Z },
+		OffsetIsLocal = true,
 	}
 	growingEggs[eggId] = eggData
 

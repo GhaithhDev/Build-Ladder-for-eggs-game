@@ -2,6 +2,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local GroupRewardsConfig = require(ReplicatedStorage.Shared.Configs.GroupRewardsConfig)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
@@ -26,7 +27,7 @@ end
 
 local function rewardPlayer(player: Player)
 	DataManager.Add(player, "Speed", GroupRewardsConfig.SpeedRewardAmount)
-	Net:RemoteEvent("Notify"):FireClient(
+	Notify.Send(
 		player,
 		"success",
 		`+{NumberFormat.Format(GroupRewardsConfig.SpeedRewardAmount)} Speed! Thanks for joining the group!`
@@ -36,11 +37,11 @@ end
 
 local function claimReward(player: Player)
 	if hasClaimed(player) then
-		Net:RemoteEvent("Notify"):FireClient(player, "error", "You've already claimed this reward!")
+		Notify.Send(player, "error", "You've already claimed this reward!")
 		return
 	end
 	if not player:IsInGroup(GroupRewardsConfig.GroupId) then
-		Net:RemoteEvent("Notify"):FireClient(player, "error", "Join the group first!")
+		Notify.Send(player, "error", "Join the group first!")
 		GroupService:PromptJoinAsync(player, GroupRewardsConfig.GroupId)
 		return
 	end

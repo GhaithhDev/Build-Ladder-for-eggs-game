@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
+local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -40,6 +41,7 @@ local readyEggTemplate: Frame
 
 local eggCards: { [Model]: Frame } = {}
 local trackedGrowingCards: { [Model]: { fill: Frame, timeLabel: TextLabel } } = {}
+local eggReadyConnections: { [Model]: RBXScriptConnection } = {}
 local ownedPlotFolder: Instance? = nil
 
 local function FormatCountdown(secondsLeft: number): string
@@ -49,8 +51,12 @@ local function FormatCountdown(secondsLeft: number): string
 	return `{math.ceil(secondsLeft)}s`
 end
 
+-- The server drives readiness through the Ready attribute on the egg model
+-- (GrowingEggsService.UpdateGrowingEgg/SkipEggGrowthNow), and it's the same
+-- attribute ValidateHatchEgg authorizes on and HatchPromptController shows the
+-- world prompt from - so the card and the prompt always flip together.
 local function IsEggReady(eggModel: Model): boolean
-	return eggModel.PrimaryPart and eggModel.PrimaryPart:FindFirstChild("HatchPrompt") ~= nil
+	return eggModel:GetAttribute("Ready") == true
 end
 
 local function DestroyCard(eggModel: Model)
@@ -60,6 +66,12 @@ local function DestroyCard(eggModel: Model)
 		eggCards[eggModel] = nil
 	end
 	trackedGrowingCards[eggModel] = nil
+
+	local readyConnection = eggReadyConnections[eggModel]
+	if readyConnection then
+		readyConnection:Disconnect()
+		eggReadyConnections[eggModel] = nil
+	end
 end
 
 local function AddEggCard(eggModel: Instance)
@@ -78,12 +90,18 @@ local function AddEggCard(eggModel: Instance)
 	card.Name = eggId
 	card.Visible = true
 
+	local eggName = eggModel:GetAttribute("EggName")
+	local eggPicture = card:FindFirstChild("EggPicture") :: ImageLabel?
+	if eggPicture then
+		local eggConfig = eggName and EggsConfig.Eggs[eggName]
+		eggPicture.Image = if eggConfig then eggConfig.Image else ""
+	end
+
 	if isReady then
 		local hatchFrame = card:FindFirstChild("HatchEggs")
 		local hatchButton = hatchFrame and hatchFrame:FindFirstChildOfClass("TextButton")
 		if hatchButton then
 			hatchButton.Activated:Connect(function()
-				print("requesting to hatch egg with egg id: " .. eggId)
 				Net:RemoteEvent(RemoteConfig.Eggs.HatchEgg.Name):FireServer(eggId)
 			end)
 		end
@@ -102,23 +120,21 @@ local function AddEggCard(eggModel: Instance)
 				Net:RemoteEvent(RemoteConfig.Eggs.RequestSkipEggGrowth.Name):FireServer(eggId)
 			end)
 		end
-
-		-- Growing -> Ready transition: HatchPrompt only ever appears once the
-		-- egg is fully grown (see GrowingEggsService.UpdateGrowingEgg), so this
-		-- fires exactly once per egg's lifecycle.
-		local addedConnection: RBXScriptConnection
-		addedConnection = eggModel.DescendantAdded:Connect(function(child: Instance)
-			if child.Name ~= "HatchPrompt" then
-				return
-			end
-			addedConnection:Disconnect()
-			DestroyCard(eggModel :: Model)
-			AddEggCard(eggModel)
-		end)
 	end
 
 	card.Parent = activeEggsList
 	eggCards[eggModel :: Model] = card
+
+	-- Hooked for ready cards too, not just growing ones: a restored fully grown
+	-- egg gets Ready applied by the growth loop *after* the model is parented,
+	-- so the card can be built before the attribute lands.
+	eggReadyConnections[eggModel :: Model] = eggModel:GetAttributeChangedSignal("Ready"):Connect(function()
+		if IsEggReady(eggModel :: Model) == isReady then
+			return
+		end
+		DestroyCard(eggModel :: Model)
+		AddEggCard(eggModel)
+	end)
 end
 
 local function RemoveEggCard(eggModel: Instance)

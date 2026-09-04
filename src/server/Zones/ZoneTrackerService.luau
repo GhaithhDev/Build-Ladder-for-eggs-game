@@ -10,6 +10,9 @@ local ServerScriptService = game:GetService("ServerScriptService")
 --//Configs
 local ZoneConfig = require(ReplicatedStorage.Shared.Configs.ZoneConfig)
 
+--//Modules
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
+
 --//Services
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
@@ -17,6 +20,10 @@ local InventoryService = require(ServerScriptService.Server.Inventory.InventoryS
 local ZoneTrackerService = {}
 
 local playerZones: { [Player]: string } = {}
+
+-- Bound in Start; also read by GetPlayerZone so a caller asking about a player
+-- the poll hasn't reached yet still gets a real answer instead of nil.
+local borderPart: BasePart?
 
 local function GetZone(rootPart: BasePart, borderZ: number): string
 	if rootPart.Position.Z < borderZ then
@@ -38,6 +45,10 @@ local function ClaimCarriedEggIfAny(player: Player, rig: Model)
 	egg:Destroy()
 
 	InventoryService.GrantEgg(player, eggName, eggScale)
+	-- The world model vanishes the instant they cross the border, so without
+	-- this the reward for a whole run is a Tool quietly appearing in the
+	-- backpack.
+	Notify.Send(player, "success", `Secured a {eggName}!`)
 end
 
 -- Snapshot of every player currently tracked as being in `zoneName` - used by
@@ -53,8 +64,27 @@ function ZoneTrackerService.GetPlayersInZone(zoneName: string): { Player }
 	return players
 end
 
+-- Mirror of GetPlayersInZone for a single player. Falls back to computing the
+-- zone right now when the CHECK_INTERVAL poll hasn't ticked for them yet (a
+-- character that spawned in the last 0.05s), so callers gating an action on
+-- "are they in Bases" never see a spurious nil.
+function ZoneTrackerService.GetPlayerZone(player: Player): string?
+	local cached = playerZones[player]
+	if cached then
+		return cached
+	end
+
+	local rig = player.Character
+	local rootPart = rig and rig:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not rootPart or not borderPart then
+		return nil
+	end
+	return GetZone(rootPart, borderPart.Position.Z)
+end
+
 function ZoneTrackerService.Start(Services)
-	local borderPart = workspace.Functional.ZoneBorders:WaitForChild("AnimalsBasesAreas") :: BasePart
+	local border = workspace.Functional.ZoneBorders:WaitForChild("AnimalsBasesAreas") :: BasePart
+	borderPart = border
 
 	Players.PlayerRemoving:Connect(function(player)
 		playerZones[player] = nil
@@ -64,7 +94,7 @@ function ZoneTrackerService.Start(Services)
 		while true do
 			task.wait(ZoneConfig.CHECK_INTERVAL)
 
-			local borderZ = borderPart.Position.Z
+			local borderZ = border.Position.Z
 			for _, player in Players:GetPlayers() do
 				local rig = player.Character
 				local rootPart = rig and rig:FindFirstChild("HumanoidRootPart") :: BasePart?

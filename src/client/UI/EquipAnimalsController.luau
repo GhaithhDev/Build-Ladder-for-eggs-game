@@ -82,7 +82,7 @@ local function RefreshUpgradeBaseButton()
 	upgradeBaseLabel.Text = `+{slotDelta} Slot ({NumberFormat.Format(nextConfig.UpgradeCost)})`
 end
 
-local function CreateCard(animalId: string, animalName: string): Frame
+local function CreateCard(animalId: string, animalName: string, model: Instance): Frame
 	local card = cardTemplate:Clone()
 	card.Name = animalId
 	card.Visible = true
@@ -92,10 +92,25 @@ local function CreateCard(animalId: string, animalName: string): Frame
 		animalNameLabel.Text = animalName
 	end
 
+	local petConfig = AnimalsConfig.Pets[animalName]
+
+	-- reads the model's own MoneyPerSecond attribute (server-authored - size
+	-- roll + Money2x pass baked in, see AnimalsService.GetAnimalMoneyPerSecond)
+	-- rather than the config's flat base rate, and stays live if
+	-- RefreshMoneyPerSecond rewrites it while this card is on screen.
 	local moneyLabel = card:FindFirstChild("MoneyPerSec") :: TextLabel?
 	if moneyLabel then
-		local petConfig = AnimalsConfig.Pets[animalName]
-		moneyLabel.Text = if petConfig then `(${NumberFormat.Format(petConfig.MoneyPerSecond)}/s)` else ""
+		local function RefreshMoneyLabel()
+			local moneyPerSecond = model:GetAttribute("MoneyPerSecond")
+			moneyLabel.Text = if moneyPerSecond then `(${NumberFormat.Format(moneyPerSecond)}/s)` else ""
+		end
+		RefreshMoneyLabel()
+		model:GetAttributeChangedSignal("MoneyPerSecond"):Connect(RefreshMoneyLabel)
+	end
+
+	local animalPicture = card:FindFirstChild("AnimalPicture") :: ImageLabel?
+	if animalPicture then
+		animalPicture.Image = if petConfig then petConfig.Image else ""
 	end
 
 	local actionFrame = card:FindFirstChild("UnEquip")
@@ -124,7 +139,7 @@ local function AddEquippedCard(model: Instance)
 	if typeof(animalId) ~= "string" or equippedCards[animalId] then
 		return
 	end
-	equippedCards[animalId] = CreateCard(animalId, model.Name)
+	equippedCards[animalId] = CreateCard(animalId, model.Name, model)
 	RefreshEquippedAmount()
 end
 

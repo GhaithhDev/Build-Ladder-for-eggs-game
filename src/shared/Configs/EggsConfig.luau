@@ -6,60 +6,191 @@ EggsConfig.Eggs = {
 	["Chicken Egg"] = {
 		Rarity = "Common",
 		GrowTime = 15,
+		Image = "rbxassetid://85034884977174",
 	},
 	["Pipi Avocado Egg"] = {
 		Rarity = "Common",
 		GrowTime = 20,
+		Image = "rbxassetid://129591990276759",
 	},
 	["Pipi Kiwi Egg"] = {
 		Rarity = "Common",
 		GrowTime = 25,
+		Image = "rbxassetid://80052599930668"
 	},
-
-	--WetLands
-	["Goose Egg"] = {
+	["CapyBara Egg"]  = {
+		Rarity = "UnCommon",
+		GrowTime = 30,
+		Image = "rbxassetid://109092310797915"
+	},
+	["Raccoon Egg"]  = {
 		Rarity = "UnCommon",
 		GrowTime = 40,
+		Image = "rbxassetid://127630326648553"
+	},
+	["Wolf Egg"]  = {
+		Rarity = "Rare",
+		GrowTime = 50,
+		Image = "rbxassetid://76404685720724"
+	},
+	--WetLands
+	["Goose Egg"] = {
+		Rarity = "Rare",
+		GrowTime = 40,
+		Image = "rbxassetid://110457552149286",
 	},
 	["Bombardino Crocodilo Egg"] = {
-		Rarity = "UnCommon",
+		Rarity = "Rare",
 		GrowTime = 45,
+		Image = "rbxassetid://135747283244321",
 	},
 	["Bombombini Gusini Egg"] = {
-		Rarity = "UnCommon",
+		Rarity = "Rare",
 		GrowTime = 50,
+		Image = "rbxassetid://92169554872556",
 	},
 	["Ruota Rana Egg"] = {
-		Rarity = "UnCommon",
+		Rarity = "Epic",
 		GrowTime = 60,
+		Image = "rbxassetid://134769819333160",
 	},
 	["Turtle Egg"] = {
-		Rarity = "UnCommon",
+		Rarity = "Epic",
 		GrowTime = 70,
+		Image = "rbxassetid://101100908981022",
+	},
+	["Frog Egg"] = {
+		Rarity = "Legendary",
+		GrowTime = 80,
+		Image = "rbxassetid://85582265533860",
 	},
 
 	--SandLands
+	["Camel Egg"] = {
+		Rarity = "Epic",
+		GrowTime = 40,
+		Image = "rbxassetid://109153965400545",
+	},
+	["Elephant Egg"] = {
+		Rarity = "Legendary",
+		GrowTime = 60,
+		Image = "rbxassetid://82054941309722",
+	},
+	["Fragilo Camilo Egg"] = {
+		Rarity = "Legendary",
+		GrowTime = 70,
+		Image = "rbxassetid://73678154157223",
+	},
+	["Spider Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 90,
+		Image = "rbxassetid://83263254418434",
+	},
+	["Lirili Larila Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 100,
+		Image = "rbxassetid://139878347485781",
+	},
 	["Scorpion Egg"] = {
-		Rarity = "Rare",
+		Rarity = "Cosmic",
 		GrowTime = 45,
+		Image = "rbxassetid://87937450003667",
 	},
 
 	--WildWoods
 	["Tiger Egg"] = {
-		Rarity = "Epic",
+		Rarity = "Mythic",
 		GrowTime = 100,
+		Image = "rbxassetid://132945451887495"
+	},
+	["Orangutini Ananasini Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 120,
+		Image = "rbxassetid://81738919866853"
+	},
+	["Udin Din Din Dun Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 130,
+		Image = "rbxassetid://109701204252666"
+	},
+	["Pandaccini Bananini Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 140,
+		Image = "rbxassetid://70495401012652"
+	},
+	["Chimpanzini Bananini Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 150,
+		Image = "rbxassetid://95661781807689"
+	},
+	["Big Foot Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 160,
+		Image = "rbxassetid://139571075082785"
 	},
 
 	--FrozenLands
 	["Yeti Egg"] = {
-		Rarity = "Legendary",
+		Rarity = "Mythic",
 		GrowTime = 150,
+		Image = "rbxassetid://107918171175208"
+	},
+	["Frozen Tiger Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 160,
+		Image = "rbxassetid://112231323447522"
+	},
+	["Polar Bear Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 170,
+		Image = "rbxassetid://85790162566023"
+	},
+	["Penguin Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 180,
+		Image = "rbxassetid://116299823600031"
+	},
+	["Frozen Scorpion Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 190,
+		Image = "rbxassetid://84092216640394"
+	},
+	["Mammoth Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 190,
+		Image = "rbxassetid://106450106755525"
 	},
 
 	--LavaLands
-	["Lava Turtle Egg"] = {
+	["Lava Frog Egg"] = {
 		Rarity = "Mythic",
+		GrowTime = 100,
+		Image = "rbxassetid://96536153138237"
+	},
+	["Lava Tiger Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 120,
+		Image = "rbxassetid://85159863687501"
+	},
+	["Lava Spider Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 140,
+		Image = "rbxassetid://111746676785378"
+	},
+	["Lava Scorpion Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 160,
+		Image = "rbxassetid://75580298244795"
+	},
+	["Lava Mammoth Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 180,
+		Image = "rbxassetid://80690133528199"
+	},
+	["Lava Turtle Egg"] = {
+		Rarity = "Secret",
 		GrowTime = 200,
+		Image = "rbxassetid://83998691430435"
 	},
 
 }
@@ -70,6 +201,9 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Chicken Egg", Chance = 1 },
 		{ Name = "Pipi Avocado Egg", Chance = 0.8 },
 		{ Name = "Pipi Kiwi Egg", Chance = .6 },
+		{ Name = "CapyBara Egg", Chance = .5 },
+		{ Name = "Raccoon Egg", Chance = .4 },
+		{ Name = "Wolf Egg", Chance = .2 },
 	},
 
 	WetLands = {
@@ -78,22 +212,43 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Bombombini Gusini Egg", Chance = 1 },
 		{ Name = "Ruota Rana Egg", Chance = 1 },
 		{ Name = "Turtle Egg", Chance = 1 },
+		{ Name = "Frog Egg", Chance = 1 },
 	},
 
 	SandLands = {
-		{ Name = "Scorpion Egg", Chance = 0.3 },
+		{ Name = "Camel Egg", Chance = 1 },
+		{ Name = "Elephant Egg", Chance = .8 },
+		{ Name = "Fragilo Camilo Egg", Chance = .6 },
+		{ Name = "Spider Egg", Chance = .5 },
+		{ Name = "Lirili Larila Egg", Chance = .4 },
+		{ Name = "Scorpion Egg", Chance = .2 },
 	},
 
 	WildWoods = {
 		{ Name = "Tiger Egg", Chance = 1 },
+		{ Name = "Orangutini Ananasini Egg", Chance = .8 },
+		{ Name = "Udin Din Din Dun Egg", Chance = .6 },
+		{ Name = "Pandaccini Bananini Egg", Chance = .4 },
+		{ Name = "Chimpanzini Bananini Egg", Chance = .3 },
+		{ Name = "Big Foot Egg", Chance = .2 },
 	},
 
 	FrozenLands = {
 		{ Name = "Yeti Egg", Chance = 1 },
+		{ Name = "Frozen Tiger Egg", Chance = .8 },
+		{ Name = "Polar Bear Egg", Chance = .6},
+		{ Name = "Penguin Egg", Chance = .4},
+		{ Name = "Frozen Scorpion Egg", Chance = .3},
+		{ Name = "Mammoth Egg", Chance = .2 }
 	},
 
 	LavaLands = { 
-		{ Name = "Lava Turtle Egg", Chance = 1 },
+		{ Name = "Lava Frog Egg", Chance = 1 },
+		{ Name = "Lava Tiger Egg", Chance = .8 },
+		{ Name = "Lava Spider Egg", Chance = .6 },
+		{ Name = "Lava Scorpion Egg", Chance = .4 },
+		{ Name = "Lava Mammoth Egg", Chance = .3 },
+		{ Name = "Lava Turtle Egg", Chance = .2 },
 	},
 }
 

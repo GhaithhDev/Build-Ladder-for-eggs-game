@@ -34,14 +34,11 @@ local Workspace = game:GetService("Workspace")
 
 --//Configs
 local NestResetConfig = require(ReplicatedStorage.Shared.Configs.NestResetConfig)
-local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Configs.ZoneConfig)
 
 --//Modules
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween)
-
---//Packages
-local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Services
 local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
@@ -71,7 +68,15 @@ local function PullPlayersBack(borderPart: BasePart, groundY: number)
 			continue
 		end
 
-		CarryEggsService.ForceDropEgg(character)
+		-- Being yanked across the map mid-steal is otherwise unexplained, and
+		-- the egg they were carrying is gone with it - name it when there was
+		-- one so the loss reads as the event rather than a bug.
+		local droppedEggName = CarryEggsService.ForceDropEgg(character)
+		if droppedEggName then
+			Notify.Send(player, "info", `Night fell - you dropped your {droppedEggName}!`)
+		else
+			Notify.Send(player, "info", "Night fell - you got pulled back!")
+		end
 
 		local lookVector = character:GetPivot().LookVector
 		local targetPosition = Vector3.new(rootPart.Position.X, groundY + 3, targetZ)
@@ -136,7 +141,7 @@ function NestResetService.RunNightEvent(): boolean
 	sealCollider.CanCollide = false
 	TweenService:Create(Lighting, TweenInfo.new(NestResetConfig.BARRIER_FALL_TIME), { ClockTime = originalClockTime }):Play()
 	ReplicatedTween.Tween(barrier, TweenInfo.new(NestResetConfig.BARRIER_FALL_TIME), { CFrame = barrierHiddenCFrame })
-	Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireAllClients("info", "All Eggs have been Reset!")
+	Notify.All("info", "All Eggs have been Reset!")
 
 	task.wait(NestResetConfig.BARRIER_FALL_TIME)
 	resetState:SetAttribute("EventEndsAt", 0)

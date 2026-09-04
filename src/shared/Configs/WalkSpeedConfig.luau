@@ -8,6 +8,7 @@ local WalkSpeedConfig = {}
 -- curve.
 WalkSpeedConfig.WALKSPEED_FROM_SPEED = {
 	[50] = 0,
+	[100] = 50_000,
 	[150] = 5_000_000,
 	[225] = 1_000_000_000,
 	[300] = 5_000_000_000,

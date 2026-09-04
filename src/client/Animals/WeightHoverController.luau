@@ -103,6 +103,22 @@ local function BeginHover(model: Model)
 	fadeTo(weightStroke, "Transparency", 0)
 end
 
+-- Walks up every Model ancestor rather than stopping at the nearest one:
+-- several rigs group their parts into sub-Models (Ruota Rana's Head/Body/Legs,
+-- Udin Din Din Dun's shoes and eyebrows, Spider Egg's legs), so the closest
+-- Model ancestor of a hit part is usually one of those groups, not the tracked
+-- animal/egg itself.
+local function ResolveTracked(instance: Instance?): Model?
+	local model = instance and instance:FindFirstAncestorOfClass("Model")
+	while model do
+		if trackedHoverables[model] then
+			return model
+		end
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return nil
+end
+
 local function UpdateHover(mousePosition: Vector2)
 	local camera = Workspace.CurrentCamera
 	if not camera then
@@ -112,8 +128,7 @@ local function UpdateHover(mousePosition: Vector2)
 	raycastParams.FilterDescendantsInstances = { localPlayer.Character }
 	local ray = camera:ViewportPointToRay(mousePosition.X, mousePosition.Y)
 	local result = Workspace:Raycast(ray.Origin, ray.Direction * 5000, raycastParams)
-	local hitModel = result and result.Instance:FindFirstAncestorOfClass("Model")
-	local model = (hitModel and trackedHoverables[hitModel]) and hitModel or nil
+	local model = ResolveTracked(result and result.Instance)
 
 	if model == hoveredModel then
 		return
@@ -147,6 +162,15 @@ local function TrackFolder(folder: Instance, trove: any)
 end
 
 local function ListenToPlot(plotFolder: Instance)
+	-- Only ever holds the two folder-level ChildAdded connections, which Refresh
+	-- genuinely has to re-establish. The plot-level signals below are connected
+	-- outside it: they're what *triggers* Refresh, so putting them in the same
+	-- trove would have Refresh's Clean disconnect them on its first run and
+	-- leave the plot permanently deaf. That matters because BaseAnimals and
+	-- GrowingEggs are created lazily by the server (GetBaseAnimalsFolder /
+	-- GetGrowingEggsFolder) *after* PlotAssignment sets the owner attribute, so
+	-- the ChildAdded that carries them always arrives after the first Refresh.
+	-- Plot folders themselves are never destroyed, so these stay for good.
 	local trove = Trove.new()
 	plotTroves[plotFolder] = trove
 
@@ -163,8 +187,8 @@ local function ListenToPlot(plotFolder: Instance)
 	end
 
 	Refresh()
-	trove:Connect(plotFolder:GetAttributeChangedSignal(PlotConfig.OWNER_ATTRIBUTE), Refresh)
-	trove:Connect(plotFolder.ChildAdded, Refresh)
+	plotFolder:GetAttributeChangedSignal(PlotConfig.OWNER_ATTRIBUTE):Connect(Refresh)
+	plotFolder.ChildAdded:Connect(Refresh)
 end
 
 function WeightHoverController.Start()

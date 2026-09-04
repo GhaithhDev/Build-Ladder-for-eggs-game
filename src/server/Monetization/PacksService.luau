@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local PacksConfig = require(ReplicatedStorage.Shared.Configs.PacksConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -31,13 +32,13 @@ local TreadmillService
 
 local function grantMoneyPack(player: Player, amount: number)
 	CurrencyService.Add(player, amount)
-	Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireClient(player, "success", `+{NumberFormat.Format(amount)} Cash!`)
+	Notify.Send(player, "success", `+{NumberFormat.Format(amount)} Cash!`)
 end
 
 local function grantSpeedPack(player: Player, amount: number)
 	DataManager.Add(player, "Speed", amount)
 	TreadmillService.ApplySpeed(player)
-	Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireClient(player, "success", `+{NumberFormat.Format(amount)} Speed!`)
+	Notify.Send(player, "success", `+{NumberFormat.Format(amount)} Speed!`)
 end
 
 local SECTIONS = {
@@ -61,7 +62,7 @@ local function onRequestPackPurchase(player: Player, packType: string, index: nu
 	local productId = products and products[index]
 	if not productId or productId == 0 then
 		warn(`PacksService: DevProducts.{section.ProductsKey} has no valid ProductId for pack {index} - replace it in MonetizationConfig before shipping`)
-		Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireClient(player, "error", "That pack isn't available yet!")
+		Notify.Send(player, "error", "That pack isn't available yet!")
 		return
 	end
 

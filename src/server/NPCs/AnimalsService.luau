@@ -37,6 +37,7 @@ local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Modules
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween)
 
 --//Services
@@ -52,10 +53,19 @@ local plotSpawns = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):W
 -- Offset is stored as plain X/Y/Z numbers, not a Vector3 - DataStores can
 -- only hold UTF-8/JSON-safe data, same reasoning as GrowingEggsService's
 -- GrowingEggData.
+--
+-- OffsetIsLocal: true means Offset is base.PrimaryPart.CFrame:PointToObjectSpace(position)
+-- (rotation-safe - restores to the same relative spot no matter which way the
+-- assigned plot is facing). Missing/false means Offset predates this and is a
+-- raw base.PrimaryPart.Position - position world-space delta, which silently
+-- assumed every plot shared the same rotation - kept working exactly as
+-- before for data saved under the old scheme rather than reinterpreting (and
+-- likely relocating) it under the new one.
 type BaseAnimalData = {
 	AnimalName: string,
 	Scale: number,
 	Offset: { X: number, Y: number, Z: number },
+	OffsetIsLocal: boolean?,
 }
 
 local AnimalsService = {}
@@ -111,6 +121,10 @@ local function CountBaseAnimals(baseAnimals): number
 	end
 	return count
 end
+
+-- Shared by both routes into BaseAnimals (in-world click and the EquipAnimals
+-- UI) so a player can't get two different explanations for the same cap.
+local BASE_FULL_MESSAGE = "Base is full! Upgrade your base to place more."
 
 local function GetBaseCapacity(player: Player): number?
 	local level = DataManager.Get(player, "BaseLevel") or 1
@@ -417,9 +431,10 @@ local function locomote(state)
 end
 
 -- Reusable spawn function used both for a fresh hatch and session-restore.
--- `data.Offset` (base.PrimaryPart.Position - spawnPosition, captured once at
--- hatch time) is the sole source of truth for where the animal belongs, so
--- both call sites resolve to the same spot.
+-- `data.Offset` (base.PrimaryPart.CFrame:PointToObjectSpace(spawnPosition),
+-- captured once at hatch time) is the sole source of truth for where the
+-- animal belongs, so both call sites resolve to the same spot regardless of
+-- which way the assigned plot happens to be facing.
 function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, animalId: string, data: BaseAnimalData): Model?
 	local base = GetBase(plotFolder)
 	if not (base and base.PrimaryPart) then
@@ -433,7 +448,9 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, an
 	end
 
 	local offset = Vector3.new(data.Offset.X, data.Offset.Y, data.Offset.Z)
-	local spawnPosition = base.PrimaryPart.Position - offset
+	local spawnPosition = if data.OffsetIsLocal
+		then base.PrimaryPart.CFrame:PointToWorldSpace(offset)
+		else base.PrimaryPart.Position - offset -- legacy world-space data, unchanged behavior
 
 	local model = template:Clone()
 	model:ScaleTo(data.Scale)
@@ -449,14 +466,12 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, an
 		WaypointSpacing = 4,
 	}
 
-	local state = PathfindingAgent.SpawnNPC({
-		model = model,
-		name = data.AnimalName,
-		parent = GetBaseAnimalsFolder(plotFolder),
-		agentParams = agentParams,
-		registry = baseAnimalStates,
-	})
-
+	-- Set before SpawnNPC, which is what parents the model: an attribute written
+	-- after the model is already in the world replicates as its own delta, and
+	-- WeightHoverController's ChildAdded gate reads AnimalId the moment the
+	-- model appears with no retry if it isn't there yet. None of these depend on
+	-- the model being parented - GetBoundingBox works unparented - so this is
+	-- the same order SpawnBareEgg already uses for EggName/WeightKg.
 	model:SetAttribute("AnimalId", animalId)
 
 	-- Computed once here (covers both a fresh hatch-placement and every
@@ -470,6 +485,14 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, an
 	-- it. RefreshMoneyPerSecond rewrites this whenever the owner's Money2x
 	-- ownership changes mid-session.
 	model:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale))
+
+	local state = PathfindingAgent.SpawnNPC({
+		model = model,
+		name = data.AnimalName,
+		parent = GetBaseAnimalsFolder(plotFolder),
+		agentParams = agentParams,
+		registry = baseAnimalStates,
+	})
 
 	state.mode = "Idle"
 	state.plotFolder = plotFolder
@@ -634,6 +657,10 @@ function AnimalsService.ValidatePlaceAnimal(player: Player, clickedPosition: Vec
 
 	local position = SnapToGround(clickedPosition, rig)
 	if not position or not IsWithinBase(base, position) then
+		-- Throttled, not Send: PlaceAnimal fires on every left-click while an
+		-- animal Tool is equipped, so panning the camera over open ground
+		-- would otherwise stack one toast per click.
+		Notify.Throttled(player, "error", "Can't place pet here!")
 		return -- outside the base, or too close to its edge
 	end
 
@@ -644,6 +671,7 @@ function AnimalsService.ValidatePlaceAnimal(player: Player, clickedPosition: Vec
 
 	local capacity = GetBaseCapacity(player)
 	if capacity and CountBaseAnimals(baseAnimals) >= capacity then
+		Notify.Throttled(player, "error", BASE_FULL_MESSAGE)
 		return -- base is full
 	end
 
@@ -652,11 +680,12 @@ function AnimalsService.ValidatePlaceAnimal(player: Player, clickedPosition: Vec
 		return -- stale tool / already placed elsewhere
 	end
 
-	local offset = base.PrimaryPart.Position - position
+	local offset = base.PrimaryPart.CFrame:PointToObjectSpace(position)
 	local data: BaseAnimalData = {
 		AnimalName = removed.AnimalName,
 		Scale = removed.Scale,
 		Offset = { X = offset.X, Y = offset.Y, Z = offset.Z },
+		OffsetIsLocal = true,
 	}
 	baseAnimals[animalId] = data
 
@@ -713,8 +742,11 @@ function AnimalsService.EquipAnimalFromInventory(player: Player, animalId: strin
 		return
 	end
 
+	-- Send, not Throttled: this comes from a deliberate button press in the
+	-- EquipAnimals UI, one per click, so there's nothing to de-spam.
 	local capacity = GetBaseCapacity(player)
 	if capacity and CountBaseAnimals(baseAnimals) >= capacity then
+		Notify.Send(player, "error", BASE_FULL_MESSAGE)
 		return -- base is full
 	end
 
@@ -727,11 +759,12 @@ function AnimalsService.EquipAnimalFromInventory(player: Player, animalId: strin
 	-- effectively empty, i.e. "exclude nothing" - correct here since (unlike
 	-- the wander loop) there's no NPC model yet to avoid self-hitting.
 	local position = PickWanderTarget(base, nil :: any, base.PrimaryPart.Position)
-	local offset = base.PrimaryPart.Position - position
+	local offset = base.PrimaryPart.CFrame:PointToObjectSpace(position)
 	local data: BaseAnimalData = {
 		AnimalName = removed.AnimalName,
 		Scale = removed.Scale,
 		Offset = { X = offset.X, Y = offset.Y, Z = offset.Z },
+		OffsetIsLocal = true,
 	}
 	baseAnimals[animalId] = data
 

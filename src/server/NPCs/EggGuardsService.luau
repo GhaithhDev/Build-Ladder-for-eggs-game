@@ -53,12 +53,14 @@ local PathfindingAgent = require(script.Parent.PathfindingAgent)
 local EggGuardsConfig = require(ReplicatedStorage.Shared.Configs.EggGuardsConfig)
 
 --//Modules
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween)
 
 --//Services
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
 local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
+local KnockbackService = require(ServerScriptService.Server.Combat.KnockbackService)
 
 local EggGuardAssets = ReplicatedStorage.Shared.Assets.Animals
 
@@ -188,50 +190,6 @@ local function getClosestDroppedEggInArea(state): Model?
 	return bestEgg
 end
 
--- Ragdolls the player (PlatformStand - physics take over instead of the
--- humanoid holding them upright) and knocks them away from the guard for
--- EggGuardsConfig.STUN_DURATION, then restores their original movement.
-local function ragdollAndKnockback(rig: Model, guardRoot: BasePart)
-	local humanoid = rig:FindFirstChildOfClass("Humanoid") :: Humanoid?
-	local rootPart = rig:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not humanoid or not rootPart or humanoid.Health <= 0 then
-		return
-	end
-
-	local away = rootPart.Position - guardRoot.Position
-	away = Vector3.new(away.X, 0, away.Z)
-	away = if away.Magnitude > 0 then away.Unit else rootPart.CFrame.LookVector
-
-	local originalWalkSpeed = humanoid.WalkSpeed
-	local originalJumpPower = humanoid.JumpPower
-	local originalJumpHeight = humanoid.JumpHeight
-
-	humanoid.WalkSpeed = 0
-	humanoid.JumpPower = 0
-	humanoid.JumpHeight = 0
-	humanoid.PlatformStand = true
-
-	-- Lands them flat on their back: feet-to-head points along "away" (head
-	-- ends up further from the guard than their feet), chest facing straight
-	-- up. Built directly from basis vectors rather than composing rotations,
-	-- so it doesn't depend on whichever way they happened to be facing.
-	local chestUp = Vector3.new(0, 1, 0)
-	local rightVector = chestUp:Cross(away)
-	rootPart.CFrame = CFrame.fromMatrix(rootPart.Position, rightVector, away)
-
-	rootPart.AssemblyLinearVelocity = away * EggGuardsConfig.KNOCKBACK_FORCE
-		+ Vector3.new(0, EggGuardsConfig.KNOCKBACK_UPWARD_FORCE, 0)
-
-	task.delay(EggGuardsConfig.STUN_DURATION, function()
-		if humanoid.Parent then
-			humanoid.PlatformStand = false
-			humanoid.WalkSpeed = originalWalkSpeed
-			humanoid.JumpPower = originalJumpPower
-			humanoid.JumpHeight = originalJumpHeight
-		end
-	end)
-end
-
 -- Force-drops the egg, ragdolls/knocks the target back, and sends the guard
 -- straight home - called once a Chasing guard gets within CATCH_DISTANCE.
 local function catchTarget(state, target: BasePart)
@@ -240,7 +198,21 @@ local function catchTarget(state, target: BasePart)
 	if not egg or egg:GetAttribute("Area") ~= state.area then return end
 
 	CarryEggsService.ForceDropEgg(rig)
-	ragdollAndKnockback(rig, state.root)
+
+	-- A guard can catch another NPC carrier too, hence the player lookup -
+	-- only a real player has anyone to tell.
+	local victim = Players:GetPlayerFromCharacter(rig)
+	if victim then
+		Notify.Send(victim, "error", "A guard caught you!")
+	end
+
+	KnockbackService.RagdollAndKnockback(
+		rig,
+		state.root.Position,
+		EggGuardsConfig.KNOCKBACK_FORCE,
+		EggGuardsConfig.KNOCKBACK_UPWARD_FORCE,
+		EggGuardsConfig.STUN_DURATION
+	)
 
 	state.target = nil
 	setMode(state, "ReturningToSpawn")
@@ -379,7 +351,6 @@ local function locomote(state)
 	if not humanoid or humanoid.Health <= 0 then return end
 
 	if state.mode == "Chasing" then
-		print("chasing, chasing...")
 		local target = state.target
 		if not (target and target.Parent) then return end
 
@@ -388,7 +359,17 @@ local function locomote(state)
 			return
 		end
 
-		PathfindingAgent.MoveToward(state, target.Position, { repathDistance = EggGuardsConfig.REPATH_DISTANCE })
+		-- Chasing is the one mode with a moving destination, so it's the only
+		-- one that leads its target and aims past it. RetrievingEgg and
+		-- ReturningToSpawn head for static points and *want* MoveTo's
+		-- arrive-and-stop behaviour.
+		PathfindingAgent.MoveToward(state, target.Position, {
+			repathDistance = EggGuardsConfig.REPATH_DISTANCE,
+			aimOvershoot = EggGuardsConfig.CHASE_AIM_OVERSHOOT,
+			leadTarget = target,
+			leadTime = EggGuardsConfig.CHASE_LEAD_TIME,
+			maxLead = EggGuardsConfig.CHASE_MAX_LEAD,
+		})
 	elseif state.mode == "RetrievingEgg" then
 		local egg = state.retrieveEgg
 		if not (egg and egg.Parent and AreaEggsService.DroppedEggs[egg]) then

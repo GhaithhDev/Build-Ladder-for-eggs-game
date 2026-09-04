@@ -10,8 +10,16 @@
 
 	Required independently on both realms (like every src/shared/Modules
 	file) and branches with RunService:IsServer()/IsClient(). Server-only:
-	ReplicatedTween.Tween / .Cancel. Everything else is internal client-side
-	catch-up logic.
+	ReplicatedTween.Tween / .Cancel / .CancelFor. Everything else is internal
+	client-side catch-up logic.
+
+	One live tween per target instance: starting a tween on an instance
+	supersedes whatever was already animating it, on both realms. Two
+	properties that need to animate at the same time therefore belong in a
+	single `goal` table rather than two calls. Without this, an abandoned
+	tween's completion still writes its stale goal onto the instance after
+	something newer has already set it - which is how an instant-grown egg
+	ended up back at a partial scale.
 
 	Scoped to one-shot tweens (RepeatCount = 0, Reverses = false) for exact
 	elapsed-time catch-up - the common case. Repeating/reversing tweens still
@@ -29,7 +37,22 @@ local ReplicatedTween = {}
 
 local GOAL_ATTRIBUTE_PREFIX = "Goal_"
 
-local activeClientTweens: { [Configuration]: Tween } = {}
+-- Keyed by the tween's TARGET, not by its marker, so a newer marker for the
+-- same instance can find and retire the tween it supersedes. The marker is
+-- kept alongside so a stale Destroying can tell whether it still owns the
+-- entry (see onMarkerAdded) - replication gives no ordering guarantee between
+-- the old marker's removal and the new one's arrival, and either order has to
+-- leave the newest tween running.
+type ActiveTween = { marker: Configuration, tween: Tween }
+local activeClientTweens: { [Instance]: ActiveTween } = {}
+
+local function stopActiveTween(target: Instance)
+	local active = activeClientTweens[target]
+	if active then
+		active.tween:Cancel()
+		activeClientTweens[target] = nil
+	end
+end
 
 local function isOneShot(repeatCount: number, reverses: boolean): boolean
 	return repeatCount == 0 and not reverses
@@ -73,6 +96,11 @@ local function onMarkerAdded(marker: Instance)
 	local startTime = marker:GetAttribute("StartTime") or Workspace:GetServerTimeNow()
 
 	local function play(tweenTime: number)
+		if not marker.Parent then
+			return -- superseded or cancelled while this was waiting out its delay
+		end
+		stopActiveTween(target)
+
 		if tweenTime <= 0 then
 			applyGoal(target, goal)
 			return
@@ -83,7 +111,7 @@ local function onMarkerAdded(marker: Instance)
 			TweenInfo.new(tweenTime, easingStyle, easingDirection, repeatCount, reverses, 0),
 			goal
 		)
-		activeClientTweens[marker] = tween
+		activeClientTweens[target] = { marker = marker, tween = tween }
 		tween:Play()
 	end
 
@@ -105,10 +133,10 @@ local function onMarkerAdded(marker: Instance)
 	end
 
 	marker.Destroying:Connect(function()
-		local tween = activeClientTweens[marker]
-		if tween then
-			tween:Cancel()
-			activeClientTweens[marker] = nil
+		local active = activeClientTweens[target]
+		if active and active.marker == marker then
+			active.tween:Cancel()
+			activeClientTweens[target] = nil
 		end
 	end)
 end
@@ -137,8 +165,28 @@ end
 -- SERVER: public API
 ------------------------------------------------------------------------
 
+-- Whatever is currently animating each instance, so a new tween can retire it.
+local activeMarkers: { [Instance]: Configuration } = {}
+
+-- Only the marker that still owns the entry may clear it - otherwise a
+-- superseded marker's completion would unregister its own replacement.
+local function releaseMarker(instance: Instance, marker: Configuration)
+	if activeMarkers[instance] == marker then
+		activeMarkers[instance] = nil
+	end
+end
+
 function ReplicatedTween.Tween(instance: Instance, tweenInfo: TweenInfo, goal: { [string]: any }): Configuration
 	assert(RunService:IsServer(), "ReplicatedTween.Tween can only be called from the server")
+
+	-- Destroying the previous marker leaves its completion task.delay to find
+	-- marker.Parent == nil and skip its applyGoal, so a stale goal can never
+	-- land on top of this one. Clients retire their own copy off the same
+	-- destruction (or off this marker arriving, whichever they see first).
+	local superseded = activeMarkers[instance]
+	if superseded then
+		superseded:Destroy()
+	end
 
 	local marker = Instance.new("Configuration")
 	marker.Name = "Tween"
@@ -160,6 +208,7 @@ function ReplicatedTween.Tween(instance: Instance, tweenInfo: TweenInfo, goal: {
 		marker:SetAttribute(GOAL_ATTRIBUTE_PREFIX .. property, value)
 	end
 
+	activeMarkers[instance] = marker
 	marker.Parent = tweensFolder
 
 	-- No real tween runs server-side, so the authoritative properties only
@@ -184,6 +233,7 @@ function ReplicatedTween.Tween(instance: Instance, tweenInfo: TweenInfo, goal: {
 				end
 				marker:Destroy()
 			end
+			releaseMarker(instance, marker)
 		end)
 	end
 
@@ -192,7 +242,28 @@ end
 
 function ReplicatedTween.Cancel(marker: Configuration)
 	assert(RunService:IsServer(), "ReplicatedTween.Cancel can only be called from the server")
+	if not marker then
+		return
+	end
+
+	-- The Target child is the only handle back to the instance this marker was
+	-- registered under, so callers can keep passing markers around unchanged.
+	local target = marker:FindFirstChild("Target") :: ObjectValue?
+	local instance = target and target.Value
+	if instance then
+		releaseMarker(instance, marker)
+	end
+	marker:Destroy()
+end
+
+-- Cancels whatever is currently animating `instance`, for callers that never
+-- held onto the marker.
+function ReplicatedTween.CancelFor(instance: Instance)
+	assert(RunService:IsServer(), "ReplicatedTween.CancelFor can only be called from the server")
+
+	local marker = activeMarkers[instance]
 	if marker then
+		activeMarkers[instance] = nil
 		marker:Destroy()
 	end
 end

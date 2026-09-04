@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Steal an Egg Template — Setup &amp; Customization Guide</title>
+<style>
+  @page { size: A4; margin: 20mm 18mm 22mm 18mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #1c2128;
+    font-size: 10.8pt;
+    line-height: 1.55;
+    margin: 0;
+  }
+  h1, h2, h3, h4 { font-family: "Segoe UI", Helvetica, Arial, sans-serif; color: #0d1117; line-height: 1.25; }
+  h1 { font-size: 22pt; margin: 0 0 6pt; }
+  h2 {
+    font-size: 15pt; margin: 0 0 10pt; padding-bottom: 6pt;
+    border-bottom: 2px solid #2f6feb; color: #0b3d91;
+    page-break-before: always;
+  }
+  .cover h2 { page-break-before: avoid; }
+  h3 { font-size: 12pt; margin: 18pt 0 6pt; color: #0b3d91; }
+  h4 { font-size: 10.8pt; margin: 12pt 0 4pt; color: #24292f; }
+  p { margin: 0 0 8pt; }
+  ol, ul { margin: 0 0 10pt; padding-left: 20pt; }
+  li { margin-bottom: 4pt; }
+  code {
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+    background: #f0f3f7; border: 1px solid #d8dee6; border-radius: 3px;
+    padding: 1px 4px; font-size: 9.3pt; color: #a4145b;
+  }
+  pre {
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+    background: #f6f8fa; border: 1px solid #d8dee6; border-left: 3px solid #2f6feb;
+    border-radius: 4px; padding: 9pt 11pt; font-size: 8.8pt; line-height: 1.5;
+    overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+    margin: 8pt 0 12pt; page-break-inside: avoid;
+  }
+  pre code { background: none; border: none; padding: 0; color: #24292f; }
+  table { border-collapse: collapse; width: 100%; margin: 8pt 0 14pt; font-size: 9.3pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #d8dee6; padding: 5pt 7pt; text-align: left; vertical-align: top; }
+  th { background: #eef3fb; color: #0b3d91; font-weight: 600; }
+  tr:nth-child(even) td { background: #fafbfc; }
+  .box {
+    border-radius: 5px; padding: 9pt 12pt; margin: 10pt 0; font-size: 9.6pt;
+    page-break-inside: avoid;
+  }
+  .warn { background: #fff8e6; border: 1px solid #f0c74a; }
+  .warn::before { content: "⚠ IMPORTANT — "; font-weight: 700; color: #8a6400; }
+  .tip { background: #eaf6ec; border: 1px solid #7cc98a; }
+  .tip::before { content: "✓ TIP — "; font-weight: 700; color: #1e7a34; }
+  .step-goal { background: #eef3fb; border: 1px solid #bcd4f7; }
+  .step-goal::before { content: "GOAL — "; font-weight: 700; color: #0b3d91; }
+  .path { font-family: Consolas, monospace; font-size: 9.3pt; color: #444; }
+  .toc { list-style: none; padding-left: 0; }
+  .toc li { margin-bottom: 6pt; font-size: 10.5pt; }
+  .toc .num { display: inline-block; width: 22pt; color: #2f6feb; font-weight: 700; }
+  .toc .sub { padding-left: 22pt; font-size: 9.6pt; color: #444; margin-bottom: 3pt; }
+  .cover {
+    height: 245mm; display: flex; flex-direction: column; justify-content: center;
+    page-break-after: always;
+  }
+  .cover .tag {
+    display: inline-block; background: #0b3d91; color: white; font-size: 10pt;
+    letter-spacing: 2px; padding: 4pt 10pt; border-radius: 3px; margin-bottom: 14pt;
+    width: fit-content; text-transform: uppercase;
+  }
+  .cover h1 { font-size: 30pt; max-width: 420pt; }
+  .cover .sub-title { font-size: 13pt; color: #444; margin-top: 4pt; margin-bottom: 30pt; }
+  .cover .footer-note { font-size: 9.5pt; color: #666; margin-top: 60pt; border-top: 1px solid #d8dee6; padding-top: 10pt; max-width: 380pt; }
+  .badge {
+    display: inline-block; font-size: 8pt; font-weight: 700; text-transform: uppercase;
+    padding: 1pt 6pt; border-radius: 10pt; letter-spacing: .5px;
+  }
+  .badge-code { background: #ffe4e1; color: #9c2a2a; }
+  .badge-studio { background: #e1efff; color: #0b3d91; }
+  .badge-web { background: #e9e1ff; color: #4b2a9c; }
+  .kv { width: 100%; }
+  .kv td:first-child { width: 34%; font-weight: 600; color: #0b3d91; background: #fafbfc; }
+  .small { font-size: 9pt; color: #555; }
+  .checklist li { list-style: none; margin-bottom: 6pt; }
+  .checklist { padding-left: 4pt; }
+  .checklist li::before { content: "☐  "; font-size: 11pt; }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<section class="cover">
+  <span class="tag">Setup &amp; Customization Guide</span>
+  <h1>Steal an Egg Template</h1>
+  <div class="sub-title">A complete, no-programming-required walkthrough for configuring, rebranding, restocking and balancing your copy of the template — done entirely inside Roblox Studio.</div>
+  <p>This guide assumes no coding experience and no extra software. Every step tells you exactly which Explorer location to open, exactly what to change, and exactly what Studio screen to use. Anything that means editing a script uses a <span class="badge badge-code">SCRIPT</span> tag; anything done entirely inside Studio's Explorer/Properties uses a <span class="badge badge-studio">STUDIO</span> tag; anything done on the Roblox website uses a <span class="badge badge-web">WEBSITE</span> tag.</p>
+  <div class="box footer-note">
+    Covers: opening your place under your own group · enabling the Roblox services the game needs · <b>re-uploading every animation under your own account</b> · replacing every monetization ID · switching to a live save store · adding new animals · adding new eggs · adding egg guards, bats, trails and auras · every balance knob in the game, explained · the world layout the code expects · admin access · a pre-publish checklist. An optional appendix covers Rojo, for anyone who prefers an external code editor.
+  </div>
+</section>
+
+<!-- ============ TABLE OF CONTENTS ============ -->
+<section>
+<h2 id="toc">Table of Contents</h2>
+<ul class="toc">
+  <li><span class="num">1</span> Getting the Project Open in Studio</li>
+  <li><span class="num">2</span> Turning On the Services Your Game Needs</li>
+  <li><span class="num">3</span> Re-Uploading Every Animation Under Your Own Account</li>
+  <li><span class="num">4</span> Switching to a Live Save Store (and the Starting Cash Trap)</li>
+  <li><span class="num">5</span> Setting Your Roblox Group</li>
+  <li><span class="num">6</span> Replacing Every Monetization ID With Your Own</li>
+  <li><span class="num">7</span> How the Game Fits Together (read once before Chapters 8-10)</li>
+  <li><span class="num">8</span> Adding a New Animal</li>
+  <li><span class="num">9</span> Adding a New Egg</li>
+  <li><span class="num">10</span> Adding or Changing an Egg Guard</li>
+  <li><span class="num">11</span> Balancing the Game — Every Knob, Explained</li>
+  <li><span class="num">12</span> Trails, Auras and Bats</li>
+  <li><span class="num">13</span> Giving Yourself Admin Access</li>
+  <li><span class="num">14</span> The World Layout the Code Expects</li>
+  <li><span class="num">15</span> UI: Pop-Up Frames, Walk-In Triggers and Notifications</li>
+  <li><span class="num">16</span> Pre-Publish Checklist</li>
+  <li><span class="num">A</span> Appendix — Optional: Editing With Rojo</li>
+</ul>
+</section>
+
+<!-- ============ 1. GETTING STARTED ============ -->
+<section>
+<h2 id="s1">1. Getting the Project Open in Studio</h2>
+
+<div class="box step-goal">Open your copy of the game, save it under your own Roblox group, and learn the one skill you'll reuse for every step in this guide: opening a script in the Explorer and editing it.</div>
+
+<h3>1.1 Open the place file <span class="badge badge-studio">STUDIO</span></h3>
+<p>You were provided a Roblox place file (<code>.rbxlx</code>). Double-click it — it opens directly in Roblox Studio, fully built and ready to edit. There is nothing to install and nothing to build.</p>
+
+<h3>1.2 Save it under your own group <span class="badge badge-studio">STUDIO</span></h3>
+<ol>
+  <li>In Studio's <b>File</b> menu, choose <b>Save to Roblox As…</b></li>
+  <li>Set the <b>creator</b> to your own Roblox <b>Group</b> (not your personal account). This matters more here than in most templates: your Developer Products, your group-join reward <i>and</i> every animation you re-upload in Chapter 3 all need to belong to the same creator as the game.</li>
+  <li>Give it a name and click <b>Save</b>. This is now your own, fully independent copy.</li>
+</ol>
+<div class="box tip">If you don't yet have a group, create one first at roblox.com — it takes a minute and is free. Do this <b>before</b> Chapter 3, or you'll have to re-upload the animations a second time.</div>
+
+<h3>1.3 How every step in this guide works <span class="badge badge-studio">STUDIO</span></h3>
+<p>This game's settings all live in small scripts called <b>ModuleScripts</b>, organized in folders inside Studio's <b>Explorer</b> window (open it via <b>View → Explorer</b> if you don't see it). Every step below gives you a Studio path like this:</p>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/Shared/Configs/AnimalsConfig</td></tr></table>
+<p>Read it left to right as folders to open in the Explorer tree: open <code>ReplicatedStorage</code>, then <code>Shared</code>, then <code>Configs</code>, then double-click <code>AnimalsConfig</code> to open it in Studio's built-in Script Editor. Make your edit there, then save the whole place with <b>Ctrl+S</b> (or <b>File → Save to Roblox</b>) when you're done.</p>
+
+<h3>1.4 The three folders everything lives in</h3>
+<table class="kv">
+  <tr><td class="path">ReplicatedStorage/Shared/Configs</td><td>Every number, price, name and ID in the game. This is where 90% of your work happens.</td></tr>
+  <tr><td class="path">ReplicatedStorage/Shared/Assets</td><td>Every model the game clones at runtime: animals, eggs, nests, bats, trails, auras, treadmills, billboards.</td></tr>
+  <tr><td class="path">Workspace/Functional</td><td>Invisible marker parts that tell the code where things are in your map: plot spawns, area boundaries, guard posts, walk-in triggers.</td></tr>
+</table>
+<div class="box warn">Names are the glue in this template. An animal's model name, its animation name, its config key and its egg's <code>HatchesFrom</code> value all have to match each other <b>character for character</b>, including spaces and capital letters. Almost every "I added an animal and nothing happened" problem is a name that doesn't match.</div>
+
+</section>
+
+<!-- ============ 2. SERVICES ============ -->
+<section>
+<h2 id="s2">2. Turning On the Services Your Game Needs</h2>
+
+<div class="box step-goal">Enable the Roblox backend services this template relies on, so saving, the global leaderboard, and cross-server admin commands all work in Studio and after publishing.</div>
+
+<h3>2.1 Enable Studio Access to API Services <span class="badge badge-studio">STUDIO</span></h3>
+<ol>
+  <li>In Studio, go to the <b>Home</b> tab → <b>Game Settings</b>.</li>
+  <li>Open the <b>Security</b> tab.</li>
+  <li>Turn on <b>Enable Studio Access to API Services</b>.</li>
+  <li>Click <b>Save</b>.</li>
+</ol>
+<p>Without this, testing inside Studio will fail to save player data and the leaderboard will stay blank (you'll see red <code>DataStoreService</code> errors in the Output window).</p>
+
+<h3>2.2 What each Roblox service is used for (informational)</h3>
+<table class="kv">
+  <tr><td><b>DataStoreService</b></td><td>Saves every player's Cash, Speed, eggs, animals, base level, treadmill level, owned passes, equipped cosmetics and animal index. Also powers the world Cash leaderboard (an OrderedDataStore named <code>GlobalCashLeaderboard</code>). If this is off, nobody's progress saves.</td></tr>
+  <tr><td><b>MessagingService</b></td><td>Carries Admin Panel commands to every other live server, and queues a command for a player who is offline. Works automatically once API access is enabled — no separate switch.</td></tr>
+  <tr><td><b>MarketplaceService</b></td><td>Every Robux purchase (Chapter 6). Nothing to enable; just needs real product IDs.</td></tr>
+  <tr><td><b>GroupService</b></td><td>The in-game "join our group" prompt and the one-time reward (Chapter 5).</td></tr>
+</table>
+
+<div class="box warn">Once you <b>publish</b> the game, these all work automatically — the Studio toggle above only affects testing inside the editor. You do <b>not</b> need "Allow HTTP Requests"; this template makes no external web requests.</div>
+
+<h3>2.3 Streaming is on — leave it on</h3>
+<p>The place ships with <b>Workspace → StreamingEnabled</b> turned on, which is what lets a map this large run smoothly on phones. The game's code is written for it. Turning it off is safe but unnecessary; turning other Streaming settings down aggressively is not recommended.</p>
+
+</section>
+
+<!-- ============ 3. ANIMATIONS ============ -->
+<section>
+<h2 id="s3">3. Re-Uploading Every Animation Under Your Own Account</h2>
+
+<div class="box step-goal">Make every animal, guard and player animation play in <i>your</i> game. This is the single most important chapter after monetization, and it is the one step that cannot be skipped.</div>
+
+<div class="box warn">Roblox will not play an animation asset unless it was uploaded by the <b>same creator</b> that owns the game. Every animation ID shipped in this template belongs to the template author. In your copy they will silently fail — animals will slide around frozen in a T-pose. You must re-upload each one under your own group and paste the new ID into the config.</div>
+
+<h3>3.1 Where the source animations live <span class="badge badge-studio">STUDIO</span></h3>
+<p>Every animation you need to re-upload is provided as a saved animation inside:</p>
+<table class="kv">
+  <tr><td>Animal &amp; guard animations</td><td class="path">ReplicatedStorage/Shared/Assets/AnimationsToReuplaod/Animals</td></tr>
+  <tr><td>Everything else</td><td class="path">ReplicatedStorage/Shared/Assets/AnimationsToReuplaod/Others</td></tr>
+</table>
+<p>Each item in those folders is a <b>KeyframeSequence</b> — the raw animation data, ready to upload as-is. They're named exactly like the entry each belongs to in the animations config, so you never have to guess which clip is which. That folder is the complete list: if it's in there, it needs re-uploading; if it isn't, you don't need it.</p>
+
+<h3>3.2 Where the IDs go <span class="badge badge-code">SCRIPT</span></h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/Shared/Configs/Animations/AnimationsConfig</td></tr></table>
+<p>This one file is a plain list of <code>Name = "rbxassetid://…"</code> pairs. Nothing else in the game stores an animation ID.</p>
+<pre><code>return {
+    --Guard animals
+    ChickenSleep  = "rbxassetid://100807402155680",
+    ChickenRun    = "rbxassetid://81361492031369",
+    ChickenWalk   = "rbxassetid://81361492031369",
+    ChickenWakeup = "rbxassetid://137656111065541",
+    ...
+
+    --Normal animals
+    WolfWalk = "rbxassetid://120142087823150",
+    ["Pipi AvocadoWalk"] = "rbxassetid://113433975814641",
+    ...
+
+    --Other animations
+    PlayerTreadmillRun = "rbxassetid://913376220",
+    BatSwing = ""
+}</code></pre>
+<div class="box tip">A name with a space in it must be written in the bracket-and-quotes form: <code>["Pipi AvocadoWalk"] = "…"</code>. A name without spaces can be written plainly: <code>WolfWalk = "…"</code>. Copy the style of the line above whichever one you're editing and you can't get it wrong.</div>
+
+<h3>3.3 How to re-upload one animation <span class="badge badge-studio">STUDIO</span></h3>
+<p>Because these are KeyframeSequences, you upload them straight from the Explorer. You do not need to open the Animation Editor, and you do not need the animal's rig in the Workspace.</p>
+<ol>
+  <li>In the Explorer, find the KeyframeSequence in <span class="path">…/AnimationsToReuplaod/Animals</span> (or <code>/Others</code>) and <b>right-click</b> it.</li>
+  <li>Choose <b>Save to Roblox…</b> (in some Studio versions it's under <b>Export</b> → <b>Save to Roblox</b>).</li>
+  <li>In the upload dialog, set the <b>creator to your group</b> — the same group that owns the place. Give it any name you like, then click <b>Save</b> / <b>Submit</b>.</li>
+  <li>Studio shows the new <b>asset ID</b> when the upload finishes. Copy that number.</li>
+  <li>Open <code>AnimationsConfig</code> and replace the number in the line with the matching name, keeping the <code>rbxassetid://</code> prefix:
+    <pre><code>WolfWalk = "rbxassetid://YOUR_NEW_ID_HERE",</code></pre>
+  </li>
+</ol>
+<p>That's the whole loop — right-click, save to your group, copy the ID, paste it in. Repeat for every item in both folders.</p>
+<div class="box tip">Work in batches by area (all six GreenFields animals, then all six WetLands, and so on) and tick them off in <code>AnimationsConfig</code> as you go. The file is already grouped and commented by area, so it doubles as your checklist.</div>
+
+<h3>3.4 The naming rule — this is what makes an animation actually play</h3>
+<p>Nothing in this game looks an animation up by asset ID. It builds a <b>name</b> from the model's own name and looks that name up in <code>AnimationsConfig</code>. Get the name right and it plays; get it wrong and you get a warning in the Output window and a motionless animal.</p>
+<table>
+  <tr><th>Who</th><th>Name the game asks for</th><th>Example</th></tr>
+  <tr><td>A base animal walking around a player's base</td><td><code>&lt;ModelName&gt;Walk</code></td><td><code>["Ruota RanaWalk"]</code></td></tr>
+  <tr><td>An egg guard, asleep at its post</td><td><code>&lt;ModelName&gt;Sleep</code></td><td><code>GooseSleep</code></td></tr>
+  <tr><td>An egg guard, waking up</td><td><code>&lt;ModelName&gt;Wakeup</code></td><td><code>GooseWakeup</code></td></tr>
+  <tr><td>An egg guard, chasing a thief</td><td><code>&lt;ModelName&gt;Run</code></td><td><code>GooseRun</code></td></tr>
+  <tr><td>An egg guard, walking a recovered egg home / returning to post</td><td><code>&lt;ModelName&gt;Walk</code></td><td><code>GooseWalk</code></td></tr>
+  <tr><td>The player, locked onto a treadmill</td><td><code>PlayerTreadmillRun</code></td><td>fixed name</td></tr>
+  <tr><td>The player, swinging a bat</td><td><code>BatSwing</code></td><td>fixed name</td></tr>
+</table>
+<p><code>&lt;ModelName&gt;</code> is the animal's model name under <span class="path">ReplicatedStorage/Shared/Assets/Animals</span> — spaces and capitals included.</p>
+
+<div class="box warn"><b>BatSwing ships empty</b> (<code>BatSwing = ""</code>). An empty string is the "not configured" marker: the game skips it quietly instead of erroring, so bats already swing, hit, knock back and stun correctly — they just have no arm motion. Record or buy a one-shot swing clip, upload it under your group, and paste the ID in to finish it off. If you do, also re-check <code>BatsConfig.SWING_HIT_DELAY</code> (Chapter 11) so the hit lands on the clip's impact frame.</div>
+
+<h3>3.5 Checking your work <span class="badge badge-studio">STUDIO</span></h3>
+<p>Press <b>Play</b> and watch the <b>Output</b> window (View → Output). A missed entry prints a line like:</p>
+<pre><code>AnimationController: no animation configured for  PenguinWalk</code></pre>
+<p>An ID that exists but belongs to someone else prints a Roblox loading error instead. Either way, walk past a guard post and a player base and confirm animals are moving their legs, not gliding.</p>
+
+</section>
+
+<!-- ============ 4. SAVE STORE ============ -->
+<section>
+<h2 id="s4">4. Switching to a Live Save Store (and the Starting Cash Trap)</h2>
+
+<div class="box step-goal">Move player saves onto a fresh, permanent store name of your own, and reset the deliberately-huge testing balance every new player currently starts with.</div>
+
+<h3>4.1 Give your live game its own save store <span class="badge badge-code">SCRIPT</span></h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ServerScriptService/Server/Data (the script named <code>init</code>)</td></tr></table>
+<pre><code>local Key = RunService:IsStudio() and "Studio_Store_23" or "Test_Store_1"</code></pre>
+<p>Two store names: the first is used while you test in Studio, the second is used in the published game. Change the second to something unique to your game, e.g. <code>"Live_Store_1"</code>. Leave the Studio one alone (or change it too — it just keeps your test saves separate from real players').</p>
+<div class="box warn">Changing a store name <b>starts everyone from zero</b>. That's exactly what you want once, right before launch — and exactly what you don't want afterwards. Pick the live name now, and never touch it again after your first public player joins. If you ever need a clean wipe later, bumping the number (<code>Live_Store_2</code>) is the way to do it.</div>
+
+<h3>4.2 Fix the starting balance <span class="badge badge-code">SCRIPT</span></h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ServerScriptService/Server/Data/Template</td></tr></table>
+<pre><code>local Template = {
+    Cash = BigNumber.New(100_000_000),   -- testing value! lower this
+    ...
+    TreadmillLevel = 1,
+    BaseLevel = 1,
+    Speed = 1,
+    ...
+}</code></pre>
+<p>This is what a brand-new player's save file looks like. It ships with <b>100 million Cash</b> so you can test the whole upgrade tree instantly. Set it to whatever a real new player should start with (<code>0</code> is normal for this genre) before you publish.</p>
+<p>The rest of this file is the full list of what the game saves per player, and is useful to know when balancing:</p>
+<table>
+  <tr><th>Field</th><th>What it holds</th></tr>
+  <tr><td><code>Cash</code></td><td>The main currency. Stored as a "BigNumber" so it can exceed normal number limits.</td></tr>
+  <tr><td><code>Speed</code></td><td>The second stat, earned on the treadmill; drives walk speed (Chapter 11.9).</td></tr>
+  <tr><td><code>InventoryEggs</code> / <code>InventoryAnimals</code></td><td>Eggs and hatched animals held in the backpack UI.</td></tr>
+  <tr><td><code>GrowingEggs</code> / <code>BaseAnimals</code></td><td>Eggs currently growing in the player's base, and animals placed in it.</td></tr>
+  <tr><td><code>TreadmillLevel</code> / <code>BaseLevel</code></td><td>Current upgrade tiers (Chapters 11.6 and 11.7).</td></tr>
+  <tr><td><code>OwnedPasses</code></td><td>Every permanent unlock bought with Robux.</td></tr>
+  <tr><td><code>EquippedTrail</code> / <code>EquippedAura</code> / <code>EquippedBat</code></td><td>Currently equipped cosmetics (<code>""</code> means none).</td></tr>
+  <tr><td><code>DiscoveredAnimals</code> / <code>ClaimedIndexRewards</code></td><td>The animal index: what's been hatched, and which biome completion rewards have been paid out.</td></tr>
+</table>
+
+</section>
+
+<!-- ============ 5. GROUP ============ -->
+<section>
+<h2 id="s5">5. Setting Your Roblox Group</h2>
+
+<div class="box step-goal">Point the "join our group for a reward" feature at your own Roblox group instead of the template author's.</div>
+
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/Shared/Configs/GroupRewardsConfig</td></tr></table>
+<pre><code>GroupRewardsConfig.GroupId = 423275116        -- replace with your Group ID
+GroupRewardsConfig.SpeedRewardAmount = 15000  -- Speed granted, once, on claim</code></pre>
+<ol>
+  <li><b>(Website)</b> Open your group on roblox.com. Your Group ID is the number in the URL: <code>roblox.com/groups/<b>423275116</b>/My-Group</code>.</li>
+  <li>Replace the number after <code>GroupRewardsConfig.GroupId =</code>.</li>
+  <li>Optionally retune <code>SpeedRewardAmount</code> — it's a one-time Speed grant, so weigh it against the Speed a player earns per second on the treadmill (Chapter 11.6).</li>
+</ol>
+<p>In-game this is the <b>GroupReward</b> pop-up, which opens automatically when a player walks onto its pad (Chapter 15).</p>
+
+</section>
+
+<!-- ============ 6. MONETIZATION ============ -->
+<section>
+<h2 id="s6">6. Replacing Every Monetization ID With Your Own</h2>
+
+<div class="box step-goal">Make every Robux button in the game sell something YOU own, so the money goes to you.</div>
+
+<div class="box warn">Every ID currently in this script belongs to the template author's own game. Publish without replacing them and purchases will either fail outright or try to sell items you do not own. This is the single most important step before launch.</div>
+
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/Shared/Configs/MonetizationConfig</td></tr></table>
+
+<h3>6.1 Everything here is a Developer Product, even the "GamePasses"</h3>
+<p>This template purchases <i>everything</i> — including permanent unlocks like Trails, Auras, Speed Pass tiers and the 2× Boosts — as Roblox <b>Developer Products</b>, not real Game Passes. This is intentional: Developer Products can be gifted to another player, which keeps a future "gift this to a friend" feature possible. Anything listed under the <code>GamePasses</code> section is treated by the code as a <i>permanent</i> unlock the moment it's bought once, so from the player's side it behaves exactly like a Game Pass.</p>
+<div class="box warn">Wherever this guide or the config says "GamePasses", create a <b>Developer Product</b> — not a Game Pass. That applies to every entry in both sections of the file.</div>
+
+<h3>6.2 The procedure, for every entry</h3>
+<ol>
+  <li><b>(Website)</b> Open the <b>Creator Dashboard</b> for your own game.</li>
+  <li>Under <b>Monetization → Developer Products</b>, create one product per entry in the tables below (any name, your own price) and copy its ID.</li>
+  <li><b>(Script)</b> In <code>MonetizationConfig</code>, replace each number with your matching ID. Keep every field <i>name</i> exactly as it is — change only the numbers.</li>
+</ol>
+<div class="box tip">The game checks itself on startup. Any entry left at <code>0</code> prints a warning in the Output window naming exactly which one — so leaving a placeholder in is loud, not silent. Use that as your verification pass.</div>
+
+<h3>6.3 Permanent unlocks (the <code>GamePasses</code> section)</h3>
+<table>
+  <tr><th>Category</th><th>Entries (field names)</th><th>What it sells</th></tr>
+  <tr><td><code>SpeedPass</code></td><td><code>Tier2</code>, <code>Tier4</code>, <code>Tier8</code>, <code>Tier16</code></td><td>Permanent Speed-gain multiplier tiers, bought in order (Chapter 11.10).</td></tr>
+  <tr><td><code>Boosts</code></td><td><code>Money2x</code>, <code>HatchSpeed2x</code></td><td>Permanent 2× passive income, and permanent 2× egg growth speed.</td></tr>
+  <tr><td><code>Trails</code></td><td><code>Green</code>, <code>Blue</code>, <code>Purple</code>, <code>Red</code>, <code>Yellow</code></td><td>Cosmetic trails, which also multiply treadmill Speed gain (Chapter 12).</td></tr>
+  <tr><td><code>Auras</code></td><td><code>Purple</code>, <code>Red</code>, <code>Yellow</code>, <code>Green</code>, <code>Blue</code></td><td>Cosmetic auras, same deal (Chapter 12).</td></tr>
+</table>
+
+<h3>6.4 Repeatable purchases (the <code>DevProducts</code> section)</h3>
+<table>
+  <tr><th>Category</th><th>Entries</th><th>What it sells</th></tr>
+  <tr><td><code>ServerBoost</code></td><td>5 unnamed entries (2×, 4×, 6×, 8×, 10× — see the comments in the file)</td><td>A server-wide boost that benefits every player in the server.</td></tr>
+  <tr><td><code>SpeedBoost</code></td><td>3 unnamed entries</td><td>Temporary 2× Speed boosts, one per duration in <code>SpeedBoostConfig</code>.</td></tr>
+  <tr><td><code>MoneyPack</code></td><td>5 unnamed entries</td><td>One-shot Cash packs, amounts set in <code>PacksConfig.Money</code>.</td></tr>
+  <tr><td><code>SpeedPack</code></td><td>5 unnamed entries</td><td>One-shot Speed packs, amounts set in <code>PacksConfig.Speed</code>.</td></tr>
+  <tr><td><code>GrowAllEggs</code></td><td>single ID</td><td>Instantly finishes every egg growing in the buyer's base.</td></tr>
+  <tr><td><code>GrowOneEgg</code></td><td>single ID</td><td>Instantly finishes one egg.</td></tr>
+</table>
+<div class="box warn">The unnamed lists (<code>ServerBoost</code>, <code>SpeedBoost</code>, <code>MoneyPack</code>, <code>SpeedPack</code>) are matched <b>by position</b> to their partner config. <code>MoneyPack</code>'s first ID is sold as <code>PacksConfig.Money</code>'s first amount, its second as the second, and so on. Replace the numbers in place — never reorder a list, and never change how many entries it has without changing its partner to match.</div>
+
+</section>
+
+<!-- ============ 7. HOW IT FITS TOGETHER ============ -->
+<section>
+<h2 id="s7">7. How the Game Fits Together</h2>
+
+<div class="box step-goal">A five-minute read that makes Chapters 8-10 obvious instead of fiddly. Skip it if you only want to retune numbers.</div>
+
+<h3>7.1 The core loop</h3>
+<ol>
+  <li>The map is split into <b>six areas</b>, in order of distance from spawn: GreenFields → WetLands → SandLands → WildWoods → FrozenLands → LavaLands.</li>
+  <li>Each area continuously has a cluster of <b>nests</b> with eggs in them, drawn at random from that area's own egg pool. Rarer eggs have lower weights, so they show up less often.</li>
+  <li>A player walks up to an egg, holds the <b>Carry</b> prompt, and runs off with it. A sleeping <b>egg guard</b> in that area wakes up, chases them, and on catching them knocks them back and makes them drop it — the guard then carries the egg home and puts it back.</li>
+  <li>Back at their own <b>base</b>, the player places the egg. It grows from a small "baby" size up to full size over the egg's <code>GrowTime</code>, then shows a <b>Hatch</b> prompt.</li>
+  <li>Hatching destroys the egg in a burst and reveals the <b>animal</b> that egg hatches into. The animal is added to the player's inventory and to their <b>animal index</b>.</li>
+  <li>Placed in the base, an animal generates <b>Cash every second</b>, forever. More animals = more income; the base's upgrade level caps how many fit.</li>
+  <li>Cash buys base upgrades, treadmill upgrades, trails and auras. The <b>treadmill</b> converts standing time into the <b>Speed</b> stat, which raises walk speed — which is what makes stealing from the far areas practical.</li>
+  <li>Every few minutes a <b>night event</b> fires: players are pushed out of the wild, a barrier seals it, every nest is wiped and restocked fresh, and eggs already growing in bases get a big temporary growth boost.</li>
+</ol>
+
+<h3>7.2 Every egg's size is rolled, and size is the whole point</h3>
+<p>When an egg spawns, the game rolls a <b>scale</b> between 1× and 100×, climbing one step at a time with a chance to stop at each — so huge rolls are geometrically rare rather than merely uncommon. That scale multiplies the egg's model, its displayed <b>weight</b> (which is derived from the model's actual volume), and the size of the animal it hatches into. Two Chicken Eggs are never the same prize. Chapter 11.3 is where you tune that curve.</p>
+
+<h3>7.3 The name chain</h3>
+<p>Here is every place one animal's name has to appear, in order. Chapters 8 and 9 are just this diagram written out as steps.</p>
+<pre><code>Assets/Animals/<b>Wolf</b>                      (the model)
+AnimationsConfig.<b>Wolf</b>Walk                 (its walk clip)
+AnimalsConfig.Pets["<b>Wolf</b>"]               (income + index card)
+        .HatchesFrom = "<b>Wolf Egg</b>"
+                     |
+Assets/Eggs/<b>Wolf Egg</b>                     (the egg model)
+EggsConfig.Eggs["<b>Wolf Egg</b>"]              (rarity + grow time)
+EggsConfig.EggsPerArea.GreenFields             (so it can spawn in the world)
+        { Name = "<b>Wolf Egg</b>", Chance = 0.2 }</code></pre>
+
+</section>
+
+<!-- ============ 8. NEW ANIMAL ============ -->
+<section>
+<h2 id="s8">8. Adding a New Animal</h2>
+
+<div class="box step-goal">Add a brand-new creature that hatches from its own egg, generates income in a base, and appears in the animal index.</div>
+
+<p>Pick the animal's name first — say <b>Dragon</b> — and use it identically everywhere below. An animal always comes with an egg, so do Chapter 9 alongside this one.</p>
+
+<h3>Step 1 — Add the model <span class="badge badge-studio">STUDIO</span></h3>
+<ol>
+  <li>Put your creature's Model under <span class="path">ReplicatedStorage/Shared/Assets/Animals</span> and rename it exactly <code>Dragon</code>.</li>
+  <li>It must be a rigged character: a <b>Humanoid</b>, a <b>HumanoidRootPart</b>, and parts joined by <b>Motor6D</b> joints. The simplest way to guarantee this is to duplicate an existing animal and replace its meshes, or to rig your model with Studio's <b>Avatar → Rig Builder / Animation Editor</b> workflow.</li>
+  <li>Set the Model's <b>PrimaryPart</b> to its <code>HumanoidRootPart</code> (select the Model, find PrimaryPart in Properties, then click the HumanoidRootPart).</li>
+</ol>
+<div class="box tip">Size doesn't matter here. When an animal hatches, the game rescales it to match the egg it came out of, so a mesh authored at any size still ends up looking right.</div>
+
+<h3>Step 2 — Give it a walk animation <span class="badge badge-code">SCRIPT</span></h3>
+<p>Animate the rig (or reuse an existing clip), publish it under your group, and add the ID to <span class="path">ReplicatedStorage/Shared/Configs/Animations/AnimationsConfig</span> using the name <code>&lt;ModelName&gt;Walk</code>:</p>
+<pre><code>DragonWalk = "rbxassetid://YOUR_ANIMATION_ID",</code></pre>
+<p>For a brand-new clip you'll need the <b>Avatar</b> tab → <b>Animation Editor</b>: put a copy of the rig in the Workspace, animate it, then use the editor's <b>⋯</b> menu → <b>Publish to Roblox…</b> with the creator set to your group. If you're reusing one of the template's clips, upload it from the Explorer instead (Chapter 3.3) — and reusing another animal's existing ID outright is completely fine when the rigs are similar; several shipped animals already share one.</p>
+
+<h3>Step 3 — Add the config entry <span class="badge badge-code">SCRIPT</span></h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/Shared/Configs/AnimalsConfig</td></tr></table>
+<pre><code>AnimalsConfig.Pets = {
+    ...
+    ["Dragon"] = {
+        MoneyPerSecond = 20000,
+        HatchesFrom = "Dragon Egg",
+        Image = "rbxassetid://YOUR_ICON_ID",
+    },
+}</code></pre>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td><code>MoneyPerSecond</code></td><td>Base Cash per second while placed in a base. The actual payout is this scaled by the animal's rolled size and any 2× Money pass, so treat it as the value for an average-sized one.</td></tr>
+  <tr><td><code>HatchesFrom</code></td><td>The exact name of the egg it comes out of. Must match an <code>EggsConfig.Eggs</code> key character for character — this is the link between the two files.</td></tr>
+  <tr><td><code>Image</code></td><td>Icon shown on its card in the animal index and inventory. Upload a picture under your group (Creator Dashboard → Development Items → Images) and paste its ID.</td></tr>
+</table>
+<div class="box tip">There is deliberately <b>no rarity field</b> on an animal. Rarity is read from the egg it hatches from, so it can never disagree with itself. Set rarity in <code>EggsConfig</code> (Chapter 9) and the index picks it up automatically.</div>
+
+<h3>Step 4 — Make it reachable</h3>
+<p>An animal that no egg pool can produce is unobtainable. Finish Chapter 9 so <code>Dragon Egg</code> exists and appears in an area's pool. That same step is also what adds Dragon to that biome's page in the animal index — the index derives its list from the egg pool, so there's nothing separate to register.</p>
+
+<h3>Step 5 — Test it <span class="badge badge-studio">STUDIO</span></h3>
+<ol>
+  <li>Press Play, press <b>P</b> to open the Admin Panel, go to the <b>Give</b> tab.</li>
+  <li>Type your own username in the target bar at the top, then use <b>Grant Egg</b> (pick <code>Dragon Egg</code>) or <b>Grant Animal</b> (pick <code>Dragon</code>).</li>
+  <li>Place it, hatch it, place the animal in your base, and confirm it walks around and generates money.</li>
+</ol>
+
+</section>
+
+<!-- ============ 9. NEW EGG ============ -->
+<section>
+<h2 id="s9">9. Adding a New Egg</h2>
+
+<div class="box step-goal">Add a new egg that spawns in the world, can be stolen, grows in a base, and hatches into your animal.</div>
+
+<h3>Step 1 — Add the model <span class="badge badge-studio">STUDIO</span></h3>
+<ol>
+  <li>Put the egg's Model under <span class="path">ReplicatedStorage/Shared/Assets/Eggs</span>, named exactly <code>Dragon Egg</code>.</li>
+  <li>Set its <b>PrimaryPart</b> to one of its parts (any one — the game measures the whole model's bounding box rather than trusting the root, so an off-centre shell fragment is fine).</li>
+  <li>Nothing else is required: no scripts, no attachments, no prompts. The nest, the carry prompt, the growth animation, the hatch prompt and the explosion are all added at runtime.</li>
+</ol>
+<div class="box tip">Authoring size does matter a little here, because everything downstream is measured from this model: the nest is sized to 125% of the egg's footprint, the egg's <i>weight</i> comes from its volume, and the hatched animal is scaled to match the egg. Building your egg roughly the size of an existing one keeps all of that in a familiar range.</div>
+
+<h3>Step 2 — Add the config entry <span class="badge badge-code">SCRIPT</span></h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/Shared/Configs/EggsConfig</td></tr></table>
+<pre><code>EggsConfig.Eggs = {
+    ...
+    ["Dragon Egg"] = {
+        Rarity = "Secret",
+        GrowTime = 200,
+        Image = "rbxassetid://YOUR_ICON_ID",
+    },
+}</code></pre>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td><code>Rarity</code></td><td>Drives the card colour/template in the animal index, for both the egg and the animal it hatches. Must be one of: <code>Common</code>, <code>UnCommon</code>, <code>Rare</code>, <code>Epic</code>, <code>Legendary</code>, <code>Mythic</code>, <code>Cosmic</code>, <code>Secret</code>. A rarity outside that list has no card to draw and the entry won't display.</td></tr>
+  <tr><td><code>GrowTime</code></td><td>Seconds from placing the egg in a base to it being ready to hatch. Halved for anyone who owns the 2× Hatch Speed pass, and temporarily slashed during the night event.</td></tr>
+  <tr><td><code>Image</code></td><td>Icon for the inventory and index cards.</td></tr>
+</table>
+
+<h3>Step 3 — Put it in an area's pool <span class="badge badge-code">SCRIPT</span></h3>
+<p>Same file, further down. This is what makes the egg actually appear in the world:</p>
+<pre><code>EggsConfig.EggsPerArea = {
+    ...
+    LavaLands = {
+        { Name = "Lava Frog Egg",     Chance = 1 },
+        { Name = "Lava Tiger Egg",    Chance = .8 },
+        ...
+        { Name = "Dragon Egg",        Chance = .1 },
+    },
+}</code></pre>
+<div class="box warn"><code>Chance</code> is a <b>relative weight</b>, not a percentage. An egg's real odds are its weight divided by the sum of all weights in that area. In GreenFields the weights 1 / 0.8 / 0.6 / 0.5 / 0.4 / 0.2 total 3.5, so the Chicken Egg's true chance is 1 ÷ 3.5 ≈ 29%. Adding a new entry therefore dilutes every other egg in that area — if you want the existing balance untouched, scale the others up to compensate.</div>
+
+<h3>Step 4 — Give it an animal <span class="badge badge-code">SCRIPT</span></h3>
+<p>Make sure some entry in <code>AnimalsConfig.Pets</code> has <code>HatchesFrom = "Dragon Egg"</code> (Chapter 8, Step 3). An egg with no matching animal can be stolen and grown but produces nothing when it hatches.</p>
+
+<h3>Step 5 — Test it <span class="badge badge-studio">STUDIO</span></h3>
+<p>Press Play and walk to the area you added it to. Because the pools are random and only a handful of nests spawn per area, you may need to trigger a couple of restocks — the Admin Panel's <b>Server → Instant Night</b> button wipes and repopulates every nest immediately, which is the fastest way to reroll.</p>
+
+</section>
+
+<!-- ============ 10. GUARDS ============ -->
+<section>
+<h2 id="s10">10. Adding or Changing an Egg Guard</h2>
+
+<div class="box step-goal">Add a sleeping guard that wakes up and chases players who steal eggs from its area, or swap the species guarding an existing one.</div>
+
+<p>The map ships with six guards, one per area: Chicken, Goose, Scorpion, Tiger, Yeti and Lava Turtle. A guard is defined entirely by <b>a marker part's name</b> — there is no guard config file.</p>
+
+<h3>Step 1 — Have the model <span class="badge badge-studio">STUDIO</span></h3>
+<p>Guards are drawn from the <b>same folder as regular animals</b>: <span class="path">ReplicatedStorage/Shared/Assets/Animals</span>. If the species you want already exists there (they all do), there is nothing to add. If not, follow Chapter 8, Step 1.</p>
+
+<h3>Step 2 — Place the guard post <span class="badge badge-studio">STUDIO</span></h3>
+<ol>
+  <li>Open <span class="path">Workspace/Functional/EggGuardsSpawnPositions</span>. It holds one Part per guard, e.g. <code>Goose</code>, <code>Tiger</code>, <code>Lava Turtle</code>.</li>
+  <li>Duplicate one, move it to where you want the new guard to stand, and <b>rename it to exactly match the animal model's name</b>.</li>
+  <li>The part's <b>position</b> is the guard's home post and the part's <b>rotation</b> is the direction it faces when idle — the guard tweens back to that exact facing every time it settles.</li>
+  <li>Make it invisible and non-collidable like the existing ones (Transparency 1, CanCollide off).</li>
+</ol>
+<div class="box tip">To change which species guards an area, you don't move anything — just rename the existing part. Rename <code>Chicken</code> to <code>Wolf</code> and a wolf now guards GreenFields, provided a <code>Wolf</code> model exists and its four animations are configured.</div>
+
+<h3>Step 3 — Configure its four animations <span class="badge badge-code">SCRIPT</span></h3>
+<p>A guard needs all four, named off the model name (Chapter 3.4):</p>
+<pre><code>WolfSleep  = "rbxassetid://…",   -- looping, asleep at its post
+WolfWakeup = "rbxassetid://…",   -- one-shot, plays before it starts chasing
+WolfRun    = "rbxassetid://…",   -- looping, chasing a thief
+WolfWalk   = "rbxassetid://…",   -- looping, carrying an egg home / returning to post</code></pre>
+<div class="box warn">A guard that already exists as a base animal only has a <code>Walk</code> clip configured — the other three are extra work. It's completely acceptable to point <code>Run</code> at the same ID as <code>Walk</code> and <code>Sleep</code>/<code>Wakeup</code> at short idle clips; several shipped guards already reuse IDs this way.</div>
+<p>If you add a wake-up clip of a different length, retune <code>EggGuardsConfig.WAKEUP_DURATION</code> (Chapter 11.12) to match, or the guard will either stand still after finishing or start running mid-animation.</p>
+
+<h3>Step 4 — Which area does it guard?</h3>
+<p>A guard's area is decided by <b>where its post physically sits</b>, judged against the area boundary markers in <span class="path">Workspace/Functional/AreaEndAt</span> (Chapter 14). Put the post inside SandLands and it guards SandLands eggs. You do not register it anywhere.</p>
+
+</section>
+
+<!-- ============ 11. BALANCING ============ -->
+<section>
+<h2 id="s11">11. Balancing the Game — Every Knob, Explained</h2>
+<div class="box step-goal">A complete reference of every number that affects pacing, difficulty or the economy — where it lives, what it currently is, and what changing it does.</div>
+
+<h3>11.1 Income per animal</h3>
+<table class="kv">
+  <tr><td>Scripts to edit</td><td class="path">Configs/AnimalsConfig · Configs/CurrencyConfig</td></tr>
+</table>
+<p>Each entry in <code>AnimalsConfig.Pets</code> has a <code>MoneyPerSecond</code>. The shipped curve runs from 10/s (Chicken) to 14,000/s (Lava Turtle) across the six areas. A placed animal's real payout is <code>MoneyPerSecond</code> adjusted by its rolled size and doubled if the owner holds the 2× Money pass.</p>
+<pre><code>CurrencyConfig.CASH_TICK_INTERVAL = 1  -- seconds between passive payouts</code></pre>
+<p>Raising the tick interval doesn't reduce income (the payout scales with it) — it just makes the counter move in chunkier steps. Leave it at 1 unless you're chasing performance on a very full server.</p>
+
+<h3>11.2 Egg grow times and rarity</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/EggsConfig</td></tr></table>
+<p><code>GrowTime</code> per egg is the pacing dial for the whole mid-game: it's the wait between stealing a prize and cashing it in. Shipped values run 15s (Chicken Egg) to 200s (Lava Turtle Egg). Two things shorten it: the <b>2× Hatch Speed</b> pass, and the night event's growth multiplier (11.13).</p>
+
+<h3>11.3 How many eggs spawn, and the size roll</h3>
+<pre><code>EggsConfig.EggsInEachArea = 5              -- nests spawned per area
+EggsConfig.GLOBAL_SCALE_MIN = 1            -- smallest possible egg
+EggsConfig.GLOBAL_SCALE_MAX = 100          -- largest possible egg
+EggsConfig.SCALE_ROLL_BASE_CONTINUE_CHANCE = 0.5
+EggsConfig.SCALE_ROLL_LUCK_EXPONENT = 0.5
+EggsConfig.BABY_SCALE_FRACTION = 0.4       -- how small an un-grown egg looks
+EggsConfig.NEST_SCALE_MULTIPLIER = 1.25    -- nest size vs the egg it holds
+EggsConfig.EGG_PLACEMENT_PADDING = 0.5     -- gap between two nests
+EggsConfig.EGG_PLACEMENT_MAX_ATTEMPTS = 20</code></pre>
+<p>The size roll is the game's jackpot mechanic and deserves care:</p>
+<table>
+  <tr><th>Knob</th><th>Effect of raising it</th></tr>
+  <tr><td><code>GLOBAL_SCALE_MAX</code></td><td>Raises the ceiling on the biggest possible egg. Because the climb is step-by-step, doubling the max does <b>not</b> double typical rolls — it just adds a longer, rarer tail.</td></tr>
+  <tr><td><code>SCALE_ROLL_BASE_CONTINUE_CHANCE</code></td><td>The chance the roll climbs one more step. This is the real difficulty dial: 0.5 means each extra step is half as likely as the last. Push it toward 0.7 and big eggs become common; drop it to 0.3 and they become trophies.</td></tr>
+  <tr><td><code>SCALE_ROLL_LUCK_EXPONENT</code></td><td>Dampens how strongly a luck multiplier helps. Lower means luck bonuses need to be far larger to matter. Left low on purpose so future luck items can't trivialise the curve.</td></tr>
+  <tr><td><code>BABY_SCALE_FRACTION</code></td><td>How big an egg looks before it's fully grown — 0.4 means it starts at 40% and visibly grows to 100%. Purely visual pacing.</td></tr>
+  <tr><td><code>EggsInEachArea</code></td><td>How many nests each area holds at once. More nests = a shorter walk between thefts and a faster economy.</td></tr>
+</table>
+
+<h3>11.4 Stealing and carrying</h3>
+<pre><code>EggsConfig.CARRY_PROMPT_HOLD_DURATION = 0.5  -- seconds held to pick an egg up
+EggsConfig.CARRY_PROMPT_MAX_DISTANCE = 8     -- studs you can trigger it from
+EggsConfig.CARRY_OFFSET = Vector3.new(0, 3, -3)  -- where a carried egg sits
+EggsConfig.DropOffset = 3                    -- studs ahead of you it lands</code></pre>
+<p>Raising the hold duration is the cleanest way to make stealing riskier — it gives a guard longer to reach you before the egg is in your hands.</p>
+
+<h3>11.5 Growing an egg in a base, and hatching it</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/GrowingEggsConfig</td></tr></table>
+<table>
+  <tr><th>Knob</th><th>Current</th><th>Meaning</th></tr>
+  <tr><td><code>EDGE_PADDING</code></td><td>3</td><td>Studs of a base's edge where an egg can't be placed.</td></tr>
+  <tr><td><code>MIN_EGG_GAP</code></td><td>3</td><td>Minimum gap between two growing eggs, measured edge to edge at their full-grown size.</td></tr>
+  <tr><td><code>GROWTH_STEP_SIZE</code></td><td>0.1</td><td>An egg grows in 10 visible pops rather than smoothly. Smaller = more, smaller pops.</td></tr>
+  <tr><td><code>GROWTH_CHECK_INTERVAL</code></td><td>0.5</td><td>How often the server checks whether an egg crossed its next step.</td></tr>
+  <tr><td><code>READY_ANIM_*</code></td><td>—</td><td>The "come get me" wiggle-and-glow a finished egg plays every 4-6 seconds. Interval, angle, pop size, hold time and highlight transparency are all separate knobs.</td></tr>
+  <tr><td><code>HATCH_PROMPT_HOLD_DURATION</code></td><td>0.5</td><td>Seconds held on the Hatch prompt.</td></tr>
+  <tr><td><code>HATCH_PROMPT_MAX_DISTANCE</code></td><td>8</td><td>Clearance <b>past the egg's own edge</b>, not an absolute radius — half the egg's width is added on top automatically, so a giant egg stays reachable from every side.</td></tr>
+  <tr><td><code>HATCH_WIGGLE_ANGLES</code></td><td>8, 18, 32</td><td>The three escalating shakes before an egg bursts. Add a fourth number for a longer build-up.</td></tr>
+  <tr><td><code>HATCH_EXPLODE_*</code></td><td>—</td><td>The burst: how far shell pieces fly, how high they arc, how long the flight and fade take.</td></tr>
+</table>
+
+<h3>11.6 The treadmill (how Speed is earned)</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/TreadmillConfig</td></tr></table>
+<pre><code>TreadmillConfig.Levels = {
+    [1] = { SpeedPerSecond = 1,   AnimationSpeed = 1.0 },
+    [2] = { UpgradeCost = 10000,    SpeedPerSecond = 5,   AnimationSpeed = 1.35 },
+    ...
+    [7] = { UpgradeCost = 31250000, SpeedPerSecond = 500, AnimationSpeed = 3.1 },
+}</code></pre>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td><code>SpeedPerSecond</code></td><td>Speed stat gained each second while stood on it. Runs 1 → 500 across seven levels.</td></tr>
+  <tr><td><code>UpgradeCost</code></td><td>Cash to upgrade <i>into</i> that level. Level 1 has none — it's the starting level. Costs scale about ×5 per level.</td></tr>
+  <tr><td><code>AnimationSpeed</code></td><td>How fast the run animation plays at that tier. Kept modest (1.0 → 3.1) because a run clip looks broken long before a stat multiplier would.</td></tr>
+</table>
+<div class="box warn"><code>MAX_LEVEL = 7</code> must match the number of models in <span class="path">ReplicatedStorage/Shared/Assets/BaseModels/Treadmills</span>. Adding a level 8 means adding both a config row and an eighth model.</div>
+
+<h3>11.7 Base upgrades (how many animals fit)</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/BaseUpgradesConfig</td></tr></table>
+<pre><code>[1]  = { AnimalCapacity = 5 },
+[2]  = { UpgradeCost = 5000,     AnimalCapacity = 8 },
+...
+[15] = { UpgradeCost = 51200000, AnimalCapacity = 24 },</code></pre>
+<p><code>AnimalCapacity</code> is the hard cap on how many animals a base can hold at that level, so it's the main throttle on total income. Costs double each level from level 5 onward.</p>
+<div class="box warn"><code>MAX_LEVEL = 15</code> must match the models in <span class="path">ServerStorage/ServerAssets/Plots</span>, which are named <code>PlotLevel1</code> through <code>PlotLevel15</code>. Adding a level 16 means adding both a config row and a <code>PlotLevel16</code> model.</div>
+
+<h3>11.8 Weight (the number shown when you hover an egg or animal)</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/WeightConfig</td></tr></table>
+<pre><code>WeightConfig.KG_PER_STUD3 = .01   -- Kg per cubic stud of the model
+WeightConfig.MIN_WEIGHT_KG = 1</code></pre>
+<p>Weight is computed from the model's real volume, so it rises steeply with a big size roll — that's the point. It's cosmetic bragging-rights, not a gameplay stat: raising <code>KG_PER_STUD3</code> makes every number bigger without changing anything else.</p>
+
+<h3>11.9 Speed → walk speed</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/WalkSpeedConfig</td></tr></table>
+<pre><code>WalkSpeedConfig.WALKSPEED_FROM_SPEED = {
+    [50]  = 0,
+    [150] = 5_000_000,
+    [225] = 1_000_000_000,
+    [300] = 5_000_000_000,
+}</code></pre>
+<p>Read it as "to walk this fast, you need this much Speed". A brand-new player walks at 50; the ceiling is 300. Values between breakpoints are interpolated smoothly, and each step demands a far larger jump than the last — that deceleration <i>is</i> the long-term progression curve. Add a row to extend the ceiling; raise the right-hand numbers to slow everyone down.</p>
+
+<h3>11.10 Speed Pass tiers</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/SpeedPassConfig</td></tr></table>
+<pre><code>{ Id = "Tier2",  Multiplier = 2 },
+{ Id = "Tier4",  Multiplier = 4 },
+{ Id = "Tier8",  Multiplier = 8 },
+{ Id = "Tier16", Multiplier = 16 },</code></pre>
+<p>A permanent multiplier on Speed gain. Order matters — tiers are sold in sequence, and a player's multiplier is the highest tier they own with no gaps. Each <code>Id</code> must match a key under <code>MonetizationConfig.GamePasses.SpeedPass</code>.</p>
+
+<h3>11.11 Boost passes, packs and temporary boosts</h3>
+<table>
+  <tr><th>Script</th><th>What it sets</th></tr>
+  <tr><td class="path">Configs/BoostPassesConfig</td><td>The two permanent passes: <code>Money2x</code> (passive income) and <code>HatchSpeed2x</code> (egg grow time). Both ship at <code>Multiplier = 2</code>; raising a number here changes the pass's power without touching its price.</td></tr>
+  <tr><td class="path">Configs/PacksConfig</td><td>Cash and Speed pack amounts — five tiers each, 50k to 1M. Positionally matched to <code>DevProducts.MoneyPack</code> / <code>SpeedPack</code>. This is the one place the amount is defined: the shop label and the actual payout both read it, so they can't drift apart.</td></tr>
+  <tr><td class="path">Configs/SpeedBoostConfig</td><td>Durations of the temporary 2× Speed boosts: 10, 30 and 60 minutes. Positionally matched to <code>DevProducts.SpeedBoost</code>.</td></tr>
+  <tr><td class="path">Configs/ActiveBoostsConfig</td><td>Which boosts show a countdown in the bottom-right widget. Informational — adding a row here only affects the display.</td></tr>
+</table>
+
+<h3>11.12 Egg guards (how hard stealing is)</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/EggGuardsConfig</td></tr></table>
+<table>
+  <tr><th>Knob</th><th>Current</th><th>Effect of raising it</th></tr>
+  <tr><td><code>CATCH_DISTANCE</code></td><td>4</td><td>How close a guard must get to catch you. Higher = much harder to escape.</td></tr>
+  <tr><td><code>KNOCKBACK_FORCE</code> / <code>KNOCKBACK_UPWARD_FORCE</code></td><td>145 / 15</td><td>How far a caught player is thrown.</td></tr>
+  <tr><td><code>STUN_DURATION</code></td><td>0.5</td><td>Seconds a caught player can't move.</td></tr>
+  <tr><td><code>WAKEUP_DURATION</code></td><td>0.5</td><td>The head start you get: how long a guard holds still playing its wake-up clip before it chases. Should match your wake-up animation's real length.</td></tr>
+  <tr><td><code>RETRIEVE_DISTANCE</code></td><td>3</td><td>How close a guard gets to a dropped egg before picking it up to carry home.</td></tr>
+  <tr><td><code>LEAVE_SPAWN_DISTANCE</code> / <code>ARRIVE_EPSILON</code></td><td>3 / 1</td><td>Anti-jitter thresholds for settling back at a post. Leave these alone unless a guard visibly twitches in place.</td></tr>
+  <tr><td><code>THINK_INTERVAL_MIN</code>/<code>MAX</code>, <code>LOCOMOTION_STEP</code>, <code>REPATH_DISTANCE</code></td><td>—</td><td>How often a guard re-decides and re-paths. Lowering them makes guards sharper but costs server performance with many guards at once.</td></tr>
+</table>
+
+<h3>11.13 The night event</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/NestResetConfig</td></tr></table>
+<pre><code>RESET_INTERVAL = 2 * 60          -- seconds between nights
+BARRIER_RISE_TIME = 2            -- rise + hold + fall = a 10s event
+BARRIER_HOLD_TIME = 6
+BARRIER_FALL_TIME = 2
+TELEPORT_BUFFER = 15             -- studs players are pushed back to safety
+NIGHT_GROWTH_MULTIPLIER = 30     -- egg growth speed-up during the event</code></pre>
+<p>This is the game's heartbeat. Every two minutes players are pushed out of the wild, a barrier seals the border for ten seconds, every nest is wiped and restocked with a fresh random roll, and eggs already growing in bases race ahead at 30× speed. Shortening <code>RESET_INTERVAL</code> speeds the whole game up; raising <code>NIGHT_GROWTH_MULTIPLIER</code> makes being home for the night more rewarding than being out stealing.</p>
+
+<h3>11.14 The animal index rewards</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/IndexConfig</td></tr></table>
+<pre><code>IndexConfig.RewardsPerBiome = {
+    GreenFields = { Cash = 10_000,     Speed = 50 },
+    WetLands    = { Cash = 50_000,     Speed = 150 },
+    SandLands   = { Cash = 150_000,    Speed = 300 },
+    WildWoods   = { Cash = 500_000,    Speed = 600 },
+    FrozenLands = { Cash = 2_000_000,  Speed = 1_000 },
+    LavaLands   = { Cash = 10_000_000, Speed = 2_000 },
+}</code></pre>
+<p>Paid once, the first time a player has discovered every animal that biome's egg pool can produce. Completing a biome also unlocks that biome's bat (Chapter 12).</p>
+<div class="box warn">Adding an egg to a pool (Chapter 9) makes that biome <b>harder to complete</b>, because completion means discovering every animal reachable from the pool. Bear that in mind when adding a Secret-rarity egg with a 0.1 weight to an early area.</div>
+
+<h3>11.15 Wandering animals, hatch showcase, and other feel</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/AnimalsConfig</td> (below the <code>Pets</code> list)</tr></table>
+<table>
+  <tr><th>Knob</th><th>Meaning</th></tr>
+  <tr><td><code>SCALE_MULTIPLIER</code> (1)</td><td>How big a hatched animal is relative to its egg. 1 = exact parity. Raise it if your animals read as too small next to the egg they came from.</td></tr>
+  <tr><td><code>WALK_SPEED</code> (8), <code>WANDER_INTERVAL_MIN/MAX</code> (2/5)</td><td>How fast and how often base animals wander. Wander bounds come from the base's own size, so an upgraded base automatically gives more room.</td></tr>
+  <tr><td><code>SHOWCASE_*</code></td><td>The spin-and-fly reveal after a hatch: spin steps, spin time, arc height, flight time, trail and highlight.</td></tr>
+  <tr><td><code>MONEY_POPUP_LIFETIME</code> / <code>RISE_HEIGHT</code></td><td>The "+$X" text that floats off an earning animal.</td></tr>
+</table>
+
+<h3>11.16 The global leaderboard</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/LeaderboardConfig</td></tr></table>
+<pre><code>TopCount = 50               -- rows shown on the board
+StatSyncInterval = 30       -- seconds between pushing a player's score
+DisplayRefreshInterval = 60 -- seconds between re-reading the top 50</code></pre>
+<p>The Cash board is a real cross-server ranking. Lowering the two intervals makes it feel more live but multiplies your DataStore traffic; the shipped values are comfortably inside Roblox's limits for a full server.</p>
+
+</section>
+
+<!-- ============ 12. COSMETICS ============ -->
+<section>
+<h2 id="s12">12. Trails, Auras and Bats</h2>
+
+<div class="box step-goal">Retune, or add to, the three cosmetic lines — two of which quietly carry real power.</div>
+
+<h3>12.1 Trails and Auras are not purely cosmetic</h3>
+<p>Both multiply the Speed a player gains on the treadmill, so their prices and multipliers are an economy decision, not a skin decision.</p>
+<table class="kv"><tr><td>Scripts to edit</td><td class="path">Configs/TrailsConfig · Configs/AurasConfig</td></tr></table>
+<table>
+  <tr><th>Trail</th><th>Cash Cost</th><th>Speed Multiplier</th></tr>
+  <tr><td>Green</td><td>10,000</td><td>1.5×</td></tr>
+  <tr><td>Blue</td><td>10,000,000</td><td>2×</td></tr>
+  <tr><td>Purple</td><td>100,000,000</td><td>3×</td></tr>
+  <tr><td>Red</td><td>500,000,000</td><td>4×</td></tr>
+  <tr><td>Yellow</td><td>1,000,000,000</td><td>5×</td></tr>
+</table>
+<table>
+  <tr><th>Aura</th><th>Cash Cost</th><th>Speed Multiplier</th></tr>
+  <tr><td>Purple</td><td>10,000</td><td>1.2×</td></tr>
+  <tr><td>Red</td><td>10,000,000</td><td>1.5×</td></tr>
+  <tr><td>Yellow</td><td>100,000,000</td><td>2×</td></tr>
+  <tr><td>Green</td><td>500,000,000</td><td>3×</td></tr>
+  <tr><td>Blue</td><td>1,000,000,000</td><td>4×</td></tr>
+</table>
+<div class="box warn">A trail and an aura can be worn together and their multipliers <b>stack</b>, on top of the Speed Pass tier and any temporary boost. Top-tier trail plus top-tier aura is already a 20× multiplier before anything else — check the combined ceiling before raising either table.</div>
+
+<h4>Adding a new trail or aura</h4>
+<ol>
+  <li><b>Studio:</b> duplicate an existing entry under <span class="path">ReplicatedStorage/Shared/Assets/Trails</span> (a Folder containing <code>Attachment0</code>, <code>Attachment1</code> and a Trail named <code>TrailEffect</code> — keep those three names) or <span class="path">…/Assets/Auras</span> (a <b>Part</b> containing a ParticleEmitter — the Part is auto-resized to cover the wearer, so keep the emitter's Shape, ShapeStyle and LockedToPart as they are). Rename the duplicate to your new id, e.g. <code>Orange</code>.</li>
+  <li><b>Script:</b> add a matching entry to <code>TrailsConfig.Items</code> / <code>AurasConfig.Items</code> with the same id as the key:
+    <pre><code>Orange = { Name = "Orange Trail", CashCost = 25_000_000, Multiplier = 4.5 },</code></pre>
+  </li>
+  <li><b>Optional:</b> to also sell it for Robux, create a Developer Product and add it under <code>MonetizationConfig.GamePasses.Trails</code> (or <code>.Auras</code>) with the same id. Skipping this is fine — it stays fully buyable with Cash.</li>
+  <li><b>Studio:</b> the shop card for it needs a matching tile in the Aura/Trail UI frame; duplicate an existing card and rename it to the same id.</li>
+</ol>
+
+<h3>12.2 Bats are earned, not bought</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">Configs/BatsConfig</td></tr></table>
+<p>Every player carries the <b>Normal Bat</b> by default. The six biome bats unlock by <b>completing that biome in the animal index</b> — there is no price and no ownership flag, so it can never desync from the index. Bats are purely cosmetic; every one of them swings identically.</p>
+<pre><code>BatsConfig.SWING_COOLDOWN = 0.8            -- seconds between accepted swings
+BatsConfig.SWING_HIT_DELAY = 0.15          -- windup before the hitbox is tested
+BatsConfig.HITBOX_SIZE = Vector3.new(6, 6, 7)
+BatsConfig.HITBOX_FORWARD_OFFSET = 3.5     -- studs in front of the swinger
+BatsConfig.KNOCKBACK_FORCE = 145
+BatsConfig.KNOCKBACK_UPWARD_FORCE = 15
+BatsConfig.STUN_DURATION = 0.5</code></pre>
+<p>The knockback numbers deliberately match the egg guards' so being batted by a player feels the same as being caught by a guard. They're separate constants so you can diverge them later.</p>
+<div class="box tip"><code>SWING_HIT_DELAY</code> is a plain timer rather than an animation marker, on purpose — that's why swinging works even though <code>BatSwing</code> ships as an empty placeholder (Chapter 3.4). Once you add a real swing clip, retune this to its impact frame.</div>
+
+<h4>Adding a new bat</h4>
+<ol>
+  <li><b>Studio:</b> duplicate a Tool under <span class="path">ReplicatedStorage/Shared/Assets/Bats</span>. Its <b>Tool name must exactly match</b> the <code>Name</code> field you'll use in the config, and it must keep a <code>BatId</code> attribute (any value) — that attribute is how the game recognises and clears an old bat when the player swaps.</li>
+  <li><b>Script:</b> add an entry to <code>BatsConfig.Items</code>:
+    <pre><code>Desert = { Name = "Desert Bat", Image = "rbxassetid://…", Area = "SandLands" },</code></pre>
+    Omit <code>Area</code> entirely for a bat that needs no unlock. If you set one, it must be an area name from <code>EggsConfig.AreaOrder</code>.</li>
+</ol>
+<div class="box warn"><b>Known gap in the shipped content:</b> FrozenLands cannot currently be completed, because its egg pool includes the Yeti Egg but <code>AnimalsConfig.Pets</code> has no Yeti entry — so the Yeti can never be discovered, the biome never completes, its index reward is never paid, and the FrozenLands Bat is unreachable. Add a <code>Yeti</code> entry to <code>AnimalsConfig.Pets</code> with <code>HatchesFrom = "Yeti Egg"</code> (the model and animations already exist) to close it.</div>
+
+</section>
+
+<!-- ============ 13. ADMIN ============ -->
+<section>
+<h2 id="s13">13. Giving Yourself Admin Access</h2>
+
+<div class="box step-goal">Unlock the in-game Admin Panel (press <b>P</b>) for yourself, and lock it away from everyone else.</div>
+
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/Shared/Configs/AdminConfig</td></tr></table>
+<pre><code>AdminConfig.WHITELIST_ACTIVE = false
+AdminConfig.Whitelist = {
+    4176117504 -- Put your id here
+}
+
+AdminConfig.OPEN_KEYBIND = Enum.KeyCode.P</code></pre>
+<ol>
+  <li><b>(Website)</b> Find your numeric Roblox User ID — the number in your profile URL: <code>roblox.com/users/<b>10454577227</b>/profile</code>.</li>
+  <li><b>(Script)</b> Replace the placeholder <code>4176117504</code> with your own ID. Add more lines, comma-separated, for co-owners.</li>
+  <li>Set <code>WHITELIST_ACTIVE = true</code>.</li>
+</ol>
+<div class="box warn">The template ships with <code>WHITELIST_ACTIVE = false</code>, which means <b>every player</b> can open the Admin Panel and grant themselves unlimited Cash. That's deliberate for testing and catastrophic in a live game. It is also holding a placeholder User ID that isn't yours. Fix both before you publish — this is on the pre-publish checklist for a reason.</div>
+
+<h3>13.1 What the panel can do</h3>
+<p>Press <b>P</b> in-game. The panel has four tabs. The <b>Player</b> and <b>Give</b> tabs act on a target: type a username in the bar at the top and wait for it to resolve (it can target players who aren't in your server — the command is queued and applies when they next join). <b>Server</b> and <b>Events</b> act on the whole server and hide the target bar.</p>
+<table>
+  <tr><th>Tab</th><th>Commands</th></tr>
+  <tr><td>Player</td><td>Add / Set Cash, Add / Set Speed, Upgrade Treadmill, Upgrade Base</td></tr>
+  <tr><td>Give</td><td>Grant Egg, Grant Animal, Grant Pass, Give Trail, Give Aura</td></tr>
+  <tr><td>Server</td><td>Instant Night (wipes and restocks every nest now), Grow All Eggs, Speed Boost (multiplier + minutes)</td></tr>
+  <tr><td>Events</td><td>Reserved — no event behaviour is implemented yet, so this row is deliberately inert.</td></tr>
+</table>
+<div class="box tip">Cash and Speed fields accept shorthand: <code>1B</code>, <code>500M</code>, <code>10k</code>, <code>2.5M</code> or plain digits. Destructive commands (Set Cash, Instant Night, Grow All Eggs) require a second click to confirm within three seconds.</div>
+
+</section>
+
+<!-- ============ 14. WORLD LAYOUT ============ -->
+<section>
+<h2 id="s14">14. The World Layout the Code Expects</h2>
+
+<div class="box step-goal">A map of every marker folder in the Workspace, so you can move the world around — or extend it — without breaking the game.</div>
+
+<p>Everything below lives under <span class="path">Workspace/Functional</span>. These are invisible, non-collidable marker parts: the code reads their names and positions, so <b>renaming one is a gameplay change</b> and moving one relocates a feature.</p>
+
+<table>
+  <tr><th>Folder</th><th>Holds</th><th>What it controls</th></tr>
+  <tr><td><code>EggsAreas</code></td><td>One Part per area, each with <code>MinX</code> and <code>MaxX</code> NumberValues</td><td>Where an area's nest cluster is built. The Part's position is the cluster's centre and its Y is the ground height; the two NumberValues fence the cluster in along X so it can't spill off the map.</td></tr>
+  <tr><td><code>AreaEndAt</code></td><td>One Part per area</td><td>The border between areas, judged by Z. The game walks the areas nearest-to-spawn first and returns the first one you haven't passed the marker of. Must mirror the real world layout.</td></tr>
+  <tr><td><code>EggGuardsSpawnPositions</code></td><td>One Part per guard, named after its animal model</td><td>Guard posts (Chapter 10). Position = home, rotation = idle facing.</td></tr>
+  <tr><td><code>Spawns/Plots</code></td><td>7 folders, one per player base</td><td>The bases themselves. Each gets its animals, growing eggs and base model built into it at runtime.</td></tr>
+  <tr><td><code>PlotSpawnLocations</code></td><td>7 Parts, named <code>1</code>-<code>7</code></td><td>Where a player respawns once they own that plot.</td></tr>
+  <tr><td><code>BaseItemsSpawnCFrames</code></td><td>7 folders named <code>1</code>-<code>7</code>, each with <code>TreadmillCFrame</code>, <code>UpgradeBaseSignCFrame</code>, <code>UpgradeTreadmillSignCFrame</code></td><td>Where that plot's treadmill and its two upgrade signs sit. The treadmill's trigger zone is the treadmill model's own footprint at this marker — not a fixed radius.</td></tr>
+  <tr><td><code>ZoneBorders/AnimalsBasesAreas</code></td><td>One Part</td><td>The line between the "wild" (where eggs spawn) and the "bases" side. Used by the night event to push players to safety.</td></tr>
+  <tr><td><code>Spawns/Eggs</code>, <code>Spawns/EggGuards</code></td><td>—</td><td>Runtime containers. Whatever's in them in Studio is replaced when the server starts; don't build here.</td></tr>
+  <tr><td><code>LeaderBoards/Cash/BoardPart</code></td><td>A Part with a SurfaceGui</td><td>The world Cash leaderboard. Move the model freely; just keep the <code>LeaderBoards → Cash → BoardPart</code> path and the SurfaceGui's row template intact.</td></tr>
+  <tr><td><code>OpenFrames</code></td><td>Parts named after UI frames</td><td>Walk-in triggers for pop-ups (Chapter 15).</td></tr>
+  <tr><td><code>NightBarrier</code>, <code>NightBarrierSeal</code></td><td>Two Parts</td><td>Reference positions for the night event's barrier.</td></tr>
+</table>
+
+<h3>14.1 Adding a seventh area</h3>
+<p>Possible, but it touches several places at once. In order:</p>
+<ol>
+  <li>Build the terrain further out along Z.</li>
+  <li>Add a Part to <code>EggsAreas</code> named after the area, with <code>MinX</code>/<code>MaxX</code> NumberValues.</li>
+  <li>Add a Part to <code>AreaEndAt</code> with the same name, at the new border.</li>
+  <li>Add a guard post to <code>EggGuardsSpawnPositions</code> inside it.</li>
+  <li><b>Script:</b> add the area name to the <b>end</b> of <code>EggsConfig.AreaOrder</code> (order matters — nearest to spawn first).</li>
+  <li><b>Script:</b> add its egg pool to <code>EggsConfig.EggsPerArea</code>, and the eggs and animals themselves (Chapters 8-9).</li>
+  <li><b>Script:</b> add a reward row to <code>IndexConfig.RewardsPerBiome</code>, and a row to <code>IndexConfig.BiomeButtonToArea</code>.</li>
+  <li><b>Studio:</b> add a biome button to the AnimalIndex UI and a matching gradient under <span class="path">StarterGui/Main/AreasGradient</span>.</li>
+  <li><b>Optional:</b> add a bat for it in <code>BatsConfig.Items</code> with <code>Area</code> set to the new name.</li>
+</ol>
+<div class="box tip">The UI's biome button names don't all match the data's spelling (the button reads "Wetlands", the data says "WetLands"). <code>IndexConfig.BiomeButtonToArea</code> is the single translation table for that — if you add a button whose name doesn't match its area key exactly, add a row there and nothing else needs to know.</div>
+
+</section>
+
+<!-- ============ 15. UI ============ -->
+<section>
+<h2 id="s15">15. UI: Pop-Up Frames, Walk-In Triggers and Notifications</h2>
+
+<div class="box step-goal">Understand the two conventions that drive every menu in the game, so you can add, move or retrigger one without touching code.</div>
+
+<h3>15.1 Every menu is a Frame under <code>Main/Frames</code></h3>
+<p>All pop-ups live in <span class="path">StarterGui/Main/Frames</span>: Shop, AnimalIndex, EquipAnimals, GrowingEggs, Aura/Trail, GroupReward, AdminPanel and more. A frame is wired up automatically if it carries two <b>ObjectValue</b> children:</p>
+<table class="kv">
+  <tr><td><code>CloseButton</code></td><td><b>Required.</b> Points at the button that closes it. A frame without this is ignored entirely by the pop-up system.</td></tr>
+  <tr><td><code>ToggleButton</code></td><td><b>Optional.</b> Points at the on-screen icon that opens it. Leave it unset for a frame with no icon — that's how the Admin Panel is hidden behind its keybind.</td></tr>
+</table>
+<p>Two optional <b>Attributes</b> on the frame override its animation: <code>OpenPosition</code> and <code>ClosePosition</code>. Without them a frame bounces in from just below its resting position.</p>
+
+<h3>15.2 Walk-in triggers <span class="badge badge-studio">STUDIO</span></h3>
+<p>A Part under <span class="path">Workspace/Functional/OpenFrames</span> opens the frame with <b>the same name</b> when a player walks inside it, and closes it again when they leave. The shipped map has two: <code>Aura/Trail</code> and <code>GroupReward</code>.</p>
+<ol>
+  <li>Duplicate one of the existing parts.</li>
+  <li>Rename it to exactly match a frame's name under <code>Main/Frames</code>.</li>
+  <li>Resize and position it — the whole box is the trigger zone, so make it as generous as the pad it sits on.</li>
+</ol>
+<div class="box tip">A frame the player opened by hand isn't closed when they wander out of a trigger zone — only frames the zone itself opened are auto-closed. So overlapping a trigger with a shop pad is safe.</div>
+
+<h3>15.3 Toast notifications</h3>
+<p>The stacked messages in the corner ("Base is full!", "Can't place egg here!") come in three kinds — <b>error</b>, <b>success</b> and <b>info</b> — each picking its own colour gradient and its own sound from <span class="path">SoundService/SFX</span> (the Sounds named <code>Error</code>, <code>Success</code> and <code>Info</code>). Swap those three Sounds' asset IDs to re-skin every notification in the game at once. The gradients live under <span class="path">StarterGui/Main/Notifications/NotificationsFrame/NotificationGradients</span>.</p>
+
+</section>
+
+<!-- ============ 16. CHECKLIST ============ -->
+<section>
+<h2 id="s16">16. Pre-Publish Checklist</h2>
+<p>Work through this before you make the game public. The first six are the ones that break a launch.</p>
+<ul class="checklist">
+  <li>Place saved under your own Roblox <b>group</b> (Chapter 1), and opens with no red errors in the Output window.</li>
+  <li><b>Every animation re-uploaded under your group</b> and its new ID pasted into <code>AnimationsConfig</code> (Chapter 3). Play-test and confirm no animal is gliding in a T-pose, and that the Output window shows no "no animation configured" lines.</li>
+  <li><b>Game Settings → Security → Enable Studio Access to API Services</b> is on (Chapter 2).</li>
+  <li>The live save store name has been changed from <code>Test_Store_1</code> to your own (Chapter 4.1) — and will never be changed again after launch.</li>
+  <li><code>Template.Cash</code> lowered from its 100,000,000 testing value (Chapter 4.2).</li>
+  <li>Every ID in <code>MonetizationConfig</code> replaced with a <b>Developer Product</b> you created in your own game (Chapter 6). Press Play once and confirm the Output window prints no "placeholder ProductId (0)" warnings.</li>
+  <li><code>GroupRewardsConfig.GroupId</code> points at your own group (Chapter 5).</li>
+  <li>Your own User ID is in <code>AdminConfig.Whitelist</code>, the placeholder ID is gone, and <code>WHITELIST_ACTIVE = true</code> (Chapter 13).</li>
+  <li><code>BatSwing</code> either has a real animation ID or you've accepted that bats swing without arm motion (Chapter 3.4).</li>
+  <li>The FrozenLands gap closed — a <code>Yeti</code> entry added to <code>AnimalsConfig.Pets</code> — or the Yeti Egg removed from the FrozenLands pool, so the biome can actually be completed (Chapter 12.2).</li>
+  <li>Balance values (Chapter 11) reviewed. The shipped defaults are a reasonable starting point, not a requirement.</li>
+  <li>Any animals, eggs, areas, trails, auras or bats you added are reachable, hatch correctly, and show up in the animal index.</li>
+  <li>Played a full loop end-to-end with a second test account: steal an egg → get caught by a guard once → steal it again → place it → let it grow → hatch it → place the animal → earn Cash → upgrade the base → stand on the treadmill → buy a trail → survive a night event → confirm the Cash leaderboard populates after a minute or two.</li>
+</ul>
+
+<div class="box tip">Keep this guide. Every chapter maps to exactly one Explorer location, so you can come back to it whenever you want to add content or retune the economy.</div>
+
+</section>
+
+<!-- ============ APPENDIX: ROJO ============ -->
+<section>
+<h2 id="sA">Appendix — Optional: Editing With Rojo</h2>
+
+<div class="box step-goal">Everything in this guide works entirely inside Studio — you never need this appendix. It's here only for developers who prefer editing scripts in an external code editor with live sync back into Studio.</div>
+
+<p>This project's scripts are also organized as a plain folder structure that a tool called <b>Rojo</b> can sync into Studio automatically. If you'd like to use it:</p>
+<ol>
+  <li>Install the Rojo command-line tool (see rojo.space) — this project includes an <code>aftman.toml</code>, so running <code>aftman install</code> in the project folder installs the exact version needed.</li>
+  <li>Install the <b>Rojo</b> plugin for Roblox Studio (search "Rojo" in the Toolbox).</li>
+  <li>From a terminal in the project folder, run <code>rojo serve</code>.</li>
+  <li>In Studio, open the <b>Plugins</b> tab, click <b>Rojo</b>, then <b>Connect</b>.</li>
+  <li>Saving a script file in your editor now updates Studio within a second or two.</li>
+</ol>
+<div class="box warn">Two things to know. First, Rojo syncs only the three script trees (<code>ReplicatedStorage/Shared</code>, <code>ServerScriptService/Server</code>, <code>StarterPlayerScripts/Client</code>) — models, GUIs and Workspace markers are edited in Studio and live in the place file only. Second, <b>Rojo does not sync while the game is in Play mode</b>: stop the playtest, let the change land, then press Play again.</div>
+<div class="box tip">This changes nothing about how the game behaves, and every script path referenced in this guide is identical whether you edit it via Rojo or directly in Studio.</div>
+
+</section>
+
+</body>
+</html>

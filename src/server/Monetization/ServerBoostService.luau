@@ -17,6 +17,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 
@@ -43,7 +44,7 @@ end
 local function onRequestServerBoost(player: Player)
 	local nextLevel = level + 1
 	if nextLevel > MAX_LEVEL then
-		Net:RemoteEvent("Notify"):FireClient(player, "error", "Max server boost already active!")
+		Notify.Send(player, "error", "Max server boost already active!")
 		return
 	end
 
@@ -51,7 +52,7 @@ local function onRequestServerBoost(player: Player)
 	local productId = serverBoostProducts and serverBoostProducts[nextLevel]
 	if not productId or productId == 0 then
 		warn(`ServerBoostService: DevProducts.ServerBoost has no valid ProductId for tier {nextLevel} - replace it in MonetizationConfig before shipping`)
-		Net:RemoteEvent("Notify"):FireClient(player, "error", "That boost isn't available yet!")
+		Notify.Send(player, "error", "That boost isn't available yet!")
 		return
 	end
 
@@ -65,7 +66,7 @@ function ServerBoostService.Start()
 			if productId ~= 0 then
 				MonetizationService.RegisterConsumable(productId, function(player: Player)
 					onServerBoostPurchased(tierLevel)
-					Net:RemoteEvent("Notify"):FireClient(player, "success", `Server boost now x{tierLevel * 2}!`)
+					Notify.Send(player, "success", `Server boost now x{tierLevel * 2}!`)
 				end)
 			end
 		end

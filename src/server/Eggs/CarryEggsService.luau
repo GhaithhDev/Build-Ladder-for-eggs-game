@@ -12,6 +12,12 @@ local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
+--//Modules
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
+
+--//Animation
+local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
+
 --//Eggs Services
 local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
@@ -57,15 +63,19 @@ end
 
 -- single source of truth for "stop carrying" - used for an explicit drop
 -- request as well as death/CharacterRemoving/Destroying cleanup, so the egg
--- always ends up back on the ground exactly once no matter what triggered it
-local function DropEgg(rig: Model, egg: Model?)
+-- always ends up back on the ground exactly once no matter what triggered it.
+-- Returns the name of the egg it dropped, or nil when the rig wasn't carrying
+-- anything, so callers that force a drop can tell the two apart without
+-- reading AreaEggsService.CarriedEggs themselves.
+local function DropEgg(rig: Model, egg: Model?): string?
 	egg = egg or AreaEggsService.CarriedEggs[rig]
 	if not egg then
-		return
+		return nil
 	end
 
 	AreaEggsService.CarriedEggs[rig] = nil
 	clearCarryTrove(rig)
+	AnimationService.Stop(rig, "Carry")
 
 	local eggName = egg:GetAttribute("EggName") or egg.Name
 	local eggScale = egg:GetAttribute("EggScale") or 1
@@ -83,6 +93,8 @@ local function DropEgg(rig: Model, egg: Model?)
 		end
 		AreaEggsService.DroppedEggs[droppedEgg] = true
 	end
+
+	return eggName
 end
 
 -- takes the rig off carrying duty and hands the egg model back to the caller
@@ -96,15 +108,17 @@ function CarryEggsService.ClaimCarriedEgg(rig: Model): Model?
 
 	AreaEggsService.CarriedEggs[rig] = nil
 	clearCarryTrove(rig)
+	AnimationService.Stop(rig, "Carry")
 
 	return egg
 end
 
 -- forces whatever the rig is currently carrying back onto the ground, exactly
 -- like an explicit player drop request - used by EggGuardsService when a
--- guard catches its target
-function CarryEggsService.ForceDropEgg(rig: Model)
-	DropEgg(rig)
+-- guard catches its target. Hands back the dropped egg's name (nil if the rig
+-- was empty-handed) so a caller can tell the victim what they just lost.
+function CarryEggsService.ForceDropEgg(rig: Model): string?
+	return DropEgg(rig)
 end
 
 function CarryEggsService.CarryEgg(rig: Model, egg: Model, isNPC: boolean?)
@@ -167,6 +181,7 @@ function CarryEggsService.CarryEgg(rig: Model, egg: Model, isNPC: boolean?)
 	egg.Parent = rig
 
 	AreaEggsService.CarriedEggs[rig] = egg
+	AnimationService.Play(rig, "Carry", true, Enum.AnimationPriority.Action)
 
 	clearCarryTrove(rig)
 	local trove = Trove.new()
@@ -199,6 +214,7 @@ function CarryEggsService.ValidatePlayerCarryEgg(player: Player, egg: Model?)
 	end
 
 	if AreaEggsService.CarriedEggs[rig] then
+		Notify.Send(player, "error", "You're already carrying an egg!")
 		return -- already carrying an egg
 	end
 
@@ -228,7 +244,8 @@ function CarryEggsService.ValidatePlayerCarryEgg(player: Player, egg: Model?)
 		end
 	end
 
-	-- not found in either table - already taken by someone else, ignore
+	-- not found in either table - someone else got to it first
+	Notify.Send(player, "error", "Someone else grabbed that egg!")
 end
 
 local function ValidatePlayerDropEgg(player: Player)

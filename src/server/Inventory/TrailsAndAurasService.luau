@@ -22,6 +22,7 @@ local AurasConfig = require(ReplicatedStorage.Shared.Configs.AurasConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 
@@ -39,10 +40,6 @@ local TrailsAndAurasService = {}
 -- Injected in Start() from the Services table rather than require()d directly,
 -- the same way IndexService and PacksService take it.
 local CurrencyService
-
-local function notify(player: Player, kind: string, message: string)
-	Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireClient(player, kind, message)
-end
 
 local function getConfig(category: string)
 	if category == "Trail" then
@@ -90,13 +87,13 @@ local function onBuyWithCash(player: Player, category: string, itemId: string)
 	local config = getConfig(category)
 	local item = config and config.Items[itemId]
 	if not item then
-		notify(player, "error", "That item doesn't exist.")
+		Notify.Send(player, "error", "That item doesn't exist.")
 		return
 	end
 
 	local gamePassCategory = getGamePassCategory(category)
 	if MonetizationService.OwnsPass(player, gamePassCategory, itemId) then
-		notify(player, "error", `You already own {item.Name}!`)
+		Notify.Send(player, "error", `You already own {item.Name}!`)
 		return
 	end
 
@@ -104,31 +101,31 @@ local function onBuyWithCash(player: Player, category: string, itemId: string)
 	-- have to go through TrySpend - a plain `<` / Add against the profile value
 	-- would be comparing/adding to a table.
 	if not CurrencyService.TrySpend(player, BigNumber.New(item.CashCost)) then
-		notify(player, "error", `You need ${NumberFormat.Format(item.CashCost)} to buy {item.Name}!`)
+		Notify.Send(player, "error", `You need ${NumberFormat.Format(item.CashCost)} to buy {item.Name}!`)
 		return
 	end
 
 	MonetizationService.GrantPass(player, gamePassCategory, itemId)
-	notify(player, "success", `Purchased {item.Name}!`)
+	Notify.Send(player, "success", `Purchased {item.Name}!`)
 end
 
 local function onRequestRobuxPurchase(player: Player, category: string, itemId: string)
 	local config = getConfig(category)
 	local item = config and config.Items[itemId]
 	if not item then
-		notify(player, "error", "That item doesn't exist.")
+		Notify.Send(player, "error", "That item doesn't exist.")
 		return
 	end
 
 	local gamePassCategory = getGamePassCategory(category)
 	local productId = MonetizationConfig.GamePasses[gamePassCategory][itemId]
 	if not productId or productId == 0 then
-		notify(player, "error", "That item isn't purchasable with Robux yet.")
+		Notify.Send(player, "error", "That item isn't purchasable with Robux yet.")
 		return
 	end
 
 	if MonetizationService.OwnsPass(player, gamePassCategory, itemId) then
-		notify(player, "error", `You already own {item.Name}!`)
+		Notify.Send(player, "error", `You already own {item.Name}!`)
 		return
 	end
 
@@ -203,12 +200,12 @@ local function onEquipItem(player: Player, category: string, itemId: string)
 	local config = getConfig(category)
 	local item = config and config.Items[itemId]
 	if not item then
-		notify(player, "error", "That item doesn't exist.")
+		Notify.Send(player, "error", "That item doesn't exist.")
 		return
 	end
 
 	if not MonetizationService.OwnsPass(player, getGamePassCategory(category), itemId) then
-		notify(player, "error", `You don't own {item.Name} yet!`)
+		Notify.Send(player, "error", `You don't own {item.Name} yet!`)
 		return
 	end
 
@@ -218,11 +215,11 @@ local function onEquipItem(player: Player, category: string, itemId: string)
 	if isCurrentlyEquipped then
 		DataManager.Set(player, equippedKey, "")
 		applyEquippedVisuals(player)
-		notify(player, "success", `Unequipped {item.Name}!`)
+		Notify.Send(player, "success", `Unequipped {item.Name}!`)
 	else
 		DataManager.Set(player, equippedKey, itemId)
 		applyEquippedVisuals(player)
-		notify(player, "success", `Equipped {item.Name}!`)
+		Notify.Send(player, "success", `Equipped {item.Name}!`)
 	end
 end
 

@@ -45,6 +45,7 @@ local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig
 
 --//Modules
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
@@ -78,14 +79,6 @@ local TreadmillService
 
 function AdminService.GetXpMultiplier(): number
 	return (os.time() < xpExpiresAt) and xpMultiplier or 1
-end
-
-local function notify(player: Player, kind: string, message: string)
-	Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireClient(player, kind, message)
-end
-
-local function notifyAll(kind: string, message: string)
-	Net:RemoteEvent(RemoteConfig.Notifications.Notify.Name):FireAllClients(kind, message)
 end
 
 ------------------------------------------------------------------
@@ -279,7 +272,7 @@ local function applyPlayerCommand(player: Player, commandName: string, data: any
 
 	local ok, result = pcall(command.Apply, player, data)
 	if ok then
-		notify(player, "success", `[Admin] {result}`)
+		Notify.Send(player, "success", `[Admin] {result}`)
 	else
 		warn(`AdminService: {commandName} failed for {player.Name}:`, result)
 	end
@@ -346,14 +339,14 @@ local function handleAction(action: string, data: { [string]: any })
 	elseif action == "SpeedBoost" then
 		xpMultiplier = data.Multiplier
 		xpExpiresAt = os.time() + data.Duration
-		notifyAll("success", `An admin activated a {data.Multiplier}x Speed boost!`)
+		Notify.All("success", `An admin activated a {data.Multiplier}x Speed boost!`)
 	elseif action == "InstantNight" then
 		task.spawn(NestResetService.RunNightEvent)
 	elseif action == "GrowAllEggs" then
 		for _, player in Players:GetPlayers() do
 			task.spawn(GrowingEggsService.GrowAllEggsNow, player)
 		end
-		notifyAll("info", "An admin grew everyone's eggs!")
+		Notify.All("info", "An admin grew everyone's eggs!")
 	end
 end
 
@@ -495,7 +488,7 @@ function AdminService.Start(Services)
 	-- toast from applyPlayerCommand.
 	Net:Handle(RemoteConfig.Admin.RunCommand.Name, function(player: Player, commandName: any, args: any)
 		local ok, message = onRunCommand(player, commandName, args)
-		notify(player, ok and "success" or "error", message)
+		Notify.Send(player, ok and "success" or "error", message)
 		return ok, message
 	end)
 

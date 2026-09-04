@@ -22,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 --//Configs
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local IndexConfig = require(ReplicatedStorage.Shared.Configs.IndexConfig)
+local BatsConfig = require(ReplicatedStorage.Shared.Configs.BatsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
@@ -49,6 +50,11 @@ local claimButton: TextButton
 local unlockedCounterLabel: TextLabel
 local rewardTextLabel: TextLabel
 local fillFrame: Frame
+local tabProgressFrame: Frame
+local equipBatFrame: Frame
+local equipBatButton: TextButton
+local equipBatLabel: TextLabel
+local equippedBatValue: StringValue
 
 local status = { Discovered = {}, ClaimedBiomes = {} }
 local contentCards: { Frame } = {}
@@ -137,6 +143,20 @@ local function CreateCard(animalName: string)
 	table.insert(contentCards, card)
 end
 
+local function CountDiscovered(animals: { string }): number
+	local discoveredCount = 0
+	for _, animalName in animals do
+		if status.Discovered[animalName] then
+			discoveredCount += 1
+		end
+	end
+	return discoveredCount
+end
+
+local function IsComplete(animals: { string }): boolean
+	return #animals > 0 and CountDiscovered(animals) >= #animals
+end
+
 local function RefreshReward(area: string, animals: { string })
 	local reward = IndexConfig.RewardsPerBiome[area]
 	if not reward then
@@ -150,13 +170,7 @@ local function RefreshReward(area: string, animals: { string })
 		speedRewardLabel.Text = NumberFormat.Format(reward.Speed)
 	end
 
-	local discoveredCount = 0
-	for _, animalName in animals do
-		if status.Discovered[animalName] then
-			discoveredCount += 1
-		end
-	end
-	local complete = #animals > 0 and discoveredCount >= #animals
+	local complete = IsComplete(animals)
 	local claimed = status.ClaimedBiomes[area] == true
 
 	if claimButton then
@@ -165,16 +179,23 @@ local function RefreshReward(area: string, animals: { string })
 end
 
 local function RefreshProgress(area: string, animals: { string })
-	local discoveredCount = 0
-	for _, animalName in animals do
-		if status.Discovered[animalName] then
-			discoveredCount += 1
-		end
-	end
+	local discoveredCount = CountDiscovered(animals)
 
 	if unlockedCounterLabel then
 		unlockedCounterLabel.Text = `{discoveredCount}/{#animals}`
 	end
+
+	local batArea = BatsConfig.Items[area]
+	if not batArea then
+		warn(`No bat config found for area {area}`)
+		return
+	end
+	local batImageLabel = tabProgressFrame:WaitForChild("ImageLabel") :: ImageLabel
+	if not batImageLabel then
+		warn(`No ImageLabel found in equipBatFrame for area {area}`)
+		return
+	end
+	batImageLabel.Image = batArea.Image or ""
 
 	local reward = IndexConfig.RewardsPerBiome[area]
 	if rewardTextLabel and reward then
@@ -187,6 +208,24 @@ local function RefreshProgress(area: string, animals: { string })
 	end
 end
 
+-- Completing a biome earns its bat, so EquipBat takes TabProgressFrame's place
+-- once there's no progress left to show. The two were authored over the same
+-- rect, so this is a straight swap with no repositioning.
+local function RefreshBat(area: string, animals: { string })
+	if not equipBatFrame or not tabProgressFrame then
+		return
+	end
+
+	local complete = IsComplete(animals)
+	equipBatFrame.Visible = complete
+	tabProgressFrame.Visible = not complete
+
+	if equipBatLabel then
+		local equipped = equippedBatValue and equippedBatValue.Value == area
+		equipBatLabel.Text = if equipped then "Equipped!" else "Equip Bat!"
+	end
+end
+
 local function SelectBiome(biomeButtonName: string)
 	local area = IndexConfig.BiomeButtonToArea[biomeButtonName]
 	if not area then
@@ -195,7 +234,6 @@ local function SelectBiome(biomeButtonName: string)
 
 	currentBiomeButtonName = biomeButtonName
 	local animals = IndexConfig.GetAnimalsForArea(area)
-
 	ClearContent()
 	for _, animalName in animals do
 		CreateCard(animalName)
@@ -207,6 +245,7 @@ local function SelectBiome(biomeButtonName: string)
 
 	RefreshProgress(area, animals)
 	RefreshReward(area, animals)
+	RefreshBat(area, animals)
 end
 
 local function RefreshCurrentBiome()
@@ -230,6 +269,23 @@ local function OnClaimPressed()
 		status.ClaimedBiomes[area] = true
 		RefreshCurrentBiome()
 	end
+end
+
+-- Pressing the button on the bat you're already holding takes it off again -
+-- the Normal Bat is what you hold when no biome bat is equipped, so "" is how
+-- you get back to it.
+local function OnEquipBatPressed()
+	if not currentBiomeButtonName then
+		return
+	end
+
+	local area = IndexConfig.BiomeButtonToArea[currentBiomeButtonName]
+	if not area then
+		return
+	end
+
+	local equipped = equippedBatValue and equippedBatValue.Value == area
+	Net:Invoke(RemoteConfig.Bats.EquipBat.Name, if equipped then "" else area)
 end
 
 local function BuildUI(mainFrames: Instance)
@@ -264,10 +320,20 @@ local function BuildUI(mainFrames: Instance)
 	claimButton = claimRewardsFrame:WaitForChild("TextButton") :: TextButton
 	claimButton.Activated:Connect(OnClaimPressed)
 
-	local tabProgressFrame = animalIndexFrame:WaitForChild("TabProgressFrame")
+	tabProgressFrame = animalIndexFrame:WaitForChild("TabProgressFrame") :: Frame
 	unlockedCounterLabel = tabProgressFrame:WaitForChild("UnlockedCounter") :: TextLabel
 	rewardTextLabel = tabProgressFrame:WaitForChild("RewardText") :: TextLabel
 	fillFrame = tabProgressFrame:WaitForChild("Fill") :: Frame
+
+	equipBatFrame = animalIndexFrame:WaitForChild("EquipBat") :: Frame
+	equipBatButton = equipBatFrame:WaitForChild("TextButton") :: TextButton
+	equipBatLabel = equipBatButton:WaitForChild("TextLabel") :: TextLabel
+	equipBatButton.Activated:Connect(OnEquipBatPressed)
+
+	-- The server is the only writer, so the label follows PlayerData rather than
+	-- an optimistic local guess about whether the equip took.
+	equippedBatValue = localPlayer:WaitForChild("PlayerData"):WaitForChild("EquippedBat") :: StringValue
+	equippedBatValue.Changed:Connect(RefreshCurrentBiome)
 
 	for _, biomeFrame in biomesList:GetChildren() do
 		if not biomeFrame:IsA("Frame") then

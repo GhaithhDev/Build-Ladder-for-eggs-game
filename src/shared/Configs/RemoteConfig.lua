@@ -85,6 +85,13 @@ return {
 		GetStatus = { Name = "AdminGetStatus", Type = "Function" }, -- () -> isAdmin
 	},
 
+	Bats = {
+		-- Function (not Event) so the index panel can await the outcome before
+		-- relabelling its button - same reasoning as Inventory.EquipItem.
+		-- (batId, "" for the default bat) -> boolean
+		EquipBat = { Name = "EquipBat", Type = "Function" },
+	},
+
 	AnimalIndex = {
 		-- Function so the client can await the result before building the
 		-- panel - same reasoning as GroupRewards.GetStatus (named

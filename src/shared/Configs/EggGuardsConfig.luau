@@ -9,6 +9,17 @@ EggGuardsConfig.LOCOMOTION_STEP = 0.1 -- steer / repath-staleness check
 EggGuardsConfig.REPATH_DISTANCE = 6 -- only recompute a path once the target has drifted this far (studs)
 EggGuardsConfig.ARRIVE_EPSILON = 1 -- treated as "arrived back at spawn"
 
+-- Chase steering: the aim point handed to the Humanoid is pushed PAST the
+-- target, never at it. MoveTo is arrive-and-stop - the Humanoid tapers its
+-- MoveDirection off and halts once the root reaches WalkToPoint - so aiming at
+-- the target's exact position keeps a closing guard permanently inside that
+-- arrival taper: full speed while far, then stutter and near-zero speed right
+-- as it closes. The lead cancels the tick + replication lag that otherwise
+-- leaves the aim point trailing a running player by several studs.
+EggGuardsConfig.CHASE_AIM_OVERSHOOT = 12 -- studs to extend the aim point beyond the target
+EggGuardsConfig.CHASE_LEAD_TIME = 0.2 -- seconds of target velocity to lead by (locomote tick + replication lag)
+EggGuardsConfig.CHASE_MAX_LEAD = 8 -- clamp, so a sprinting target doesn't fling the aim point wide on a sharp turn
+
 -- Hysteresis: once Idle, a guard only leaves again after drifting past THIS
 -- (wider) distance - not ARRIVE_EPSILON again. Without a gap between the two
 -- thresholds, a guard that settles right at the edge of ARRIVE_EPSILON (e.g.
