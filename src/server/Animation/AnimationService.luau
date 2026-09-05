@@ -48,7 +48,6 @@ function AnimationService.Play(character: Model, animationName: string, looped: 
 	animationMeta[character] = animationMeta[character] or {}
 	animationMeta[character][animationName] = { looped = looped, priority = priority }
 	activeAnimations[character] = animationName
-	print("fired to play this animation: " .. animationName)
 	Net:RemoteEvent(RemoteConfig.Animations.PlayAnimation.Name):FireAllClients(character, animationName, looped, priority)
 end
 

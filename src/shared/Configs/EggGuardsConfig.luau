@@ -7,7 +7,7 @@ EggGuardsConfig.LOCOMOTION_STEP = 0.1 -- steer / repath-staleness check
 
 -- Movement
 EggGuardsConfig.REPATH_DISTANCE = 6 -- only recompute a path once the target has drifted this far (studs)
-EggGuardsConfig.ARRIVE_EPSILON = 1 -- treated as "arrived back at spawn"
+EggGuardsConfig.ARRIVE_EPSILON = 3 -- treated as "arrived back at spawn"
 
 -- Chase steering: the aim point handed to the Humanoid is pushed PAST the
 -- target, never at it. MoveTo is arrive-and-stop - the Humanoid tapers its

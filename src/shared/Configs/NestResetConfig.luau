@@ -2,7 +2,7 @@
 -- barrier seals the border, every wild nest is cleared and respawned, and
 -- growing eggs everywhere get a temporary speed boost - see NestResetService.
 return {
-	RESET_INTERVAL = 2 * 60, -- seconds between the start of each night event
+	RESET_INTERVAL = .5 * 60, -- seconds between the start of each night event
 
 	-- rise + hold + fall == 10s total event (confirmed timing).
 	BARRIER_RISE_TIME = 2,

@@ -85,11 +85,11 @@ local function PullPlayersBack(borderPart: BasePart, groundY: number)
 		-- of racing the client's own physics simulation, then hand it straight
 		-- back - leaving it server-owned is what made movement feel delayed
 		-- after being pulled back.
-		rootPart:SetNetworkOwner()
+		--rootPart:SetNetworkOwner()
 		rootPart.AssemblyLinearVelocity = Vector3.zero
 		rootPart.AssemblyAngularVelocity = Vector3.zero
 		character:PivotTo(CFrame.lookAt(targetPosition, targetPosition + lookVector))
-		rootPart:SetNetworkOwner(player)
+		--rootPart:SetNetworkOwner(player)
 	end
 end
 

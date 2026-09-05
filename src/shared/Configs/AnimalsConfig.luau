@@ -116,7 +116,7 @@ AnimalsConfig.Pets = {
 		HatchesFrom = "Orangutini Ananasini Egg",
 		Image = "rbxassetid://109207281389294",
 	},
-	["Udin Din Din Dun Egg"] = {
+	["Udin Din Din Dun"] = {
 		MoneyPerSecond = 1500,
 		HatchesFrom = "Udin Din Din Dun Egg",
 		Image = "rbxassetid://93280175698088",

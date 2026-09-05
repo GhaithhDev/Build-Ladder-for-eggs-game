@@ -61,6 +61,7 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 	tool:SetAttribute("AnimalName", animalName)
 	tool:SetAttribute("Scale", scale)
 	tool:SetAttribute("AnimalId", animalId)
+	tool:SetAttribute(InventoryConfig.TOOL_ID_ATTRIBUTE, animalId)
 	tool:SetAttribute("Category", "Pets")
 
 	animalModel.Parent = tool
@@ -71,17 +72,17 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 			part.Anchored = false
 		end
 	end
-	local handle = PartUtils.createInvisiblePart()
-	handle.Name = "Handle"
+	local handle = PartUtils.createToolHandle()
 	handle.Parent = tool
-	handle.CanCollide = false
-	handle.Anchored = false
-	handle.Massless = true 
-	
-	local newWeld = Instance.new("Motor6D",primaryPart)
+
+	-- Same Handle -> model join the egg tool builds (SpawnsEggsService.CreateEggTool):
+	-- pivot the model into place relative to the Handle, then WeldConstraint it
+	-- there. Both tool types now hang off their Handle identically, so the
+	-- RightGrip the engine welds on equip carries them the same way.
+	animalModel:PivotTo(CFrame.new(handle.Position + Vector3.new(0, size.y / 2, -size.z / 2)))
+	local newWeld = Instance.new("WeldConstraint", handle)
 	newWeld.Part0 = handle
 	newWeld.Part1 = primaryPart
-	newWeld.C1 = CFrame.new(0,-size.y/2,size.z/2)
 
 	return tool
 end
@@ -241,6 +242,12 @@ function InventoryService.GiveInventoryTools(player: Player)
 	if not inventoryEggs and not inventoryAnimals then
 		return
 	end
+
+	-- Every Tool below is about to be destroyed and rebuilt, so no ToolId the
+	-- player is currently marked as holding names a live instance any more.
+	-- Clearing first keeps a hotbar slot from rendering equipped against a Tool
+	-- that no longer exists.
+	player:SetAttribute(InventoryConfig.EQUIPPED_TOOL_ATTRIBUTE, nil)
 
 	for _, tool in backpack:GetChildren() do
 		if tool:IsA("Tool") and (tool:GetAttribute("EggId") or tool:GetAttribute("AnimalId")) then

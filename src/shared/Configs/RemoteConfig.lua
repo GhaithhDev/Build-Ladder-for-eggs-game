@@ -34,6 +34,11 @@ return {
 		BuyWithCash = { Name = "BuyWithCash", Type = "Function" },
 		RequestRobuxPurchase = { Name = "RequestRobuxPurchase", Type = "Event" },
 		EquipItem = { Name = "EquipItem", Type = "Function" },
+		-- Backpack equip/unequip. Events (not Functions) because the hotbar
+		-- re-renders off the EquippedTool attribute the server writes, so it
+		-- never needs to await a return value.
+		EquipTool = { Name = "EquipTool", Type = "Event" }, -- Client to server (toolId)
+		UnequipTool = { Name = "UnequipTool", Type = "Event" }, -- Client to server
 	},
 
 	Eggs = {

@@ -15,6 +15,16 @@ function ModelUtils.GetModelTop(model: Model)
 	return Vector3.new(boundingCFrame.Position.X, topY, boundingCFrame.Position.Z)
 end
 
+function ModelUtils.GetModelFront(model: Model)
+	local boundingCFrame, boundingSize = model:GetBoundingBox()
+	return boundingCFrame.Position + model:GetPivot().LookVector * boundingSize.Z/2
+end
+
+--Returns the model length (bounding box size on the z)
+function ModelUtils.GetModelLength(model: Model)
+	local _, boundingSize = model:GetBoundingBox()
+	return boundingSize.Z
+end
 
 function ModelUtils.AlignModelBottom(model: Model, targetPosition: Vector3)
 	local boundingCFrame , _ = model:GetBoundingBox()

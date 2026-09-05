@@ -360,11 +360,11 @@ function PathfindingAgent.SpawnNPC(opts): { [string]: any }
 	end
 
 	local root = model.PrimaryPart :: BasePart
-	if opts.setNetworkOwnerNil ~= false then
+	--[[if opts.setNetworkOwnerNil ~= false then
 		pcall(function()
 			root:SetNetworkOwner(nil)
 		end)
-	end
+	end]]
 
 	local agentParams = opts.agentParams or PathfindingAgent.DEFAULT_AGENT_PARAMS
 

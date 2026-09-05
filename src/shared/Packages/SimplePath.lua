@@ -311,9 +311,9 @@ function Path:Run(target)
 	self._target = target
 
 	--Set network owner to server to prevent "hops"
-	pcall(function()
+	--[[pcall(function()
 		self._agent.PrimaryPart:SetNetworkOwner(nil)
-	end)
+	end)]]
 
 	--Initialize waypoints
 	self._waypoints = self._path:GetWaypoints()

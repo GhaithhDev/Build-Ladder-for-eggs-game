@@ -55,6 +55,8 @@ local EggGuardsConfig = require(ReplicatedStorage.Shared.Configs.EggGuardsConfig
 --//Modules
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween)
+local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 
 --//Services
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
@@ -260,7 +262,6 @@ end
 local function think(state)
 	local root = state.root
 	if not root or not root.Parent then return end
-
 	-- Rebuilt every think so newly-joined players are excluded from LOS
 	-- blocking, same as the crowd-exclude reasoning in PathfindingAgent.
 	state._losParams = PathfindingAgent.BuildLosParams(state.model, { eggGuardsFolder })
@@ -354,7 +355,7 @@ local function locomote(state)
 		local target = state.target
 		if not (target and target.Parent) then return end
 
-		if horizontalDistance(target.Position, root.Position) <= EggGuardsConfig.CATCH_DISTANCE then
+		if horizontalDistance(target.Position, root.Position) <= EggGuardsConfig.CATCH_DISTANCE + ModelUtils.GetModelLength(state.model)/2 then
 			catchTarget(state, target)
 			return
 		end

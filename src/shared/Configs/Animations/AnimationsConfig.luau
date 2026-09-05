@@ -63,7 +63,7 @@ return {
 
 	-- WildWoods
 	["Orangutini AnanasiniWalk"] = "rbxassetid://97088899982760",
-	["Udin Din Din Dun EggWalk"] = "rbxassetid://133050515648845",
+	["Udin Din Din DunWalk"] = "rbxassetid://133050515648845",
 	["Pandaccini BananiniWalk"] = "rbxassetid://100851853494708",
 	["Chimpanzini BananiniWalk"] = "rbxassetid://71865739413780",
 	["Big FootWalk"] = "rbxassetid://103228858799786",

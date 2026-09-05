@@ -31,6 +31,7 @@ local ServerBoostService = require(ServerScriptService.Server.Monetization.Serve
 local TrailsAndAurasService
 local AdminService
 --//Configs
+local AnimationsConfig = require(ReplicatedStorage.Shared.Configs.Animations.AnimationsConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig)
@@ -43,7 +44,6 @@ local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Services
-local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
 local CurrencyService = require(ServerScriptService.Server.Currency.CurrencyService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local PlotBaseSpawner = require(ServerScriptService.Server.Plot.PlotBaseSpawner)
@@ -54,8 +54,97 @@ local treadmillTemplates = ReplicatedStorage.Shared.Assets.BaseModels.Treadmills
 
 local TreadmillService = {}
 
-local lockedPlayers: { [Player]: { anchorCFrame: CFrame } } = {}
+local lockedPlayers: { [Player]: { anchorCFrame: CFrame, originalAnimationIds: { [Animation]: string }? } } = {}
 local cooldownUntil: { [Player]: number } = {}
+
+------------------------------------------------------------------------
+-- Run-in-place animation
+------------------------------------------------------------------------
+
+--[[
+	A locked player stands still (WalkSpeed 0, re-anchored each Heartbeat), so
+	Roblox's own Animate script has them in its idle state. Under Server
+	Authority that script is authoritative and runs server-side, and it stops
+	any track it doesn't own within about a frame - playing the run animation
+	alongside it, from either side, gets killed before it's visible regardless
+	of AnimationPriority.
+
+	So the run is handed to Animate instead of fought with: while locked, the
+	character's locomotion Animation instances point at PlayerTreadmillRun, and
+	Animate plays it whichever state it picks. Releasing puts the original ids
+	back. Animate picks either change up on its own, within a frame.
+
+	Every locomotion state is swapped, not just idle. A player who walks onto
+	the treadmill is mid-stride when the lock lands, and Animate settles into
+	walk or fall rather than idle - leaving those on their stock clips is what
+	made the run look like it stopped a moment after stepping on, or never
+	started. Jump is deliberately left alone: jumping is how you get off, and
+	it should still look like a jump.
+]]
+
+local RUN_ANIMATION_ID = AnimationsConfig[TreadmillConfig.PLAYER_RUN_ANIMATION_NAME]
+local RUN_ANIMATION_STATES = { "idle", "walk", "run", "fall" }
+
+local function GetLocomotionAnimations(character: Model): { Animation }
+	local animate = character:FindFirstChild("Animate")
+	if not animate then
+		return {}
+	end
+
+	local animations = {}
+	for _, stateName in RUN_ANIMATION_STATES do
+		local state = animate:FindFirstChild(stateName)
+		if state then
+			for _, child in state:GetChildren() do
+				if child:IsA("Animation") then
+					table.insert(animations, child)
+				end
+			end
+		end
+	end
+	return animations
+end
+
+-- Returns the ids replaced, so ReleaseLock can put each one back on the exact
+-- Animation instance it came from.
+local function StartRunAnimation(character: Model): { [Animation]: string }?
+	if not RUN_ANIMATION_ID or RUN_ANIMATION_ID == "" then
+		warn(`TreadmillService: no animation configured for {TreadmillConfig.PLAYER_RUN_ANIMATION_NAME}`)
+		return nil
+	end
+
+	local originalIds = {}
+	for _, animation in GetLocomotionAnimations(character) do
+		originalIds[animation] = animation.AnimationId
+		animation.AnimationId = RUN_ANIMATION_ID
+	end
+	return originalIds
+end
+
+local function StopRunAnimation(character: Model, originalIds: { [Animation]: string }?)
+	if not originalIds then
+		return
+	end
+	for animation, animationId in originalIds do
+		if animation.Parent then
+			animation.AnimationId = animationId
+		end
+	end
+end
+
+-- Applied to whatever track is live right now, never a stored one - Server
+-- Authority invalidates a held AnimationTrack when it resimulates. This is the
+-- copy other players see; the locked player's own client re-asserts the same
+-- speed on its own track (TreadmillController), because its Animate owns
+-- playback locally and starts every reloaded track back at speed 1.
+local function ApplyRunAnimationSpeed(character: Model, animationSpeed: number)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	local track = animator and RUN_ANIMATION_ID and animator:GetTrackByAnimationId(RUN_ANIMATION_ID)
+	if track and track.Speed ~= animationSpeed then
+		track:AdjustSpeed(animationSpeed)
+	end
+end
 
 -- Same "scan plotSpawns for my Owner attribute" idiom PlotAssignment.ReleasePlot
 -- uses - no getter is exported from PlotAssignment to reuse directly.
@@ -112,14 +201,15 @@ local function SetupPlayer(player: Player)
 	end
 
 	local function OnCharacterAdded(character: Model)
+		-- A lock belongs to the character that was standing on the treadmill.
+		-- Dying while locked leaves it behind, and CheckProximity skips anyone
+		-- already in lockedPlayers - so without this the new character can
+		-- never lock on again, and never runs.
+		lockedPlayers[player] = nil
+		player:SetAttribute(TreadmillConfig.ANIMATION_SPEED_ATTRIBUTE, nil)
+
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 		ApplyWalkSpeed(player)
-
-		-- Warm up the run-in-place track once per spawn (loads it and caches
-		-- it on every client, same idiom EggGuardsService uses for its own
-		-- mode animations) so LockPlayer's later Resume has no load hitch.
-		AnimationService.Play(character, TreadmillConfig.PLAYER_RUN_ANIMATION_NAME, true, Enum.AnimationPriority.Action)
-		AnimationService.Stop(character, TreadmillConfig.PLAYER_RUN_ANIMATION_NAME)
 
 		humanoid.StateChanged:Connect(function(_, newState)
 			if newState == Enum.HumanoidStateType.Jumping and lockedPlayers[player] then
@@ -147,13 +237,11 @@ function TreadmillService.ReleaseLock(player: Player)
 	cooldownUntil[player] = os.clock() + TreadmillConfig.RELEASE_COOLDOWN
 	ApplyWalkSpeed(player)
 
+	player:SetAttribute(TreadmillConfig.ANIMATION_SPEED_ATTRIBUTE, nil)
+
 	local character = player.Character
 	if character then
-		local root = character.PrimaryPart
-		if root then
-			root:SetNetworkOwner(player)
-		end
-		AnimationService.Stop(character, TreadmillConfig.PLAYER_RUN_ANIMATION_NAME)
+		StopRunAnimation(character, lock.originalAnimationIds)
 	end
 end
 
@@ -165,17 +253,21 @@ local function LockPlayer(player: Player, marker: BasePart)
 		return
 	end
 
-	rootPart:SetNetworkOwner()
+	-- The server owns every character under Server Authority, so the anchor
+	-- pivot below holds without any ownership handoff.
 	humanoid.WalkSpeed = 0
 	rootPart.AssemblyLinearVelocity = Vector3.zero
 	rootPart.AssemblyAngularVelocity = Vector3.zero
 	local anchorCFrame = marker.CFrame * CFrame.new(0, TreadmillConfig.STAND_HEIGHT_OFFSET, 0) * CFrame.Angles(0, math.rad(180), 0)
 	character:PivotTo(anchorCFrame)
-	lockedPlayers[player] = { anchorCFrame = anchorCFrame }
+	lockedPlayers[player] = {
+		anchorCFrame = anchorCFrame,
+		originalAnimationIds = StartRunAnimation(character),
+	}
 
 	local level = DataManager.Get(player, "TreadmillLevel") or 1
 	local animationSpeed = (TreadmillConfig.Levels[level] and TreadmillConfig.Levels[level].AnimationSpeed) or 1
-	AnimationService.Resume(character, TreadmillConfig.PLAYER_RUN_ANIMATION_NAME, 0, 1, animationSpeed)
+	player:SetAttribute(TreadmillConfig.ANIMATION_SPEED_ATTRIBUTE, animationSpeed)
 end
 
 ------------------------------------------------------------------------
@@ -237,6 +329,12 @@ local function HoldLockedPlayers()
 		if horizontalOffset.Magnitude > 0.05 then
 			character:PivotTo(lock.anchorCFrame)
 		end
+
+		-- Re-asserted rather than set once: Animate owns this track and reloads
+		-- it whenever it re-enters idle, which resets the speed to 1.
+		local level = DataManager.Get(player, "TreadmillLevel") or 1
+		local animationSpeed = (TreadmillConfig.Levels[level] and TreadmillConfig.Levels[level].AnimationSpeed) or 1
+		ApplyRunAnimationSpeed(character, animationSpeed)
 	end
 end
 

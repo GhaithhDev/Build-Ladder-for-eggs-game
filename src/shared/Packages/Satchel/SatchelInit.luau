@@ -17,6 +17,10 @@ local UserInputService = game:GetService("UserInputService")
 local VRService = game:GetService("VRService")
 local PlayerGui: Instance = Players.LocalPlayer:WaitForChild("PlayerGui")
 
+local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig)
+local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local Net = require(ReplicatedStorage.Shared.Packages.Net)
+
 local BackpackScript = {}
 
 BackpackScript.OpenClose = nil :: any -- Function to toggle open/close
@@ -334,23 +338,40 @@ local function DisableActiveHopper(): () --NOTE: HopperBin
 	ActiveHopper = nil :: any
 end
 
+-- Equipping is the server's job now. Under Server Authority a client calling
+-- Humanoid:EquipTool only moves the Tool on its own predicted character - the
+-- server never sees it, so the engine's RightGrip weld is never authoritatively
+-- created and the Tool's Handle is left unattached. These fire
+-- RemoteConfig.Inventory.EquipTool/UnequipTool instead; EquipService performs
+-- the equip and publishes the result as the EquippedTool attribute, which
+-- IsEquipped below reads.
 local function UnequipAllTools(): () --NOTE: HopperBin
-	if Humanoid then
-		Humanoid:UnequipTools()
-		if ActiveHopper then
-			DisableActiveHopper()
-		end
+	Net:RemoteEvent(RemoteConfig.Inventory.UnequipTool.Name):FireServer()
+	if ActiveHopper then
+		DisableActiveHopper()
 	end
 end
 
 local function EquipNewTool(tool: Tool): () --NOTE: HopperBin
-	UnequipAllTools()
-	Humanoid:EquipTool(tool) --NOTE: This would also unequip current Tool
-	--tool.Parent = Character --TODO: Switch back to above line after EquipTool is fixed!
+	local toolId = tool and tool:GetAttribute(InventoryConfig.TOOL_ID_ATTRIBUTE)
+	if typeof(toolId) ~= "string" then
+		return
+	end
+	-- No UnequipAllTools in front: the server's EquipTool already swaps out
+	-- whatever is held, and firing an unequip first would race it.
+	Net:RemoteEvent(RemoteConfig.Inventory.EquipTool.Name):FireServer(toolId)
 end
 
+-- tool.Parent == Character is a client-local guess under Server Authority - the
+-- server is the only side that actually moves a Tool onto the character. The
+-- EquippedTool attribute is what both sides agree on.
 local function IsEquipped(tool: Tool): boolean
-	return tool and tool.Parent == Character --NOTE: HopperBin
+	if not tool then --NOTE: HopperBin
+		return false
+	end
+	local toolId = tool:GetAttribute(InventoryConfig.TOOL_ID_ATTRIBUTE)
+	return typeof(toolId) == "string"
+		and Player:GetAttribute(InventoryConfig.EQUIPPED_TOOL_ATTRIBUTE) == toolId
 end
 
 -- Create a slot
@@ -922,6 +943,18 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	return slot
 end
 
+-- The server owns equip state, so the hotbar repaints when the server says so
+-- rather than when the click happened. Without this a slot would keep its old
+-- border until something else happened to redraw it, which is what made a tool
+-- look stuck as equipped after the server had already refused or swapped it.
+Player:GetAttributeChangedSignal(InventoryConfig.EQUIPPED_TOOL_ATTRIBUTE):Connect(function(): ()
+	for _, slot in pairs(Slots) do
+		if slot.Tool then
+			slot:UpdateEquipView()
+		end
+	end
+end)
+
 -- Bubbles a newly placed uncategorized tool toward hotbar index 1, stopping once it's
 -- right after any other uncategorized tools (preserving their relative order) or at the
 -- front. Goes through Clear/Fill directly rather than slot:Swap, since Swap itself now
@@ -980,12 +1013,11 @@ local function OnChildAdded(child: Instance): () -- To Character or Backpack
 						curr:Fill(tool)
 					end
 				end
-				-- Have to manually unequip a possibly equipped tool
-				for _, children: Instance in pairs(Character:GetChildren()) do
-					if children:IsA("Tool") and children ~= tool then
-						children.Parent = Backpack
-					end
-				end
+				-- Unequip whatever else is held. Reparenting Character -> Backpack
+				-- from here is a client-local write the server never sees under
+				-- Server Authority, so it goes through the remote like every
+				-- other unequip.
+				UnequipAllTools()
 				AdjustHotbarFrames()
 				return -- We're done here
 			end

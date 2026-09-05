@@ -37,6 +37,7 @@ local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween
 --//Services
 local AnimalsService = require(ServerScriptService.Server.NPCs.AnimalsService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local EquipService = require(ServerScriptService.Server.Inventory.EquipService)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 local NestResetService = require(ServerScriptService.Server.World.NestResetService)
@@ -767,7 +768,7 @@ local function ValidatePlaceEgg(player: Player, clickedPosition: Vector3)
 		return
 	end
 
-	local tool = rig:FindFirstChildOfClass("Tool")
+	local tool = EquipService.GetEquippedTool(rig)
 	local eggId = tool and tool:GetAttribute("EggId")
 	if not eggId then
 		return
