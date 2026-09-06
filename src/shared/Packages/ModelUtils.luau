@@ -3,6 +3,14 @@ local TweenService = game:GetService("TweenService")
 
 local ModelUtils = {}
 
+function ModelUtils.AnchorModel(model: Model)
+	for _, part in model:GetDescendants() do 
+		if part:IsA("BasePart") then
+			part.Anchored = true
+		end
+	end
+end
+
 function ModelUtils.GetModelBottom(model: Model)
 	local boundingCFrame, boundingSize = model:GetBoundingBox()
 	local bottomY = boundingCFrame.Position.Y - boundingSize.Y / 2

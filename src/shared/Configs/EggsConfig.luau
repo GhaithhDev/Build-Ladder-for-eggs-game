@@ -239,7 +239,7 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Polar Bear Egg", Chance = .6},
 		{ Name = "Penguin Egg", Chance = .4},
 		{ Name = "Frozen Scorpion Egg", Chance = .3},
-		{ Name = "Mammoth Egg", Chance = .2 }
+		{ Name = "Mammoth Egg", Chance = 100 }
 	},
 
 	LavaLands = { 

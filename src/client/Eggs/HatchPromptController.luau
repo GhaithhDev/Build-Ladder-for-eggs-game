@@ -21,9 +21,11 @@
 --//Services
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
 
 --//Configs
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
+local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
@@ -154,6 +156,13 @@ end
 -- here would mean rejecting - permanently, there's no retry - any model whose
 -- attributes haven't landed yet. UpdatePrompt reads EggId at the point it's
 -- actually needed instead.
+
+local function IsOwner(base: Instance)
+	local localPlayer = Players.LocalPlayer
+	if not localPlayer then return end 
+	return base:GetAttribute(PlotConfig.OWNER_ATTRIBUTE) == localPlayer.UserId
+end
+
 local function OnDescendantAdded(descendant: Instance)
 	if not descendant:IsA("Model") then
 		return
@@ -161,6 +170,9 @@ local function OnDescendantAdded(descendant: Instance)
 	if not descendant.Parent or descendant.Parent.Name ~= "GrowingEggs" then
 		return
 	end
+	if not descendant.Parent.Parent or not IsOwner(descendant.Parent.Parent) then
+		return
+	end 
 	TrackEgg(descendant)
 end
 

@@ -819,6 +819,7 @@ end
 -- MoneyPerSecond (highest first) and equips down the list until the base's
 -- capacity for the player's current BaseLevel is reached.
 function AnimalsService.EquipBestAnimals(player: Player)
+	AnimalsService.UnequipAllBaseAnimals(player)
 	local baseAnimals = DataManager.Get(player, "BaseAnimals")
 	local inventoryAnimals = DataManager.Get(player, "InventoryAnimals")
 	local capacity = GetBaseCapacity(player)

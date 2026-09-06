@@ -119,6 +119,8 @@ function SpawnsEggsService.SpawnEgg(eggName: string, eggScale: number, spawnPosi
     end
 
     local eggModel = template:Clone()
+
+    ModelUtils.AnchorModel(eggModel)
     eggModel:ScaleTo(eggScale * (scaleFraction or 1))
     eggModel:SetAttribute("EggName", eggName)
     eggModel:SetAttribute("EggScale", eggScale)

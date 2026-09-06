@@ -133,7 +133,10 @@ function NestResetService.RunNightEvent(): boolean
 	ReplicatedTween.Tween(barrier, TweenInfo.new(NestResetConfig.BARRIER_RISE_TIME), { CFrame = activeBarrierCFrame })
 
 	task.wait(NestResetConfig.BARRIER_RISE_TIME)
+	print("starting to reset the nests at ")
 	AreaEggsService.ResetAllNests()
+	print("done resetting the nests at ")
+	task.wait()
 	AreaEggsService.ClearDroppedEggs()
 
 	task.wait(NestResetConfig.BARRIER_HOLD_TIME)

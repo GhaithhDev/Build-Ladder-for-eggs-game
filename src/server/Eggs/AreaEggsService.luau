@@ -115,7 +115,7 @@ local function SpawnEggsInArea(area: BasePart)
         local nestRadius = eggRadius * EggsConfig.NEST_SCALE_MULTIPLIER
 
         local placed = false
-        for _ = 1, EggsConfig.EGG_PLACEMENT_MAX_ATTEMPTS do
+        for i = 1, EggsConfig.EGG_PLACEMENT_MAX_ATTEMPTS do
             local anchor = placedEggs[math.random(1, #placedEggs)]
             local angle = math.random() * math.pi * 2
             local distance = anchor.radius + nestRadius + touchGap
@@ -124,11 +124,15 @@ local function SpawnEggsInArea(area: BasePart)
                 groundY,
                 anchor.position.Z + math.sin(angle) * distance
             )
-            if IsFree(candidate, nestRadius) then
+            if IsFree(candidate, nestRadius) or i == EggsConfig.EGG_PLACEMENT_MAX_ATTEMPTS then
+                if i == EggsConfig.EGG_PLACEMENT_MAX_ATTEMPTS then
+                    warn(`AreaEggsService: An egg in {area} will overlap with another egg, couldn't find a better spot after {EggsConfig.EGG_PLACEMENT_MAX_ATTEMPTS} attempts`)
+                end
                 Place(candidate, eggName, eggScale, nestRadius)
                 placed = true
                 break
             end
+            task.wait()
         end
 
         if not placed then
@@ -138,9 +142,15 @@ local function SpawnEggsInArea(area: BasePart)
 end
 
 local function ClearEggsInAllAreas()
+    local destroyed = 0
     for _, placedEggs in AreaEggsService.EggsInNests do
         for _, placed in placedEggs do
             placed.nestModel:Destroy() -- cascades to the egg too, if occupied
+            destroyed += 1
+            if destroyed == 6 then
+                destroyed = 0
+                task.wait()
+            end
         end
     end
     table.clear(AreaEggsService.EggsInNests)
