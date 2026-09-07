@@ -5,7 +5,6 @@ local CarryEggsService =  nil
 
 --//Configs
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
-local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig)
 local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 local GroundHeight = 2.138
 local IsTesting = false
@@ -194,7 +193,6 @@ function SpawnsEggsService.CreateEggTool(eggName: string, eggScale: number, eggI
     tool:SetAttribute("EggName", eggName)
     tool:SetAttribute("EggScale", eggScale)
     tool:SetAttribute("EggId", eggId)
-    tool:SetAttribute(InventoryConfig.TOOL_ID_ATTRIBUTE, eggId)
     tool:SetAttribute("Category","Eggs")
 
     eggModel.Parent = tool

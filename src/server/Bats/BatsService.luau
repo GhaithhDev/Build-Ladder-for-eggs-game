@@ -26,7 +26,6 @@ local Workspace = game:GetService("Workspace")
 
 --//Configs
 local BatsConfig = require(ReplicatedStorage.Shared.Configs.BatsConfig)
-local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Configs.ZoneConfig)
 
@@ -219,9 +218,6 @@ local function giveBat(player: Player)
 	end)
 	tool.TextureId = item.Image
 	tool:SetAttribute(BAT_ID_ATTRIBUTE, batId)
-	-- A player only ever holds one bat, so its batId doubles as the ToolId
-	-- EquipService addresses it by.
-	tool:SetAttribute(InventoryConfig.TOOL_ID_ATTRIBUTE, batId)
 	tool.Parent = backpack
 end
 

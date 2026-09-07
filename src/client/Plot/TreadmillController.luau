@@ -13,11 +13,9 @@
 --//Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
-local AnimationsConfig = require(ReplicatedStorage.Shared.Configs.Animations.AnimationsConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig)
@@ -180,36 +178,7 @@ local function SetupPlot(plotFolder: Instance)
 	SpawnTreadmillSetup(plotFolder)
 end
 
--- The run-in-place clip is played by Roblox's own Animate script (see
--- TreadmillService), and Animate starts every track it (re)loads at speed 1 -
--- so the level's AnimationSpeed is re-asserted here rather than set once. The
--- track is looked up fresh each time: Server Authority invalidates a held
--- AnimationTrack whenever it resimulates.
-local function WatchRunAnimationSpeed()
-	local runAnimationId = AnimationsConfig[TreadmillConfig.PLAYER_RUN_ANIMATION_NAME]
-	if not runAnimationId or runAnimationId == "" then
-		return
-	end
-
-	RunService.Heartbeat:Connect(function()
-		local animationSpeed = localPlayer:GetAttribute(TreadmillConfig.ANIMATION_SPEED_ATTRIBUTE)
-		if typeof(animationSpeed) ~= "number" then
-			return -- not on a treadmill
-		end
-
-		local character = localPlayer.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
-		local track = animator and animator:GetTrackByAnimationId(runAnimationId)
-		if track and track.Speed ~= animationSpeed then
-			track:AdjustSpeed(animationSpeed)
-		end
-	end)
-end
-
 function TreadmillController.Start()
-	WatchRunAnimationSpeed()
-
 	local playerData = localPlayer:WaitForChild("PlayerData")
 	local treadmillLevelValue = playerData:WaitForChild("TreadmillLevel") :: NumberValue
 

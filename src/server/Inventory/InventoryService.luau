@@ -61,7 +61,6 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 	tool:SetAttribute("AnimalName", animalName)
 	tool:SetAttribute("Scale", scale)
 	tool:SetAttribute("AnimalId", animalId)
-	tool:SetAttribute(InventoryConfig.TOOL_ID_ATTRIBUTE, animalId)
 	tool:SetAttribute("Category", "Pets")
 
 	animalModel.Parent = tool
@@ -242,12 +241,6 @@ function InventoryService.GiveInventoryTools(player: Player)
 	if not inventoryEggs and not inventoryAnimals then
 		return
 	end
-
-	-- Every Tool below is about to be destroyed and rebuilt, so no ToolId the
-	-- player is currently marked as holding names a live instance any more.
-	-- Clearing first keeps a hotbar slot from rendering equipped against a Tool
-	-- that no longer exists.
-	player:SetAttribute(InventoryConfig.EQUIPPED_TOOL_ATTRIBUTE, nil)
 
 	for _, tool in backpack:GetChildren() do
 		if tool:IsA("Tool") and (tool:GetAttribute("EggId") or tool:GetAttribute("AnimalId")) then

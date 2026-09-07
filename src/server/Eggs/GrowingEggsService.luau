@@ -176,6 +176,7 @@ local function SpawnBareEgg(eggName: string, eggScale: number, position: Vector3
 	end
 
 	local eggModel = template:Clone()
+	ModelUtils.AnchorModel(eggModel)
 	eggModel:ScaleTo(eggScale * scaleFraction)
 	eggModel:SetAttribute("EggName", eggName)
 	eggModel:SetAttribute("EggScale", eggScale)

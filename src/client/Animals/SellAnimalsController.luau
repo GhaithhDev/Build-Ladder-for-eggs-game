@@ -37,22 +37,12 @@ local standingOnHitbox = false
 local ZoomController = nil
 local SellAnimalsController = {}
 
--- Client-side mirror of EquipService.GetEquippedTool - the EquippedTool
--- attribute names the ToolId held, and both Tool builders stamp a Category.
+-- Both Tool builders stamp a Category ("Eggs" in SpawnsEggsService.CreateEggTool,
+-- "Pets" in InventoryService.CreateAnimalTool); a bat has neither.
 local function GetHeldCategory(): string?
 	local character = localPlayer and localPlayer.Character
-	local toolId = localPlayer and localPlayer:GetAttribute(InventoryConfig.EQUIPPED_TOOL_ATTRIBUTE)
-	if not character or typeof(toolId) ~= "string" then
-		return nil
-	end
-
-	for _, child in character:GetChildren() do
-		if child:IsA("Tool") and child:GetAttribute(InventoryConfig.TOOL_ID_ATTRIBUTE) == toolId then
-			return child:GetAttribute(InventoryConfig.CATEGORY_ATTRIBUTE)
-		end
-	end
-
-	return nil
+	local tool = character and character:FindFirstChildWhichIsA("Tool")
+	return tool and tool:GetAttribute(InventoryConfig.CATEGORY_ATTRIBUTE)
 end
 
 local function RefreshSellText()
@@ -231,8 +221,17 @@ function SellAnimalsController.Start(controllers)
 	SetupSellUI()
 	RefreshSellText()
 
-	localPlayer:GetAttributeChangedSignal(InventoryConfig.EQUIPPED_TOOL_ATTRIBUTE):Connect(RefreshSellText)
-	localPlayer.CharacterAdded:Connect(RefreshSellText)
+	-- Equipping reparents the Tool onto the character, so this is the signal
+	-- that the held item changed.
+	local function WatchCharacter(character: Model)
+		character.ChildAdded:Connect(RefreshSellText)
+		character.ChildRemoved:Connect(RefreshSellText)
+		RefreshSellText()
+	end
+	if localPlayer.Character then
+		WatchCharacter(localPlayer.Character)
+	end
+	localPlayer.CharacterAdded:Connect(WatchCharacter)
 
 	for _, prompt in CollectoinService:GetTagged(Tags.SellAnimalsPrompt) do
 		OnAnimalsPromptAdded(prompt)

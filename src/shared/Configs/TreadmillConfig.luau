@@ -27,12 +27,6 @@ TreadmillConfig.PLAYER_RUN_ANIMATION_NAME = "PlayerTreadmillRun"
 
 TreadmillConfig.SPEED_TICK_INTERVAL = 1 -- seconds between Speed-stat gains while locked
 
--- Set on the Player while locked, holding the current level's AnimationSpeed.
--- Playback speed has to be applied on each client: the run is played by
--- Roblox's own Animate script, and Animate re-creates the track (back at speed
--- 1) whenever it changes locomotion state, so the client re-asserts this.
-TreadmillConfig.ANIMATION_SPEED_ATTRIBUTE = "TreadmillAnimationSpeed"
-
 -- Proximity trigger + lock-in-place mechanics. Trigger zone itself isn't a
 -- fixed radius - it's the current-level treadmill model's own bounding box
 -- at the TreadmillCFrame marker (see TreadmillService.GetTreadmillBoundingSize).
