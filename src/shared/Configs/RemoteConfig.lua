@@ -39,6 +39,9 @@ return {
 		-- never needs to await a return value.
 		EquipTool = { Name = "EquipTool", Type = "Event" }, -- Client to server (toolId)
 		UnequipTool = { Name = "UnequipTool", Type = "Event" }, -- Client to server
+
+		SellHoldingTool = { Name = "SellHoldingTool", Type = "Event"  },
+		SellAll = {Name = "SellAll", Type = "Event"}
 	},
 
 	Eggs = {

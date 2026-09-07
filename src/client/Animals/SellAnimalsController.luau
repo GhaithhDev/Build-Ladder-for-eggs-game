@@ -1,0 +1,245 @@
+--//Services
+local Players = game:GetService("Players")
+local CollectoinService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+
+--//Pacakges
+local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig)
+local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
+local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local SoundUtils = require(ReplicatedStorage.Shared.Packages.SoundUtils)
+local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
+
+--//Configs
+local ENABLE_SHOP_RANGE = 8
+
+local SELL_THIS_TEXT = {
+	[InventoryConfig.Categories.Pets] = "Sell this pet!",
+	[InventoryConfig.Categories.Eggs] = "Sell this egg!",
+}
+local SELL_THIS_EMPTY_TEXT = "Sell what you're holding!"
+local SELL_ALL_TEXT = "Sell All Pets & Eggs in Inventory!"
+
+local SELL_UI_TEMPLATE = ReplicatedStorage.Shared.Assets:WaitForChild("BillBoards"):WaitForChild("SellAnimalsGui")
+
+--//Cache
+local localPlayer = nil
+local isShopOpened = false
+local isRecentlyClosed = false
+local isProximityOpened = false
+local sellGui = nil
+local sellThisLabel = nil
+local standingOnHitbox = false
+
+local ZoomController = nil
+local SellAnimalsController = {}
+
+-- Client-side mirror of EquipService.GetEquippedTool - the EquippedTool
+-- attribute names the ToolId held, and both Tool builders stamp a Category.
+local function GetHeldCategory(): string?
+	local character = localPlayer and localPlayer.Character
+	local toolId = localPlayer and localPlayer:GetAttribute(InventoryConfig.EQUIPPED_TOOL_ATTRIBUTE)
+	if not character or typeof(toolId) ~= "string" then
+		return nil
+	end
+
+	for _, child in character:GetChildren() do
+		if child:IsA("Tool") and child:GetAttribute(InventoryConfig.TOOL_ID_ATTRIBUTE) == toolId then
+			return child:GetAttribute(InventoryConfig.CATEGORY_ATTRIBUTE)
+		end
+	end
+
+	return nil
+end
+
+local function RefreshSellText()
+	if not sellThisLabel then
+		return
+	end
+
+	local category = GetHeldCategory()
+	sellThisLabel.Text = (category and SELL_THIS_TEXT[category]) or SELL_THIS_EMPTY_TEXT
+end
+
+-- Mirrors SellAll's server-side scope (InventoryEggs + InventoryAnimals): every
+-- entry in those has a matching Tool, sitting in the Backpack or - if it's the
+-- equipped one - under the character.
+local function HasSellableItems(): boolean
+	if not localPlayer then
+		return false
+	end
+
+	local containers = { localPlayer:FindFirstChildOfClass("Backpack"), localPlayer.Character }
+	for _, container in containers do
+		if not container then
+			continue
+		end
+		for _, child in container:GetChildren() do
+			if child:IsA("Tool") and (child:GetAttribute("EggId") or child:GetAttribute("AnimalId")) then
+				return true
+			end
+		end
+	end
+
+	return false
+end
+
+local function SetPromptsTextTo(text: string)
+	for _, prompt in CollectoinService:GetTagged(Tags.SellAnimalsPrompt) do
+		prompt.ActionText = text
+	end
+end
+
+local function ToggleFrame()
+	if not sellGui then
+		return
+	end
+	sellGui.Enabled = not sellGui.Enabled
+	if sellGui.Enabled then
+		ZoomController.ZoomOut()
+		SetPromptsTextTo("Close")
+		RefreshSellText()
+		if localPlayer.Character then
+			sellGui.Adornee = localPlayer.Character.PrimaryPart
+		end
+	else
+		ZoomController.ZoomIn()
+		SetPromptsTextTo("Open")
+		return true
+	end
+end
+
+local function LookForShopOpenChangeState()
+	local character = localPlayer.Character
+	if not character then
+        if isShopOpened then
+            ToggleFrame()
+        end
+		return
+	end
+
+	if not sellGui then
+		return
+	end
+
+	for _, sellShopHitbox in CollectoinService:GetTagged(Tags.SellAnimalsHitbox) do
+
+        if standingOnHitbox and sellShopHitbox ~= standingOnHitbox then 
+            return 
+        end
+		local position = character:GetPivot().Position
+		local distance = (sellShopHitbox.Position - position).Magnitude
+		if distance <= ENABLE_SHOP_RANGE and not sellGui.Enabled and not isRecentlyClosed then
+			isProximityOpened = true
+			isShopOpened = true
+			standingOnHitbox = sellShopHitbox
+			ToggleFrame()
+		elseif distance > ENABLE_SHOP_RANGE then
+			isRecentlyClosed = false
+			if isShopOpened and isProximityOpened then
+                standingOnHitbox = nil
+				isProximityOpened = false
+				isShopOpened = false
+				if sellGui.Enabled then
+					ToggleFrame()
+				end
+				
+			end
+		end
+	end
+end
+
+local function OnAnimalsPromptAdded(prompt: ProximityPrompt)
+	local promptTrove = Trove.new()
+	if not prompt or not prompt:IsA("ProximityPrompt") then
+		return
+	end
+	promptTrove:Connect(prompt.Triggered, function()
+		local closed = ToggleFrame()
+		if closed then
+			isRecentlyClosed = true
+		end
+	end)
+
+	prompt.Destroying:Once(function()
+		promptTrove:Destroy()
+	end)
+end
+
+local function SetupSellUI()
+	local InteractableBoardsFolder =
+		localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main"):WaitForChild("InteractableBoards")
+
+	if not InteractableBoardsFolder then
+		warn("SellAnimalsControlelr wasn't started properly, the InteractableBoards folder wasn't found")
+		return
+	end
+
+	local sellUI = SELL_UI_TEMPLATE:Clone()
+	sellUI.Parent = InteractableBoardsFolder
+
+	local background = sellUI:WaitForChild("Background")
+	sellThisLabel = background:WaitForChild("SellThis"):WaitForChild("TextLabel")
+	background:WaitForChild("SellAll"):WaitForChild("TextLabel").Text = SELL_ALL_TEXT
+
+	background:WaitForChild("Exit").Activated:Connect(function()
+		local closed = ToggleFrame()
+		if closed then
+			isRecentlyClosed = true
+		end
+	end)
+
+	-- Both buttons predict the outcome locally so the sale sounds instant. The
+	-- prediction matches what the server will decide, so a rejected sell (empty
+	-- hands / empty inventory) stays silent and only its error toast plays.
+	background:WaitForChild("SellThis").Activated:Connect(function()
+		local holding = GetHeldCategory() ~= nil
+
+		local closed = ToggleFrame()
+		if closed then
+			isRecentlyClosed = true
+		end
+		if holding then
+			SoundUtils.PlayLocalSound(SoundService.SFX.SellBrainrot)
+		end
+		Net:RemoteEvent(RemoteConfig.Inventory.SellHoldingTool.Name):FireServer()
+	end)
+
+	background:WaitForChild("SellAll").Activated:Connect(function()
+		local hasItems = HasSellableItems()
+
+		local closed = ToggleFrame()
+		if closed then
+			isRecentlyClosed = true
+		end
+		if hasItems then
+			SoundUtils.PlayLocalSound(SoundService.SFX.SellBrainrot)
+		end
+		Net:RemoteEvent(RemoteConfig.Inventory.SellAll.Name):FireServer()
+	end)
+
+	sellGui = sellUI
+end
+
+function SellAnimalsController.Start(controllers)
+	ZoomController = controllers.ZoomController
+	localPlayer = Players.LocalPlayer
+
+	SetupSellUI()
+	RefreshSellText()
+
+	localPlayer:GetAttributeChangedSignal(InventoryConfig.EQUIPPED_TOOL_ATTRIBUTE):Connect(RefreshSellText)
+	localPlayer.CharacterAdded:Connect(RefreshSellText)
+
+	for _, prompt in CollectoinService:GetTagged(Tags.SellAnimalsPrompt) do
+		OnAnimalsPromptAdded(prompt)
+	end
+	CollectoinService:GetInstanceAddedSignal(Tags.SellAnimalsPrompt):Connect(OnAnimalsPromptAdded)
+
+	RunService.RenderStepped:Connect(LookForShopOpenChangeState)
+end
+
+return SellAnimalsController
