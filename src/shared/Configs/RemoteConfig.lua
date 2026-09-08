@@ -86,6 +86,7 @@ return {
 		RunCommand = { Name = "AdminRunCommand", Type = "Function" }, -- (command, args) -> ok, message
 		ResolveTarget = { Name = "AdminResolveTarget", Type = "Function" }, -- (name) -> resolution
 		GetStatus = { Name = "AdminGetStatus", Type = "Function" }, -- () -> isAdmin
+		AdminAnnouncement = { Name = "AdminAnnouncement", Type = "Event" },
 	},
 
 	Bats = {

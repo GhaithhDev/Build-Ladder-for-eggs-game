@@ -367,11 +367,15 @@ end
 -- Server commands
 ------------------------------------------------------------------
 
-local SERVER_COMMANDS: { [string]: (any) -> (any?, string?) } = {
+local SERVER_COMMANDS = {
 	InstantNight = function()
 		return {}
 	end,
 	GrowAllEggs = function()
+		return {}
+	end,
+	Announce = function(args, player: Player )
+		Net:RemoteEvent("AdminAnnouncement"):FireAllClients(player.Name, player.UserId, args.A)
 		return {}
 	end,
 	SpeedBoost = function(args)
@@ -428,10 +432,10 @@ local function onRunCommand(player: Player, commandName: any, args: any)
 	if typeof(args) ~= "table" then
 		return false, "Malformed command."
 	end
-
+	print(commandName,args)
 	local serverCommand = SERVER_COMMANDS[commandName]
 	if serverCommand then
-		local data, err = serverCommand(args)
+		local data, err = serverCommand(args, player)
 		if not data then
 			return false, err
 		end

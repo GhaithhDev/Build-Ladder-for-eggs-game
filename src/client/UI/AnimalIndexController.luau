@@ -190,12 +190,21 @@ local function RefreshProgress(area: string, animals: { string })
 		warn(`No bat config found for area {area}`)
 		return
 	end
+
 	local batImageLabel = tabProgressFrame:WaitForChild("ImageLabel") :: ImageLabel
-	if not batImageLabel then
-		warn(`No ImageLabel found in equipBatFrame for area {area}`)
-		return
+	if  batImageLabel then
+		batImageLabel.Image = batArea.Image or ""
+	else
+		warn(`No ImageLabel found in tabprogressframe for area {area}`)
 	end
-	batImageLabel.Image = batArea.Image or ""
+
+	local equipBatImage = equipBatFrame:WaitForChild("ImageLabel") :: ImageLabel
+	if  equipBatImage then
+		equipBatImage.Image = batArea.Image or ""
+	else
+		warn(`No ImageLabel found in equipBatFrame for area {area}`)
+	end
+	
 
 	local reward = IndexConfig.RewardsPerBiome[area]
 	if rewardTextLabel and reward then
