@@ -14,6 +14,8 @@ EggGuardsConfig.RECORD_Y_AFTER = 5 -- record the y position of the guard after 5
 -- (EggGuardsService.stepChase), not by the Humanoid or pathfinding.
 EggGuardsConfig.CHASE_SPEED_MULTIPLIER = 1 -- scales each guard's own Humanoid.WalkSpeed
 EggGuardsConfig.CHASE_TURN_SPEED = 12 -- max radians/sec the guard can rotate while chasing
+EggGuardsConfig.NORMAL_SPEED_AT = 100
+EggGuardsConfig.INCREASE_SPEED_EVERY = 1.5 --this means that the speed will increase a stud per second for every 3 stud of distance (only for chasing)
 
 -- Target prediction: a player's character is network-owned by their client, so
 -- the position the server reads is stale by roughly their ping. The chase aims

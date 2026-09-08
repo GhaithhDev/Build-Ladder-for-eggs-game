@@ -431,6 +431,17 @@ local function moveChasingGuard(state, deltaTime: number)
 	-- deliberately faster than the Chicken).
 	local speed = (state.humanoid and state.humanoid.WalkSpeed or 16)
 		* EggGuardsConfig.CHASE_SPEED_MULTIPLIER
+
+	local chaseMulti
+	if flatDistance < EggGuardsConfig.NORMAL_SPEED_AT then
+		chaseMulti = 1
+	else
+		chaseMulti = math.max(flatDistance / EggGuardsConfig.INCREASE_SPEED_EVERY,1)
+	end
+	
+	print(chaseMulti)
+
+	speed += chaseMulti
 	-- Clamped to the remaining distance: stepping past the aim point every
 	-- frame is what would make a guard jitter back and forth on top of it.
 	local step = math.min(speed * deltaTime, flatDistance)

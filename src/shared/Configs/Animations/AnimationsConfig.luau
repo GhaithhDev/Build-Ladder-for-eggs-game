@@ -83,6 +83,17 @@ return {
 	["Lava ScorpionWalk"] = "rbxassetid://126679924517905",
 	["Lava MammothWalk"] = "rbxassetid://132536998177118",
 
+	--OceanLands
+	["PufferFishWalk"] = "rbxassetid://82466195133437",
+	["Trippi TroppieWalk"] = "rbxassetid://112874682432955",
+	["Bananita DolphinitaWalk"] = "rbxassetid://95302833548887",
+	["Tralalero TralalaWalk"] = "rbxassetid://78810466822487",
+	["MantaRayWalk"] = "rbxassetid://130602678723017",
+	["KrakenWalk"] = "rbxassetid://87306538755114",
+	["KrakenRun"] = "rbxassetid://127045765014987",
+	["KrakenSleep"] = "rbxassetid://71472416338574",
+	["KrakenWakeup"] = "rbxassetid://86971885621270",
+
 	--Other animations
 	PlayerTreadmillRun = "rbxassetid://913376220",
 	Carry = "rbxassetid://140504368597624",

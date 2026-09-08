@@ -14,7 +14,8 @@ IndexConfig.RewardsPerBiome = {
 	SandLands = { Cash = 150_000, Speed = 300 },
 	WildWoods = { Cash = 500_000, Speed = 600 },
 	FrozenLands = { Cash = 2_000_000, Speed = 1_000 },
-	LavaLands = { Cash = 10_000_000, Speed = 2_000 },
+	LavaLands = { Cash = 10_000_000, Speed = 5_000_000 },
+	OceanDepths = { Cash = 200_000_000, Speed = 5_000_000_000 },
 }
 
 -- AnimalIndex.Biomes.BiomesList's button names don't all match
@@ -28,6 +29,7 @@ IndexConfig.BiomeButtonToArea = {
 	WildWoods = "WildWoods",
 	FrozenLands = "FrozenLands",
 	LavaLands = "LavaLands",
+	OceanDepths = "OceanDepths",
 }
 
 -- Dedup'd animal list for a biome, derived from its egg pool - the single

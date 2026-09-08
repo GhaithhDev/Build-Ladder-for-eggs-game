@@ -200,6 +200,38 @@ AnimalsConfig.Pets = {
 		HatchesFrom = "Lava Turtle Egg",
 		Image = "rbxassetid://72397733862272",
 	},
+
+	--OceanDepths 
+	["PufferFish"] = {
+		MoneyPerSecond = 10_000,
+		HatchesFrom = "PufferFish Egg",
+		Image = "rbxassetid://94909889668550",
+	},
+	["Trippi Troppie"] = {
+		MoneyPerSecond = 12_000,
+		HatchesFrom = "Trippi Troppie Egg",
+		Image = "rbxassetid://124864347129779",
+	},
+	["Bananita Dolphinita"] = {
+		MoneyPerSecond = 14_500,
+		HatchesFrom = "Bananita Dolphinita Egg",
+		Image = "rbxassetid://70399528718018",
+	},
+	["Tralalero Tralala"] = {
+		MoneyPerSecond = 18_000,
+		HatchesFrom = "Tralalero Tralala Egg",
+		Image = "rbxassetid://87027622531974",
+	},
+	["MantaRay"] = {
+		MoneyPerSecond = 22_500,
+		HatchesFrom = "MantaRay Egg",
+		Image = "rbxassetid://140390660535394",
+	},
+	["Kraken"] = {
+		MoneyPerSecond = 25_000,
+		HatchesFrom = "Kraken Egg",
+		Image = "rbxassetid://136255739772405",
+	},
 }
 
 -- Reverse lookup built once: which pet a given egg name hatches into.

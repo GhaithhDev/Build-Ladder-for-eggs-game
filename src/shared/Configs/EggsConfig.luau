@@ -193,6 +193,37 @@ EggsConfig.Eggs = {
 		Image = "rbxassetid://83998691430435"
 	},
 
+	--OceanDepths 
+	["PufferFish Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 150,
+		Image = "rbxassetid://103366139016103"
+	},
+	["Trippi Troppie Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 150,
+		Image = "rbxassetid://72843477064928"
+	},
+	["Bananita Dolphinita Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 175,
+		Image = "rbxassetid://137316849182000"
+	},
+	["Tralalero Tralala Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 175,
+		Image = "rbxassetid://117793640958086"
+	},
+	["MantaRay Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 200,
+		Image = "rbxassetid://73655970046724"
+	},
+	["Kraken Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 200,
+		Image = "rbxassetid://73655970046724"
+	}
 }
 
 EggsConfig.EggsInEachArea = 5
@@ -250,11 +281,20 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Lava Mammoth Egg", Chance = .3 },
 		{ Name = "Lava Turtle Egg", Chance = .2 },
 	},
+
+	OceanDepths = { 
+		{ Name = "PufferFish Egg", Chance = 1 },
+		{ Name = "Trippi Troppie Egg", Chance = .8 },
+		{ Name = "Bananita Dolphinita Egg", Chance = .6 },
+		{ Name = "Tralalero Tralala Egg", Chance = .4 },
+		{ Name = "MantaRay Egg", Chance = .3 },
+		{ Name = "Kraken Egg", Chance = .2 },
+	},
 }
 
 -- Order matters: closest-to-spawn area first. Drives AreaEggsService.GetAreaAtPosition's
 -- boundary walk (workspace.Functional.AreaEndAt) - must mirror the real world layout.
-EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands"  }
+EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands", "OceanDepths"  }
 
 -- Shared global scale-roll curve every egg's scale is rolled directly on - one
 -- difficulty curve and one luck knob for every egg, no per-egg range to tune.
