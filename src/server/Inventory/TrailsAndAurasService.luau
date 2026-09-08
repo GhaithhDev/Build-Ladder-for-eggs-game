@@ -134,15 +134,28 @@ end
 
 local function applyEquippedVisuals(player: Player)
 	local character = player.Character
+	DataManager.YieldUntilLoadedOrReleased(player)
+	if not player or not player.Parent then
+		return 
+	end
 	local humanoidRootPart = character and character:FindFirstChild("HumanoidRootPart")
-	if not humanoidRootPart then return end
+	if not humanoidRootPart then
+		warn(`Didn't apply the trail and aura for {player.Name} because his root part wasn't loaded yet`)
+		return
+	else 
+		warn(`Applying trail and aura for {player.Name}`)
+	end
 
 	for _, name in TRAIL_PART_NAMES do
 		local existing = humanoidRootPart:FindFirstChild(name)
-		if existing then existing:Destroy() end
+		if existing then
+			existing:Destroy()
+		end
 	end
 	local existingAura = humanoidRootPart:FindFirstChild(AURA_PART_NAME)
-	if existingAura then existingAura:Destroy() end
+	if existingAura then
+		existingAura:Destroy()
+	end
 
 	local equippedTrail = DataManager.Get(player, "EquippedTrail") or ""
 	if equippedTrail ~= "" then
@@ -190,8 +203,7 @@ end
 function TrailsAndAurasService.GetSpeedMultiplier(player: Player): number
 	local equippedTrail = DataManager.Get(player, "EquippedTrail") or ""
 	local equippedAura = DataManager.Get(player, "EquippedAura") or ""
-	return TrailsConfig.GetMultiplierForEquipped(equippedTrail)
-		* AurasConfig.GetMultiplierForEquipped(equippedAura)
+	return TrailsConfig.GetMultiplierForEquipped(equippedTrail) * AurasConfig.GetMultiplierForEquipped(equippedAura)
 end
 
 -- Clicking Equip on an already-equipped item unequips it instead - same
