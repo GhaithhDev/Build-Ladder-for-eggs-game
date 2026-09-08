@@ -1,3 +1,4 @@
+local EggsConfig = require(script.Parent.EggsConfig)
 local EggGuardsConfig = {}
 
 -- Cadences
@@ -8,17 +9,20 @@ EggGuardsConfig.LOCOMOTION_STEP = 0.1 -- steer / repath-staleness check
 -- Movement
 EggGuardsConfig.REPATH_DISTANCE = 6 -- only recompute a path once the target has drifted this far (studs)
 EggGuardsConfig.ARRIVE_EPSILON = 3 -- treated as "arrived back at spawn"
+EggGuardsConfig.RECORD_Y_AFTER = 5 -- record the y position of the guard after 5 seconds of it's spawn
+-- Chase movement: a Chasing guard is driven directly by CFrame every Heartbeat
+-- (EggGuardsService.stepChase), not by the Humanoid or pathfinding.
+EggGuardsConfig.CHASE_SPEED_MULTIPLIER = 1 -- scales each guard's own Humanoid.WalkSpeed
+EggGuardsConfig.CHASE_TURN_SPEED = 12 -- max radians/sec the guard can rotate while chasing
 
--- Chase steering: the aim point handed to the Humanoid is pushed PAST the
--- target, never at it. MoveTo is arrive-and-stop - the Humanoid tapers its
--- MoveDirection off and halts once the root reaches WalkToPoint - so aiming at
--- the target's exact position keeps a closing guard permanently inside that
--- arrival taper: full speed while far, then stutter and near-zero speed right
--- as it closes. The lead cancels the tick + replication lag that otherwise
--- leaves the aim point trailing a running player by several studs.
-EggGuardsConfig.CHASE_AIM_OVERSHOOT = 12 -- studs to extend the aim point beyond the target
-EggGuardsConfig.CHASE_LEAD_TIME = 0.2 -- seconds of target velocity to lead by (locomote tick + replication lag)
-EggGuardsConfig.CHASE_MAX_LEAD = 8 -- clamp, so a sprinting target doesn't fling the aim point wide on a sharp turn
+-- Target prediction: a player's character is network-owned by their client, so
+-- the position the server reads is stale by roughly their ping. The chase aims
+-- at where they're heading instead of where they were.
+EggGuardsConfig.CHASE_HISTORY_SAMPLES = 8 -- frames of position history kept per tracked target
+EggGuardsConfig.CHASE_PREDICTION_TIME = 0.15 -- seconds of predicted motion, on top of ping compensation
+EggGuardsConfig.CHASE_MAX_PREDICTION = 12 -- studs; clamp so a sharp turn can't fling the aim point wide
+EggGuardsConfig.CHASE_MAX_SAMPLE_GAP = 0.5 -- a longer gap between samples means a stall - reset the history
+EggGuardsConfig.CHASE_TELEPORT_DISTANCE = 30 -- a single-frame jump this big is a teleport, not running - reset
 
 -- Hysteresis: once Idle, a guard only leaves again after drifting past THIS
 -- (wider) distance - not ARRIVE_EPSILON again. Without a gap between the two

@@ -37,15 +37,22 @@
 	via a "NestSlotIndex" attribute threaded through every carry/drop hop (see
 	AreaEggsService.RestockNest).
 
-	Movement/spawn/despawn/loop plumbing lives in PathfindingAgent (shared
-	with any future pathfinding NPC service); everything below is
-	egg-guard-specific decision logic layered on top of it.
+	Chasing is the one mode that doesn't use PathfindingAgent at all: a guard
+	entering it anchors its root and is driven straight at its target by
+	stepChase, one shared Heartbeat loop over every Chasing guard, at that
+	guard's own WalkSpeed. The aim point is predicted from a few frames of
+	tracked target positions plus the player's ping, because the position the
+	server reads for a client-owned character is always a little stale.
+	RetrievingEgg/ReturningToSpawn still steer through PathfindingAgent, so
+	spawn/despawn/loop plumbing (shared with any future pathfinding NPC
+	service) still lives there; everything below is egg-guard-specific.
 ]]
 
 --//Services
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local PathfindingAgent = require(script.Parent.PathfindingAgent)
 
@@ -56,7 +63,6 @@ local EggGuardsConfig = require(ReplicatedStorage.Shared.Configs.EggGuardsConfig
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
-local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 
 --//Services
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
@@ -75,6 +81,114 @@ local eggGuardsFolder: Folder?
 -- each other.
 local function horizontalDistance(a: Vector3, b: Vector3): number
 	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
+end
+
+------------------------------------------------------------------------
+-- CHASE REGISTRY + TARGET PREDICTION
+------------------------------------------------------------------------
+
+-- Every guard currently in Chasing, driven by stepChase once per frame.
+-- Maintained inside setMode alone, so a guard can never be in the mode without
+-- being in the set (or the other way round).
+local chasingGuards: { [any]: boolean } = {}
+
+-- [BasePart] = { positions: {Vector3}, times: {number}, head: number, count: number, velocity: Vector3 }
+-- Keyed by the target part rather than by guard: three guards chasing the same
+-- player read one shared velocity estimate, sampled once per frame.
+local targetHistory: { [BasePart]: any } = {}
+
+local function resetHistory(entry, position: Vector3, now: number)
+	entry.positions = { position }
+	entry.times = { now }
+	entry.head = 1
+	entry.count = 1
+	entry.velocity = Vector3.zero
+end
+
+-- One sample per frame per tracked target. Velocity is measured across the
+-- whole window instead of the last frame alone: a client-owned character
+-- replicates unevenly, and a single jittery frame barely moves a window
+-- average while it would swing a frame-to-frame delta wildly.
+local function updateTargetHistory(part: BasePart, now: number)
+	local entry = targetHistory[part]
+	local position = part.Position
+
+	if not entry then
+		entry = {}
+		targetHistory[part] = entry
+		resetHistory(entry, position, now)
+		return
+	end
+
+	-- A stalled frame or a respawn/teleport makes every speed derived across
+	-- it garbage, so the window restarts from this sample rather than
+	-- averaging through the gap.
+	local lastTime = entry.times[entry.head]
+	local lastPosition = entry.positions[entry.head]
+	if
+		now - lastTime > EggGuardsConfig.CHASE_MAX_SAMPLE_GAP
+		or (position - lastPosition).Magnitude > EggGuardsConfig.CHASE_TELEPORT_DISTANCE
+	then
+		resetHistory(entry, position, now)
+		return
+	end
+
+	local samples = EggGuardsConfig.CHASE_HISTORY_SAMPLES
+	local head = entry.head % samples + 1
+	entry.head = head
+	entry.positions[head] = position
+	entry.times[head] = now
+	entry.count = math.min(entry.count + 1, samples)
+
+	-- Oldest sample still in the window: index 1 while the ring is filling
+	-- (samples land in order from 1), the next slot due to be overwritten once
+	-- it's full.
+	local oldest = if entry.count < samples then 1 else head % samples + 1
+	local span = now - entry.times[oldest]
+	if span <= 0 then
+		entry.velocity = Vector3.zero
+		return
+	end
+
+	-- Flat: guards chase along the ground, so vertical motion (a jump) would
+	-- only ever aim the prediction into the floor or the sky.
+	local delta = position - entry.positions[oldest]
+	entry.velocity = Vector3.new(delta.X, 0, delta.Z) / span
+end
+
+-- Where the target is heading, not where it was: the measured window velocity
+-- carried forward by the prediction time plus the player's ping, which is how
+-- stale the position we just read already is. Guards can also chase an NPC
+-- carrier (see catchTarget), where there's no player and no ping term.
+local function getPredictedPosition(part: BasePart, player: Player?, fromPosition: Vector3): Vector3
+	local entry = targetHistory[part]
+	if not entry then
+		return part.Position
+	end
+
+	local lead = EggGuardsConfig.CHASE_PREDICTION_TIME
+	if player then
+		lead += player:GetNetworkPing()
+	end
+
+	-- Two clamps, tighter one wins. CHASE_MAX_PREDICTION stops a sharp turn
+	-- from flinging the aim point wide; the distance clamp stops it from
+	-- crossing behind the guard. Players run at WalkSpeed 50 and up, so the
+	-- raw offset is routinely 10+ studs - without this, a carrier closing in
+	-- puts the aim point on the far side of the guard and it turns around and
+	-- sprints away from someone standing right in front of it. Leaving
+	-- CATCH_DISTANCE of room keeps the aim point ahead of the guard rather
+	-- than exactly on it.
+	local maxOffset = math.min(
+		EggGuardsConfig.CHASE_MAX_PREDICTION,
+		math.max(0, horizontalDistance(part.Position, fromPosition) - EggGuardsConfig.CATCH_DISTANCE)
+	)
+
+	local offset = entry.velocity * lead
+	if offset.Magnitude > maxOffset then
+		offset = offset.Unit * maxOffset
+	end
+	return part.Position + offset
 end
 
 -- Stops the outgoing mode's animation and resumes the incoming one, via the
@@ -105,6 +219,23 @@ local function setMode(state, newMode: string)
 	if previousMode == "Idle" and state.facingTween then
 		ReplicatedTween.Cancel(state.facingTween)
 		state.facingTween = nil
+	end
+
+	-- Chasing owns the root outright: it's anchored and placed by stepChase
+	-- every frame, so the Humanoid and SimplePath have to be told to let go
+	-- first (StopPath cancels both the path and the MoveTo it issues directly,
+	-- either of which would keep fighting the anchor). Handing the root back on
+	-- the way out is what keeps a guard from staying frozen mid-map.
+	if newMode == "Chasing" then
+		PathfindingAgent.StopPath(state)
+		--ModelUtils.AnchorModel(state.model)
+		state.root.Anchored = true
+		chasingGuards[state] = true
+	elseif previousMode == "Chasing" then
+		chasingGuards[state] = nil
+		--ModelUtils.UnAnchorModel(state.model)
+		state.root.Anchored = false
+		state.lastPathTarget = nil -- path from wherever the chase actually ended, not from a pre-chase target
 	end
 
 	-- Turns the guard to match its spawn point's original facing instead of
@@ -256,6 +387,117 @@ local function deliverEggHome(state)
 end
 
 ------------------------------------------------------------------------
+-- CHASE: drives every Chasing guard directly, once per frame
+------------------------------------------------------------------------
+
+-- Steps a single guard toward its predicted aim point. No Humanoid, no
+-- pathfinding, no LOS: the guard walks the straight line, through geometry if
+-- geometry is in the way.
+local function moveChasingGuard(state, deltaTime: number)
+	local model = state.model
+	local root = state.root
+	if not (model.Parent and root.Parent) then
+		chasingGuards[state] = nil
+		return
+	end
+
+	local target = state.target
+	if not (target and target.Parent) then
+		return -- target gone; hold still until the next think() re-decides the mode
+	end
+
+	local position = model:GetPivot().Position
+
+	-- Contact is judged on the target's real position - the prediction exists
+	-- to steer toward, not to catch at.
+	if
+		horizontalDistance(target.Position, position)
+		<= EggGuardsConfig.CATCH_DISTANCE + ModelUtils.GetModelLength(model) / 2
+	then
+		catchTarget(state, target)
+		return
+	end
+
+	local aim = getPredictedPosition(target, Players:GetPlayerFromCharacter(target.Parent), position)
+	local flat = Vector3.new(aim.X - position.X, 0, aim.Z - position.Z)
+	local flatDistance = flat.Magnitude
+	if flatDistance < 1e-3 then
+		return
+	end
+	local direction = flat / flatDistance
+
+	-- WalkSpeed still comes off the Humanoid even though the Humanoid isn't
+	-- moving anything: it's where each species' speed is authored (the Goose is
+	-- deliberately faster than the Chicken).
+	local speed = (state.humanoid and state.humanoid.WalkSpeed or 16)
+		* EggGuardsConfig.CHASE_SPEED_MULTIPLIER
+	-- Clamped to the remaining distance: stepping past the aim point every
+	-- frame is what would make a guard jitter back and forth on top of it.
+	local step = math.min(speed * deltaTime, flatDistance)
+
+	local newPosition = Vector3.new(
+		position.X + direction.X * step,
+		state.yPosition,
+		position.Z + direction.Z * step
+	)
+
+	local goalCFrame = CFrame.lookAt(newPosition, newPosition + direction)
+
+	-- Capped turn rate, so a target cutting sideways makes the guard arc into
+	-- the turn instead of snapping to face the new heading in one frame.
+	local look = root.CFrame.LookVector
+	local flatLook = Vector3.new(look.X, 0, look.Z)
+	if flatLook.Magnitude > 1e-3 then
+		local angle = math.acos(math.clamp(flatLook.Unit:Dot(direction), -1, 1))
+		local maxTurn = EggGuardsConfig.CHASE_TURN_SPEED * deltaTime
+		if angle > maxTurn then
+			local fromCFrame = CFrame.lookAt(newPosition, newPosition + flatLook.Unit)
+			goalCFrame = fromCFrame:Lerp(goalCFrame, maxTurn / angle)
+		end
+	end
+
+	model:PivotTo(goalCFrame)
+end
+
+-- One Heartbeat connection for the whole service (RenderStepped is client-only),
+-- iterating a set that's empty whenever nobody's carrying a guarded egg.
+local function stepChase(deltaTime: number)
+	if next(chasingGuards) == nil then
+		-- Nobody's chasing, so nothing below would ever prune these - and each
+		-- one holds a reference to a root part that may already be destroyed.
+		if next(targetHistory) ~= nil then
+			table.clear(targetHistory)
+		end
+		return
+	end
+
+	local now = os.clock()
+
+	-- Sample every distinct target once before anyone moves, so guards sharing
+	-- a target share one velocity estimate instead of each rebuilding it.
+	local activeTargets: { [BasePart]: boolean } = {}
+	for state in chasingGuards do
+		local target = state.target
+		if target and target.Parent and not activeTargets[target] then
+			activeTargets[target] = true
+			updateTargetHistory(target, now)
+		end
+	end
+	for part in targetHistory do
+		if not activeTargets[part] then
+			targetHistory[part] = nil -- chase ended, or the character was removed
+		end
+	end
+
+	for state in chasingGuards do
+		local ok, err = pcall(moveChasingGuard, state, deltaTime)
+		if not ok then
+			warn("[EggGuardsService] chase error:", err)
+		end
+	end
+end
+
+------------------------------------------------------------------------
 -- THINK: pick target + decide state
 ------------------------------------------------------------------------
 
@@ -351,27 +593,12 @@ local function locomote(state)
 	local humanoid = state.humanoid
 	if not humanoid or humanoid.Health <= 0 then return end
 
+	-- Chasing steers itself every frame in stepChase, off this loop entirely.
 	if state.mode == "Chasing" then
-		local target = state.target
-		if not (target and target.Parent) then return end
+		return
+	end
 
-		if horizontalDistance(target.Position, root.Position) <= EggGuardsConfig.CATCH_DISTANCE + ModelUtils.GetModelLength(state.model)/2 then
-			catchTarget(state, target)
-			return
-		end
-
-		-- Chasing is the one mode with a moving destination, so it's the only
-		-- one that leads its target and aims past it. RetrievingEgg and
-		-- ReturningToSpawn head for static points and *want* MoveTo's
-		-- arrive-and-stop behaviour.
-		PathfindingAgent.MoveToward(state, target.Position, {
-			repathDistance = EggGuardsConfig.REPATH_DISTANCE,
-			aimOvershoot = EggGuardsConfig.CHASE_AIM_OVERSHOOT,
-			leadTarget = target,
-			leadTime = EggGuardsConfig.CHASE_LEAD_TIME,
-			maxLead = EggGuardsConfig.CHASE_MAX_LEAD,
-		})
-	elseif state.mode == "RetrievingEgg" then
+	if state.mode == "RetrievingEgg" then
 		local egg = state.retrieveEgg
 		if not (egg and egg.Parent and AreaEggsService.DroppedEggs[egg]) then
 			state.retrieveEgg = nil -- gone (picked up by a player, or vanished) - next think() re-decides
@@ -383,7 +610,6 @@ local function locomote(state)
 			pickUpEgg(state, egg)
 			return
 		end
-
 		PathfindingAgent.MoveToward(state, eggPosition, { repathDistance = EggGuardsConfig.REPATH_DISTANCE })
 	elseif state.mode == "ReturningToSpawn" then
 		PathfindingAgent.MoveToward(state, state.spawnPosition, { repathDistance = EggGuardsConfig.REPATH_DISTANCE })
@@ -441,6 +667,13 @@ local function spawnEggGuardAt(part: BasePart)
 	state.spawnPosition = part.Position
 	state.spawnCFrame = part.CFrame
 	state.area = area
+	
+	task.delay(EggGuardsConfig.RECORD_Y_AFTER,function()
+		if state and state.model then 
+			state.yPosition = state.model:GetPivot().Position.Y
+		end
+	end)
+	
 	state.animations = {
 		Idle = state.model.Name .. "Sleep",
 		WakingUp = state.model.Name .. "Wakeup",
@@ -493,6 +726,8 @@ function EggGuardsService.Start()
 			spawnEggGuardAt(part)
 		end
 	end
+
+	RunService.Heartbeat:Connect(stepChase)
 
 	workspace.Map.Areas.EggGuards:ClearAllChildren()
 end

@@ -11,6 +11,14 @@ function ModelUtils.AnchorModel(model: Model)
 	end
 end
 
+function ModelUtils.UnAnchorModel(model: Model)
+	for _, part in model:GetDescendants() do 
+		if part:IsA("BasePart") then
+			part.Anchored = false
+		end
+	end
+end
+
 function ModelUtils.GetModelBottom(model: Model)
 	local boundingCFrame, boundingSize = model:GetBoundingBox()
 	local bottomY = boundingCFrame.Position.Y - boundingSize.Y / 2

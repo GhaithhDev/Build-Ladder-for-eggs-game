@@ -36,7 +36,7 @@ local function SpawnNest(eggModel: Model)
 
     nest:ScaleTo((eggHorizontalSize * EggsConfig.NEST_SCALE_MULTIPLIER) / nestHorizontalSize)
     ModelUtils.AlignModelBottom(nest, eggBottom)
-    ModelUtils.DisableDescendantsCollision(nest, true)
+    ModelUtils.DisableDescendantsCollision(nest, false)
 
     nest.Parent = eggModel.Parent
     eggModel.Parent = nest
@@ -125,7 +125,12 @@ function SpawnsEggsService.SpawnEgg(eggName: string, eggScale: number, spawnPosi
     eggModel:SetAttribute("EggScale", eggScale)
     eggModel:SetAttribute("Area", area)
     ModelUtils.AlignModelBottom(eggModel, Vector3.new(spawnPosition.X,GroundHeight,spawnPosition.Z))
-    ModelUtils.DisableDescendantsCollision(eggModel, true)
+    -- Non-queryable: a map egg is only ever taken via its ProximityPrompt, and
+    -- staying out of raycasts keeps it from blocking the ones aimed AT it - an
+    -- egg guard's line-of-sight ray ends at the egg's center, so a queryable
+    -- egg reported itself as an obstacle. Base eggs (GrowingEggsService) stay
+    -- queryable for placement.
+    ModelUtils.DisableDescendantsCollision(eggModel, false)
     eggModel.Parent = SpawnedEggsFolder
 
     if addNest then
