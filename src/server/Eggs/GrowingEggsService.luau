@@ -23,6 +23,7 @@ local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsCo
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local WorldConfig = require(ReplicatedStorage.Shared.Configs.WorldConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
@@ -145,14 +146,8 @@ end
 -- Never trust a client-supplied Y - raycast straight down from well above
 -- the clicked spot to find the real floor there (same technique as
 -- CarryEggsService.GetGroundPosition).
-local function SnapToGround(position: Vector3, rig: Model): Vector3?
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { rig }
-
-	local origin = Vector3.new(position.X, position.Y + 50, position.Z)
-	local result = Workspace:Raycast(origin, Vector3.new(0, -100, 0), params)
-	return result and result.Position or nil
+local function SnapToGround(position: Vector3): Vector3?
+	return Vector3.new(position.X, WorldConfig.GroundHeight, position.Z)
 end
 
 local function GetRig(player: Player): Model?
@@ -445,8 +440,8 @@ local function ExplodeEgg(eggModel: Model, plotFolder: Instance, player: Player)
 		local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
 
 		local horizontalTarget = center + direction * distance
-		local groundPosition = SnapToGround(horizontalTarget, eggModel)
-			or Vector3.new(horizontalTarget.X, center.Y, horizontalTarget.Z)
+		local groundPosition = SnapToGround(horizontalTarget)
+			
 		local peakPosition = startCFrame.Position
 			+ direction * (distance * 0.5)
 			+ Vector3.new(0, GrowingEggsConfig.HATCH_EXPLODE_ARC_PEAK_HEIGHT, 0)
@@ -781,7 +776,7 @@ local function ValidatePlaceEgg(player: Player, clickedPosition: Vector3)
 		return
 	end
 
-	local position = SnapToGround(clickedPosition, rig)
+	local position = SnapToGround(clickedPosition)
 	if not position or not IsWithinBase(base, position) then
 		-- Throttled, not Send: PlaceEgg fires on every left-click while an egg
 		-- Tool is equipped, so panning the camera over open ground would

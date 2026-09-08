@@ -6,7 +6,8 @@ local CarryEggsService =  nil
 --//Configs
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
-local GroundHeight = 2.138
+local WorldConfig = require(ReplicatedStorage.Shared.Configs.WorldConfig)
+local GroundHeight = WorldConfig.GroundHeight
 local IsTesting = false
 --//Packages
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
