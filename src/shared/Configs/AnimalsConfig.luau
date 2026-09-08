@@ -217,6 +217,11 @@ function AnimalsConfig.GetRarity(animalName: string): string?
 	return eggConfig and eggConfig.Rarity
 end
 
+function AnimalsConfig.GetMoneyPerSecond(animalName: string): number
+	local petConfig = AnimalsConfig.Pets[animalName]
+	return petConfig and petConfig.MoneyPerSecond
+end
+
 -- Spawned animal's uniform scale = (egg's footprint radius / animal
 -- template's own footprint radius) * SCALE_MULTIPLIER - keeps its bounding
 -- box close to the egg's at the moment it hatches. 1 = exact parity.

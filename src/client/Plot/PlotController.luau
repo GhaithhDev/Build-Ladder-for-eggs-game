@@ -18,6 +18,15 @@ local plotIcon: BillboardGui? = nil
 local isIconShown = false
 local lastIconAction = 0
 
+-- The base's bounding box drives the icon threshold, but the model holds 80-149
+-- parts and Update runs every Heartbeat, so it's cached and only recomputed when
+-- marked dirty - on setup, and on DescendantAdded, since a replicated base model
+-- can reach the client before all of its parts have.
+local baseBoundsCFrame: CFrame? = nil
+local baseBoundsSize: Vector3? = nil
+local baseBoundsDirty = false
+local baseDescendantConnection: RBXScriptConnection? = nil
+
 local function CreatePlotIcon(): BillboardGui
 	local billboard = PenGuiTemplate:Clone()
 	billboard.Name = "PlotIcon"
@@ -38,6 +47,13 @@ local function ClearPlotIcon()
 			highlight:Destroy()
 		end
 	end
+	if baseDescendantConnection then
+		baseDescendantConnection:Disconnect()
+		baseDescendantConnection = nil
+	end
+	baseBoundsCFrame = nil
+	baseBoundsSize = nil
+	baseBoundsDirty = false
 	isIconShown = false
 end
 
@@ -93,6 +109,11 @@ local function SetupPlot(plotFolder: Instance)
 	playerPlot = plotFolder
 	plotBase = base
 
+	baseBoundsDirty = true
+	baseDescendantConnection = base.DescendantAdded:Connect(function()
+		baseBoundsDirty = true
+	end)
+
 	local icon = CreatePlotIcon()
 	icon.Adornee = base
 	icon.Parent = base
@@ -114,8 +135,20 @@ local function Update()
 		return
 	end
 
-	local distance = (rootPart.Position - plotBase:GetPivot().Position).Magnitude
-	if distance > PlotConfig.SHOW_ICON_DISTANCE then
+	if baseBoundsDirty then
+		baseBoundsDirty = false
+		baseBoundsCFrame, baseBoundsSize = plotBase:GetBoundingBox()
+	end
+	if not (baseBoundsCFrame and baseBoundsSize) then
+		return
+	end
+
+	local relative = baseBoundsCFrame:PointToObjectSpace(rootPart.Position)
+	local padding = PlotConfig.ICON_EDGE_PADDING
+	local isNearBase = math.abs(relative.X) <= baseBoundsSize.X / 2 + padding
+		and math.abs(relative.Z) <= baseBoundsSize.Z / 2 + padding
+
+	if not isNearBase then
 		if isIconShown then
 			return
 		end

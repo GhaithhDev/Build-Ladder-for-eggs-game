@@ -39,6 +39,8 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 --//Modules
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween)
+local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 
 --//Services
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
@@ -431,6 +433,36 @@ local function locomote(state)
 	end
 end
 
+local function AddStatsGui(model: Model, animalName: string)
+	--//Setup model stats gui
+	local newStatsGui = ReplicatedStorage.Shared.Assets.BillBoards.StatsGui:Clone()
+	newStatsGui.Frame.AnimalName.Text = animalName
+	local rarity = AnimalsConfig.GetRarity(animalName)
+	newStatsGui.Frame.Rarity.Text = rarity
+	ReplicatedStorage.Shared.Assets.Gradients[rarity]:Clone().Parent = newStatsGui.Frame.Rarity
+	local rateLabel = newStatsGui.Frame.Rate
+	local function RefreshRate()
+		local moneyPerSecond = model:GetAttribute("MoneyPerSecond")
+		rateLabel.Text = if moneyPerSecond then `${NumberFormat.Format(moneyPerSecond)}` else ""
+	end
+	RefreshRate()
+	model:GetAttributeChangedSignal("MoneyPerSecond"):Connect(RefreshRate)
+
+	local guiRoot = PartUtils.createInvisiblePart()
+	guiRoot.Anchored = false
+	guiRoot.Position = ModelUtils.GetModelTop(model)
+	newStatsGui.Adornee = guiRoot
+	newStatsGui.Parent = guiRoot
+	local newWeld = Instance.new("WeldConstraint",guiRoot)
+	newWeld.Part0 = model.PrimaryPart
+	newWeld.Part1 = guiRoot
+	guiRoot.Parent = model
+
+	local humanoid = model:FindFirstChildWhichIsA("Humanoid")
+	if humanoid then
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	end
+end
 -- Reusable spawn function used both for a fresh hatch and session-restore.
 -- `data.Offset` (base.PrimaryPart.CFrame:PointToObjectSpace(spawnPosition),
 -- captured once at hatch time) is the sole source of truth for where the
@@ -454,7 +486,16 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, an
 		else base.PrimaryPart.Position - offset -- legacy world-space data, unchanged behavior
 
 	local model = template:Clone()
+
+	model:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale))
+
+	if data.Scale >= 1 then
+		AddStatsGui(model, data.AnimalName)
+	end
 	model:ScaleTo(data.Scale)
+	if data.Scale < 1 then
+		AddStatsGui(model, data.AnimalName)
+	end
 	ModelUtils.AlignModelBottom(model, spawnPosition)
 
 	ModelUtils.DisableDescendantsCollision(model, true)
@@ -480,12 +521,6 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, an
 	-- client hover controller never has to touch GetBoundingBox() itself.
 	local _, size = model:GetBoundingBox()
 	model:SetAttribute("WeightKg", WeightConfig.ComputeWeight(size))
-
-	-- Cached the same way so BaseAnimalMoneyController's cosmetic popup can
-	-- mirror CurrencyService.Tick's real per-second payout without recomputing
-	-- it. RefreshMoneyPerSecond rewrites this whenever the owner's Money2x
-	-- ownership changes mid-session.
-	model:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale))
 
 	local state = PathfindingAgent.SpawnNPC({
 		model = model,
@@ -525,6 +560,8 @@ function AnimalsService.SpawnBaseAnimal(plotFolder: Instance, player: Player, an
 		AnimalsConfig.THINK_INTERVAL,
 		AnimalsConfig.LOCOMOTION_STEP
 	)
+
+	
 
 	return model
 end
