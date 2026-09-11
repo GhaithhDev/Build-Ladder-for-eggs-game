@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+local TutorialService = game:GetService("TutorialService")
 
 --//Configs
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -17,10 +18,12 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Animation
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
+local Manager = require(ServerScriptService.Server.Data.Manager)
 
 --//Eggs Services
 local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
+local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local SpawnedEggsFolder = workspace.Functional.Spawns.Eggs
 
@@ -231,6 +234,7 @@ function CarryEggsService.ValidatePlayerCarryEgg(player: Player, egg: Model?)
 	if AreaEggsService.DroppedEggs[egg] then
 		AreaEggsService.DroppedEggs[egg] = nil
 		CarryEggsService.CarryEgg(rig, egg)
+		TutorialService.CompleteSection(player, "Steal")
 		return
 	end
 
@@ -239,6 +243,7 @@ function CarryEggsService.ValidatePlayerCarryEgg(player: Player, egg: Model?)
 			if placed.eggModel == egg then
 				placed.eggModel = nil -- slot stays - the nest itself isn't going anywhere
 				CarryEggsService.CarryEgg(rig, egg)
+				TutorialService.CompleteSection(player, "Steal")
 				return
 			end
 		end

@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jump Height Brainrot Game Pack — Setup &amp; Customization Guide</title>
+<style>
+  @page { size: A4; margin: 20mm 18mm 22mm 18mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #1c2128;
+    font-size: 10.8pt;
+    line-height: 1.55;
+    margin: 0;
+  }
+  h1, h2, h3, h4 { font-family: "Segoe UI", Helvetica, Arial, sans-serif; color: #0d1117; line-height: 1.25; }
+  h1 { font-size: 22pt; margin: 0 0 6pt; }
+  h2 {
+    font-size: 15pt; margin: 0 0 10pt; padding-bottom: 6pt;
+    border-bottom: 2px solid #2f6feb; color: #0b3d91;
+    page-break-before: always;
+  }
+  .cover h2 { page-break-before: avoid; }
+  h3 { font-size: 12pt; margin: 18pt 0 6pt; color: #0b3d91; }
+  h4 { font-size: 10.8pt; margin: 12pt 0 4pt; color: #24292f; }
+  p { margin: 0 0 8pt; }
+  ol, ul { margin: 0 0 10pt; padding-left: 20pt; }
+  li { margin-bottom: 4pt; }
+  code {
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+    background: #f0f3f7; border: 1px solid #d8dee6; border-radius: 3px;
+    padding: 1px 4px; font-size: 9.3pt; color: #a4145b;
+  }
+  pre {
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+    background: #f6f8fa; border: 1px solid #d8dee6; border-left: 3px solid #2f6feb;
+    border-radius: 4px; padding: 9pt 11pt; font-size: 8.8pt; line-height: 1.5;
+    overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+    margin: 8pt 0 12pt; page-break-inside: avoid;
+  }
+  pre code { background: none; border: none; padding: 0; color: #24292f; }
+  table { border-collapse: collapse; width: 100%; margin: 8pt 0 14pt; font-size: 9.3pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #d8dee6; padding: 5pt 7pt; text-align: left; vertical-align: top; }
+  th { background: #eef3fb; color: #0b3d91; font-weight: 600; }
+  tr:nth-child(even) td { background: #fafbfc; }
+  .box {
+    border-radius: 5px; padding: 9pt 12pt; margin: 10pt 0; font-size: 9.6pt;
+    page-break-inside: avoid;
+  }
+  .warn { background: #fff8e6; border: 1px solid #f0c74a; }
+  .warn::before { content: "⚠ IMPORTANT — "; font-weight: 700; color: #8a6400; }
+  .danger { background: #fdecea; border: 1px solid #f2a29c; }
+  .danger::before { content: "🛑 CRITICAL — "; font-weight: 700; color: #a12b23; }
+  .tip { background: #eaf6ec; border: 1px solid #7cc98a; }
+  .tip::before { content: "✓ TIP — "; font-weight: 700; color: #1e7a34; }
+  .step-goal { background: #eef3fb; border: 1px solid #bcd4f7; }
+  .step-goal::before { content: "GOAL — "; font-weight: 700; color: #0b3d91; }
+  .path { font-family: Consolas, monospace; font-size: 9.3pt; color: #444; }
+  .toc { list-style: none; padding-left: 0; }
+  .toc li { margin-bottom: 6pt; font-size: 10.5pt; }
+  .toc .num { display: inline-block; width: 22pt; color: #2f6feb; font-weight: 700; }
+  .toc .sub { padding-left: 22pt; font-size: 9.6pt; color: #444; margin-bottom: 3pt; }
+  .cover {
+    height: 245mm; display: flex; flex-direction: column; justify-content: center;
+    page-break-after: always;
+  }
+  .cover .tag {
+    display: inline-block; background: #0b3d91; color: white; font-size: 10pt;
+    letter-spacing: 2px; padding: 4pt 10pt; border-radius: 3px; margin-bottom: 14pt;
+    width: fit-content; text-transform: uppercase;
+  }
+  .cover h1 { font-size: 30pt; max-width: 420pt; }
+  .cover .sub-title { font-size: 13pt; color: #444; margin-top: 4pt; margin-bottom: 30pt; }
+  .cover .footer-note { font-size: 9.5pt; color: #666; margin-top: 60pt; border-top: 1px solid #d8dee6; padding-top: 10pt; max-width: 380pt; }
+  .badge {
+    display: inline-block; font-size: 8pt; font-weight: 700; text-transform: uppercase;
+    padding: 1pt 6pt; border-radius: 10pt; letter-spacing: .5px;
+  }
+  .badge-code { background: #ffe4e1; color: #9c2a2a; }
+  .badge-studio { background: #e1efff; color: #0b3d91; }
+  .badge-web { background: #e9e1ff; color: #4b2a9c; }
+  .kv { width: 100%; }
+  .kv td:first-child { width: 34%; font-weight: 600; color: #0b3d91; background: #fafbfc; }
+  .small { font-size: 9pt; color: #555; }
+  .checklist li { list-style: none; margin-bottom: 6pt; }
+  .checklist { padding-left: 4pt; }
+  .checklist li::before { content: "☐  "; font-size: 11pt; }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<section class="cover">
+  <span class="tag">Setup &amp; Customization Guide</span>
+  <h1>Jump Height Brainrot Game Pack</h1>
+  <div class="sub-title">A complete, no-programming-required walkthrough for configuring, rebranding, restocking and balancing your copy of the template — done entirely inside Roblox Studio.</div>
+  <p>This guide assumes no coding experience and no extra software. Every step tells you exactly which Explorer location to open, exactly what to change, and exactly what Studio screen to use. Anything that means editing a script uses a <span class="badge badge-code">SCRIPT</span> tag; anything done entirely inside Studio's Explorer/Properties uses a <span class="badge badge-studio">STUDIO</span> tag; anything done on the Roblox website uses a <span class="badge badge-web">WEBSITE</span> tag.</p>
+  <div class="box footer-note">
+    Covers: opening your place under your own group · enabling the services the game needs · <b>locking down the Admin Panel, which currently has no owner check at all</b> · re-uploading brainrot idle animations under your own account · switching to a live save store · replacing every Game Pass and Developer Product ID · creating your own badges · adding new brainrots and boulders · every balance knob explained · the world layout the code expects · a pre-publish checklist.
+  </div>
+</section>
+
+<!-- ============ TOC ============ -->
+<section>
+<h2 id="toc">Table of Contents</h2>
+<ul class="toc">
+  <li><span class="num">1</span> Getting the Project Open in Studio</li>
+  <li><span class="num">2</span> Turning On the Services Your Game Needs</li>
+  <li><span class="num">3</span> Locking Down the Admin Panel (do this first)</li>
+  <li><span class="num">4</span> Re-Uploading Brainrot Idle Animations</li>
+  <li><span class="num">5</span> Switching to a Live Save Store</li>
+  <li><span class="num">6</span> Setting Your Roblox Group (the Like &amp; Join Reward)</li>
+  <li><span class="num">7</span> Replacing Every Monetization ID With Your Own</li>
+  <li><span class="num">8</span> Creating Your Own Badges</li>
+  <li><span class="num">9</span> How the Game Fits Together (read once before Chapters 10-11)</li>
+  <li><span class="num">10</span> Adding a New Brainrot</li>
+  <li><span class="num">11</span> Adding or Changing a Boulder</li>
+  <li><span class="num">12</span> Balancing the Game — Every Knob, Explained</li>
+  <li><span class="num">13</span> The World Layout the Code Expects</li>
+  <li><span class="num">14</span> UI: Pop-Up Frames and the CloseButton/ToggleButton Convention</li>
+  <li><span class="num">15</span> Pre-Publish Checklist</li>
+</ul>
+</section>
+
+<!-- ============ 1 ============ -->
+<section>
+<h2 id="s1">1. Getting the Project Open in Studio</h2>
+<div class="box step-goal">Open your copy of the game, save it under your own Roblox group, and learn the one skill you'll reuse for every step in this guide: opening a ModuleScript in the Explorer and editing it.</div>
+
+<h3>1.1 Open the place <span class="badge badge-studio">STUDIO</span></h3>
+<p>You were given a Roblox place, currently showing in Studio as <b>Jump high Brainrot Game pack</b>. It opens fully built and ready to edit — nothing to install, nothing to build.</p>
+
+<h3>1.2 Save it under your own group <span class="badge badge-studio">STUDIO</span></h3>
+<ol>
+  <li>In Studio's <b>File</b> menu, choose <b>Save to Roblox As…</b></li>
+  <li>Set the creator to your own Roblox <b>Group</b>, not your personal account. Your Game Passes, your Developer Products, your Badges and your Like &amp; Join reward (Chapters 6-8) all need to belong to the same creator as the game.</li>
+  <li>Name it and click <b>Save</b>. This is now your own, fully independent copy.</li>
+</ol>
+<div class="box tip">Create the group first at roblox.com if you don't have one yet — do it before Chapter 8, or you'll have to re-create badges a second time under the right creator.</div>
+
+<h3>1.3 How every step in this guide works <span class="badge badge-studio">STUDIO</span></h3>
+<p>This game's settings live in ModuleScripts under a handful of top-level folders. A path in this guide reads left to right as folders to open in the Explorer, e.g.:</p>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/SharedConfigs/BrainrotConfigs</td></tr></table>
+<p>Open <code>ReplicatedStorage</code>, then <code>SharedConfigs</code>, then double-click <code>BrainrotConfigs</code> to open it in Studio's Script Editor. Save the whole place with <b>Ctrl+S</b> when you're done.</p>
+
+<h3>1.4 The folders everything lives in</h3>
+<table class="kv">
+  <tr><td class="path">ReplicatedStorage/SharedConfigs</td><td>Every number, price, rarity and ID in the game. Most of your work happens here.</td></tr>
+  <tr><td class="path">ReplicatedStorage/Assets</td><td>Every model the game clones at runtime: brainrots (by mutation), boulders, traits, VFX, gradients, GUIs.</td></tr>
+  <tr><td class="path">ReplicatedStorage/Utils</td><td>Shared helper modules (e.g. <code>BrainrotUtils</code>). You'll read these to understand behaviour, but rarely need to edit them.</td></tr>
+  <tr><td class="path">ReplicatedStorage/Client/Controllers</td><td>Client-side UI and gameplay controllers (menus, jump feel, animation playback).</td></tr>
+  <tr><td class="path">ServerScriptService/Managers</td><td>One ModuleScript per game system (spawning, podiums, rebirth, admin panel…), wired together by the <code>Server</code> script.</td></tr>
+  <tr><td class="path">ServerScriptService/ServerConfigs</td><td>Server-only tuning, currently just brainrot spawn-density settings.</td></tr>
+  <tr><td class="path">Workspace</td><td>The physical map: the rarity floors, the boulder lanes, the player bases (Chapter 13).</td></tr>
+</table>
+<div class="box warn">Names are the glue in this template. A brainrot's model name, its <code>Chances</code>/<code>Rates</code> config key and its (optional) idle-animation key all have to match <b>character for character</b>, including spaces and capitalisation, and the model has to exist under <b>every mutation folder</b> you want it able to roll into. Almost every "I added a brainrot and it broke" problem is a name that doesn't match somewhere.</div>
+
+</section>
+
+<!-- ============ 2 ============ -->
+<section>
+<h2 id="s2">2. Turning On the Services Your Game Needs</h2>
+<div class="box step-goal">Enable the Roblox backend services this template relies on, so saving, the global leaderboard, and cross-server admin actions all work in Studio and after publishing.</div>
+
+<h3>2.1 Enable Studio Access to API Services <span class="badge badge-studio">STUDIO</span></h3>
+<ol>
+  <li><b>Home</b> tab → <b>Game Settings</b> → <b>Security</b> tab.</li>
+  <li>Turn on <b>Enable Studio Access to API Services</b>.</li>
+  <li>Click <b>Save</b>.</li>
+</ol>
+<p>Without this, testing in Studio will fail to save player data and the world leaderboards (Money / Jump Power / Time Played) will stay blank.</p>
+
+<h3>2.2 What each service is used for (informational)</h3>
+<table class="kv">
+  <tr><td><b>DataStoreService</b></td><td>Player saves (via ProfileStore, Chapter 5), the global leaderboard, and the shared stock counter for the Limited-brainrot exchange event (Chapter 12.9).</td></tr>
+  <tr><td><b>MessagingService</b></td><td>Broadcasts every Admin Panel action (<code>SpawnRarity</code>, <code>SpawnEvent</code>, <code>SetLuck</code>, <code>Announce</code>) to every other live server, so an admin action taken in one server applies everywhere. Works automatically once API access is enabled.</td></tr>
+  <tr><td><b>MarketplaceService</b></td><td>Every Game Pass and Developer Product purchase (Chapter 7). Needs real IDs, nothing to toggle.</td></tr>
+  <tr><td><b>GroupService</b></td><td>The Like &amp; Join reward's membership check (Chapter 6).</td></tr>
+  <tr><td><b>BadgeService</b></td><td>Welcome, first-rarity, index-completion and limited-exchange badges (Chapter 8).</td></tr>
+</table>
+<div class="box warn">These all work automatically once you <b>publish</b> — the Studio toggle above only affects testing inside the editor.</div>
+
+</section>
+
+<!-- ============ 3 ============ -->
+<section>
+<h2 id="s3">3. Locking Down the Admin Panel (do this first)</h2>
+<div class="box step-goal">Restrict the in-game Admin Panel to you and your team before anyone else can touch it. This is more urgent here than in most templates — read why below.</div>
+
+<div class="box danger">Right now, <b>the Admin Panel has no owner check at all</b>. The whitelist exists in the config, but the code that's supposed to enforce it is commented out. Any player in your game can currently fire admin actions — including force-spawning Secret/Supernova/Solarflare-rarity brainrots and setting server-wide luck — for free, on every server at once.</div>
+
+<h3>3.1 Where the whitelist lives <span class="badge badge-code">SCRIPT</span></h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/SharedConfigs/AdminWhitelist</td></tr></table>
+<pre><code>return{
+    1106267731, -- Ghaith
+    2384494328, -- Yahia
+}</code></pre>
+<p>These are the template author's own Roblox User IDs. Replace them with yours (and your team's):</p>
+<ol>
+  <li><b>(Website)</b> Find a User ID at <code>roblox.com/users/<b>10454577227</b>/profile</code> — the number in the URL.</li>
+  <li>Replace the numbers above, one per line, comma-separated. Keep the list format (a plain array of numbers).</li>
+</ol>
+
+<h3>3.2 Turn the check back on <span class="badge badge-code">SCRIPT</span></h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ServerScriptService/Managers/AdminPanelManager</td></tr></table>
+<p>Find this block near the bottom of the script (the check is wrapped in a comment, so it currently never runs):</p>
+<pre><code>ReplicatedStorage.Remotes.AdminPanelAction.OnServerEvent:Connect(function(player,action,arg1,arg2)
+    --[[if not table.find(ADMIN_WHITELIST,player.UserId) then
+        warn("player isn't admin")
+        return
+    end]]
+    HandleAdminPanelAction(action,arg1,arg2)
+    BroadcastToAllServers(action, arg1, arg2)
+end)</code></pre>
+<p>Delete the <code>--[[</code> right before <code>if not table.find</code> and the matching <code>]]</code> right after <code>end</code>, so the block reads as real code instead of a comment:</p>
+<pre><code>ReplicatedStorage.Remotes.AdminPanelAction.OnServerEvent:Connect(function(player,action,arg1,arg2)
+    if not table.find(ADMIN_WHITELIST,player.UserId) then
+        warn("player isn't admin")
+        return
+    end
+    HandleAdminPanelAction(action,arg1,arg2)
+    BroadcastToAllServers(action, arg1, arg2)
+end)</code></pre>
+
+<h3>3.3 What the panel can do</h3>
+<table>
+  <tr><th>Action</th><th>Effect</th></tr>
+  <tr><td><code>SpawnRarity</code></td><td>Force-spawns one brainrot of the given rarity immediately (used by the panel's "spawn" buttons).</td></tr>
+  <tr><td><code>SpawnEvent</code></td><td>Force-starts a world event (Radioactive / UFO / Crimson / Thunderstorm) early.</td></tr>
+  <tr><td><code>SetLuck</code></td><td>Sets the server-wide rarity luck value (the same effect a Server Luck Developer Product grants, Chapter 7).</td></tr>
+  <tr><td><code>Announce</code></td><td>Sends an Info notification to every player in the server.</td></tr>
+</table>
+<div class="box tip">After fixing both files, test it: join with a non-whitelisted alt account (or temporarily remove your own ID) and confirm the panel's actions are refused with the <code>"player isn't admin"</code> warning in the Output window, then put your ID back.</div>
+
+</section>
+
+<!-- ============ 4 ============ -->
+<section>
+<h2 id="s4">4. Re-Uploading Brainrot Idle Animations</h2>
+<div class="box step-goal">Make brainrots play an idle animation instead of standing frozen, using clips uploaded under your own account.</div>
+
+<div class="box warn">Roblox won't play an animation asset unless it was uploaded by the same creator that owns the game. On top of that, the idle-animation table in this template currently ships <b>entirely commented out</b> — right now, <i>no</i> brainrot in the game plays an idle animation, regardless of who owns it.</div>
+
+<h3>4.1 Where the config lives <span class="badge badge-code">SCRIPT</span></h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/SharedConfigs/BrainrotConfigs</td></tr></table>
+<p>Near the top of the file:</p>
+<pre><code>BrainrotConfigs.IdleAnimations = {
+    --[[
+    ["Agarrini La Pallini"] = 101111060712673,
+    ["Avocadini Guffo"] = 120801122798811,
+    ...
+    ]]
+}</code></pre>
+<p>The whole table is wrapped in a <code>--[[ ]]</code> comment block. To turn any of it on, move that entry (or the whole table) outside the comment.</p>
+<div class="box warn">Notice the values are <b>plain numbers with no <code>rbxassetid://</code> prefix</b> — that's correct for this file. The controller that reads it adds the prefix itself (see 4.3). If you paste a full <code>"rbxassetid://…"</code> string here, the animation will fail to load.</div>
+
+<h3>4.2 Where the reference rig lives <span class="badge badge-studio">STUDIO</span></h3>
+<p>Three sample brainrot models are kept in <span class="path">ServerStorage</span> as a reupload reference: <code>Agarrini La Pallini</code>, <code>Chimpanzini Bananini</code> and <code>Strawberry Elephant</code>. Each has an <code>AnimationController → Animator → Idle</code> setup, and <code>Chimpanzini Bananini</code> additionally keeps a raw <code>Reupload</code> KeyframeSequence ready to publish. This is the rig shape the animation system expects — copy it onto your own brainrot models the same way you'd add one for a new brainrot (Chapter 10, Step 3).</p>
+
+<h3>4.3 How the lookup works</h3>
+<table class="kv"><tr><td>Script (read-only reference)</td><td class="path">ReplicatedStorage/Client/Controllers/BrainrotAnimationController</td></tr></table>
+<pre><code>local animationId = BRAINROT_ANIMATIONS[brainrotName]
+if not animationId then return end
+local animation = Instance.new("Animation")
+animation.AnimationId = "rbxassetid://" .. animationId
+local animator = brainrot:FindFirstChild("AnimationController",true):FindFirstChild("Animator")
+...</code></pre>
+<p>It looks the clip up by the brainrot's <b>exact model name</b> (no suffix, unlike a "Walk"/"Idle" naming convention), and needs an <code>AnimationController → Animator</code> descendant inside the model. Missing either one is silent — no error, the brainrot just doesn't animate.</p>
+
+<h3>4.4 How to re-upload one clip <span class="badge badge-studio">STUDIO</span></h3>
+<ol>
+  <li>In the Explorer, find the KeyframeSequence (or record your own with the <b>Animation Editor</b> against a copy of the rig) and right-click it.</li>
+  <li>Choose <b>Save to Roblox…</b> and set the creator to your own group. Submit.</li>
+  <li>Copy the new numeric asset ID Studio shows you.</li>
+  <li>Add or edit the matching line in <code>BrainrotConfigs.IdleAnimations</code>, keeping it a plain number:
+    <pre><code>["Chimpanzini Bananini"] = YOUR_NEW_ID_HERE,</code></pre>
+  </li>
+</ol>
+<div class="box tip">You don't have to animate every brainrot before publishing — an unset entry just means that brainrot stands still, which is a perfectly reasonable v1. Treat this chapter as a chapter you can revisit, not a launch blocker.</div>
+
+</section>
+
+<!-- ============ 5 ============ -->
+<section>
+<h2 id="s5">5. Switching to a Live Save Store</h2>
+<div class="box step-goal">Give your live game its own permanent save-store name before real players join.</div>
+
+<h3>5.1 The player-data store <span class="badge badge-code">SCRIPT</span></h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ServerScriptService/Managers/DataManager (the ModuleScript named DataManager, not its Template child)</td></tr></table>
+<pre><code>local KEY = "HighJumpRelease"
+if RunService:IsStudio() then
+    KEY = KEY .. "STUDIO88"
+end
+local PlayerStore = ProfileStore.New(KEY, PROFILE_TEMPLATE)</code></pre>
+<p>Player saves go through the bundled <b>ProfileStore</b> package — there's no raw DataStore boilerplate to write yourself. Testing in Studio automatically uses a separate suffixed key, so your test saves never collide with real players'.</p>
+<div class="box warn">Change <code>"HighJumpRelease"</code> to something unique to your game before launch, and never touch it again once real players have joined — changing it starts everyone from zero. If you ever need a clean wipe post-launch, append a version number instead (e.g. <code>"MyGame_v2"</code>).</div>
+
+<h3>5.2 Starting values <span class="badge badge-code">SCRIPT</span></h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ServerScriptService/Managers/DataManager/Template</td></tr></table>
+<p>This is what a brand-new player's save looks like. Unlike some templates, it does <b>not</b> ship with an inflated testing balance — <code>Money = 0</code> is already launch-safe.</p>
+<table>
+  <tr><th>Field</th><th>Starts at</th><th>What it is</th></tr>
+  <tr><td><code>Money</code></td><td>0</td><td>Main currency. Also drives the global Money leaderboard.</td></tr>
+  <tr><td><code>JumpPower</code></td><td>50</td><td>Governs jump height (Chapter 12.2). Never set this below 2 — the upgrade math can't start from zero.</td></tr>
+  <tr><td><code>Rebirth</code></td><td>0</td><td>Also drives the global Rebirth-adjacent leaderboards.</td></tr>
+  <tr><td><code>TimePlayed</code></td><td>0</td><td>Seconds played, ticks up every second while online. Drives the Time Played leaderboard.</td></tr>
+  <tr><td><code>CarryPower</code></td><td>1</td><td>How many brainrots can be held at once (Chapter 12.5).</td></tr>
+  <tr><td><code>OwnedPodiumsAmount</code></td><td>10</td><td>How many of your base's podiums are unlocked (Chapter 12.3).</td></tr>
+  <tr><td><code>BaseUpgradeLevel</code> / <code>SquatLevel</code></td><td>0 / 1</td><td>Current base-upgrade tier, and treadmill-style squat tier.</td></tr>
+  <tr><td><code>Inventory</code> / <code>Podiums</code></td><td>empty</td><td>Brainrots held in the backpack, and brainrots placed on your base's podiums.</td></tr>
+  <tr><td><code>Index</code> / <code>IndexCompleted</code></td><td>empty / all false</td><td>The animal index, per mutation tab.</td></tr>
+  <tr><td><code>GamePasses</code></td><td>VIP / 2xMoney = false</td><td>Cached ownership flags for the two real Game Passes (Chapter 7).</td></tr>
+  <tr><td><code>DeliveredForLimiteds</code> / <code>HasLimitedBadge</code></td><td>empty / false</td><td>Progress toward the Limited-brainrot exchange (Chapter 12.9).</td></tr>
+</table>
+
+<h3>5.3 A second, separate DataStore</h3>
+<p><span class="path">ServerScriptService/Managers/LimitedBrainrotManager</span> keeps its own raw DataStore (<code>LimitedBrainrotStock_Main</code>, or <code>_Test</code> in Studio) tracking the shared global stock of the current Limited-exchange brainrot. You don't need to rename this one — it's a single shared counter for your whole game, and renaming it just resets that stock back to full (Chapter 12.9).</p>
+
+</section>
+
+<!-- ============ 6 ============ -->
+<section>
+<h2 id="s6">6. Setting Your Roblox Group (the Like &amp; Join Reward)</h2>
+<div class="box step-goal">Point the in-game group-join reward at your own group instead of the template author's.</div>
+
+<table class="kv"><tr><td>Script to edit</td><td class="path">ServerScriptService/Managers/LikeGameReward</td></tr></table>
+<pre><code>local groupId = 760396762
+local REWARD = "Chimpanzini Bananini"</code></pre>
+<ol>
+  <li><b>(Website)</b> Open your group on roblox.com — the Group ID is the number in the URL.</li>
+  <li>Replace <code>760396762</code> with your Group ID.</li>
+  <li>Optionally change <code>REWARD</code> to any other valid brainrot name (anything with a matching entry in <code>BrainrotConfigs.Chances</code> and <code>.Rates</code>, Chapter 10).</li>
+</ol>
+<p>The check only verifies group <b>membership</b> via <code>GroupService:GetGroupsAsync</code> (the on-screen copy also asks players to "like" the game, but the code doesn't check that). The reward is a one-time grant per player, tracked by the <code>ClaimedLikeReward</code> save field.</p>
+
+</section>
+
+<!-- ============ 7 ============ -->
+<section>
+<h2 id="s7">7. Replacing Every Monetization ID With Your Own</h2>
+<div class="box step-goal">Make every Robux button in the game sell something YOU own, so the money goes to you.</div>
+
+<div class="box warn">Every ID in this file currently belongs to the template author's own game. Publish without replacing them and purchases will fail or try to sell items you don't own.</div>
+
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/SharedConfigs/PayToWinConfigs</td></tr></table>
+
+<h3>7.1 The two real Game Passes</h3>
+<p>Unlike some templates, these two are genuine Roblox <b>Game Passes</b>, not Developer Products — create them as Game Passes on the Creator Dashboard.</p>
+<table>
+  <tr><th>Field</th><th>Effect</th></tr>
+  <tr><td><code>GAMEPASS_IDS.VIP</code></td><td>1.25× money-generation multiplier (<code>VIP_MULTI</code>), stacked with every other multiplier.</td></tr>
+  <tr><td><code>GAMEPASS_IDS["2xMoney"]</code></td><td>Doubles money generation outright.</td></tr>
+</table>
+
+<h3>7.2 Developer Products</h3>
+<p>Everything else in this file is a Developer Product. Create one per row below under <b>Creator Dashboard → Monetization → Developer Products</b>, then paste its ID in — keep every field <i>name</i> unchanged, replace only the numbers.</p>
+<table>
+  <tr><th>Field</th><th>What it sells</th></tr>
+  <tr><td><code>MONEY_PACK_IDS</code> (5, positional)</td><td>One-shot Cash packs. Matched by position to <code>MONEY_PACKS</code> (50k/100k/250k/500k/1M) — the amount lives there, not in the ID list.</td></tr>
+  <tr><td><code>SERVER_LUCK_PRODUCT_IDS</code> (5)</td><td>Temporary server-wide rarity luck (2×/4×/6×/8×/10×) lasting <code>SERVER_LUCK_DURATION</code> (20 min).</td></tr>
+  <tr><td><code>STEAL_PRODUCT_IDS</code> (one per rarity, 10 total)</td><td>Bought from a podium's "duplicate" action — instantly grants a copy of that exact brainrot (same mutation and traits) to the buyer.</td></tr>
+  <tr><td><code>REVIVE_PRODUCT_ID</code></td><td>Teleports the buyer back to their exact death position after a boulder kill, and drops all held brainrots there too (handled by <code>SpawnBrainrotsManager.DropAllHeldAnimals</code>).</td></tr>
+  <tr><td><code>SKIP_REBIRTH_PRODUCT_ID</code></td><td>Performs a rebirth without meeting the Jump Power cost.</td></tr>
+  <tr><td><code>SKIP_10_POWER_ID</code></td><td>Grants +10 Jump Power for free (same effect as paying for it with Money).</td></tr>
+  <tr><td><code>PRO_PACK_ID</code> / <code>STARTER_PACK_ID</code></td><td>Bundles that grant the brainrots listed in <code>PRO_PACK_ANIMALS</code> / <code>STARTER_PACK_ANIMALS</code>.</td></tr>
+  <tr><td><code>SKIP_CARRY</code></td><td>Carry-power skip/boost purchase.</td></tr>
+  <tr><td><code>TELEPORT_TO_BASE_ID</code></td><td>Instant teleport back to the buyer's own base.</td></tr>
+  <tr><td><code>SKIP_LIMITED_ID</code></td><td>Skips the delivery requirement and immediately grants the current Limited-exchange brainrot (still consumes one unit of the shared stock, Chapter 12.9).</td></tr>
+  <tr><td><code>WIPE_OBSTACLES</code></td><td>Destroys every active boulder and pauses new spawns for <code>PAUSE_TIME_ON_DESTROY</code> seconds (Chapter 11).</td></tr>
+  <tr><td><code>CLAIM_10X_MONEY</code></td><td>Multiplies pending offline-grind earnings by 10× before claiming (Chapter 12.7).</td></tr>
+  <tr><td><code>SPAWN_SUPERNOVA_NOW</code></td><td>Force-spawns a Supernova brainrot immediately, same as the timed event firing early.</td></tr>
+  <tr><td><code>BRAINROT_ROBUX_PURCHASES</code> (5 entries)</td><td>Direct-buy a specific brainrot: Pandaccini Bananini (Legendary), Bombardino Crocodilo (Mythical), Ti Ti Ti Sahur (Cosmic), Tung tung tung sahur (Secret), Udin din din dun (Supernova). Each entry is <code>{id, brainrot, rarity}</code> — replace only the <code>id</code>.</td></tr>
+</table>
+<div class="box tip">After replacing IDs, click through each button once in a live test server (Developer Products can't be purchased in Studio's Play mode) to confirm the purchase prompt opens with your product, not an error.</div>
+
+</section>
+
+<!-- ============ 8 ============ -->
+<section>
+<h2 id="s8">8. Creating Your Own Badges</h2>
+<div class="box step-goal">Badges are scoped to the universe that created them, so every badge ID shipped here belongs to the template author's game and won't award correctly in yours.</div>
+
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/SharedConfigs/BadgeConfigs</td></tr></table>
+<table>
+  <tr><th>Badge</th><th>Awarded when</th></tr>
+  <tr><td><code>AwardWelcomeBadge</code></td><td>A player joins for the first time.</td></tr>
+  <tr><td><code>FirstRarityBadge</code> (6 entries)</td><td>First time a player obtains a brainrot of that rarity — Legendary, Mythical, Cosmic, Secret, Supernova, Solarflare. Common through Epic intentionally have no badge.</td></tr>
+  <tr><td><code>IndexCollectorBadges</code> (3 of 6 configured)</td><td>Completing a mutation tab of the animal index. <b>Normal, Gold and Diamond are wired up; Galaxy, Volcano and Exotic are commented out</b> — completing those two harder tabs currently awards nothing.</td></tr>
+  <tr><td><code>FirstLimitedBadgeId</code></td><td>First successful Limited-brainrot exchange (Chapter 12.9).</td></tr>
+</table>
+<ol>
+  <li><b>(Website)</b> Creator Dashboard → your experience → <b>Engagement → Badges</b> → create one badge per row above (any art/name you like).</li>
+  <li><b>(Script)</b> Paste each new badge ID over the matching number. <code>AwardBadgeSafely</code> already retries and just logs a warning on failure, so a badge you haven't created yet won't crash anything — it'll simply never award.</li>
+  <li>Consider adding the missing <code>Galaxy</code>, <code>Volcano</code> and <code>Exotic</code> rows to <code>IndexCollectorBadges</code> to close that gap.</li>
+</ol>
+
+</section>
+
+<!-- ============ 9 ============ -->
+<section>
+<h2 id="s9">9. How the Game Fits Together</h2>
+<div class="box step-goal">A five-minute read that makes Chapters 10-11 obvious instead of fiddly. Skip it if you only want to retune numbers.</div>
+
+<h3>9.1 The core loop</h3>
+<ol>
+  <li>The map is a vertical tower split into <b>rarity floors</b> — Common up through Solarflare — reached by jumping progressively higher as your <b>Jump Power</b> stat increases.</li>
+  <li>Each floor continuously spawns <b>carriable brainrots</b> up to a per-floor cap, refilled every few seconds; an uncollected one despawns after a random 30-60s window.</li>
+  <li>Every spawned brainrot rolls a <b>mutation</b> (Normal / Gold / Diamond / Galaxy / Volcano / Exotic) that multiplies its money value, and can also gain a temporary <b>trait</b> during a world event (Chapter 12.6) for an even bigger multiplier.</li>
+  <li>Walk up to one and hold the <b>Carry</b> prompt to pick it up. How many you can hold at once is capped by your <b>Carry Power</b> stat (Chapter 12.5).</li>
+  <li>Carry it back to your own <b>base</b> and place it on an empty <b>podium</b> — it starts generating Money every second, or sell it on the spot for a flat one-time payout instead.</li>
+  <li>Collect the money that's accrued on a podium by touching its collection trigger.</li>
+  <li>Spend Money to raise your <b>Jump Power</b> (reach higher floors) and to <b>upgrade your base</b> (unlock more podiums, across up to 4 floors of your own base).</li>
+  <li><b>Rebirth</b> once you have enough Jump Power banked to pay the rebirth cost: it resets your Jump Power but grants a permanent money multiplier and is the gate that unlocks your next base floor.</li>
+  <li><b>Boulders</b> roll down the tower on a timer and knock/kill anything they hit, dropping everything the victim was carrying; a Robux Revive teleports them back to where they died.</li>
+</ol>
+
+<h3>9.2 Where the money multiplier comes from</h3>
+<p>A podium's per-second payout is the brainrot's base <code>Rate</code>, multiplied by every stacking bonus at once:</p>
+<pre><code>Rate  ×  Mutation multi  ×  (1 + Friends-in-server bonus)  ×  Rebirth multi
+     ×  2xMoney pass (×2)  ×  VIP pass (×1.25)  ×  Index-completion bonus  ×  Trait multi</code></pre>
+<p>Selling a brainrot instead of placing it pays a flat one-time <code>Rate × 10</code>, with none of the above multipliers applied.</p>
+
+<h3>9.3 The name chain</h3>
+<p>Here is every place one brainrot's name has to appear, in order. Chapter 10 is this diagram written out as steps.</p>
+<pre><code>Assets/Brainrots/Normal/<b>Dragon Cannelloni</b>            (the model — repeat per mutation folder you want it to roll into)
+BrainrotConfigs.Chances.Legendary["<b>Dragon Cannelloni</b>"] = weight   (which rarity it belongs to, and how often)
+BrainrotConfigs.Rates["<b>Dragon Cannelloni</b>"] = 12000                (its $/s value, also × 10 for its sell price)
+BrainrotConfigs.IdleAnimations["<b>Dragon Cannelloni</b>"] = 123456      (optional — Chapter 4)</code></pre>
+<p>A brainrot has no rarity field of its own — <code>BrainrotUtils.GetRarityFromBrainrot</code> finds it by searching which <code>Chances</code> table the name appears under, so a name can only belong to one rarity at a time.</p>
+
+</section>
+
+<!-- ============ 10 ============ -->
+<section>
+<h2 id="s10">10. Adding a New Brainrot</h2>
+<div class="box step-goal">Add a brand-new brainrot that spawns on an existing rarity floor, can be carried, placed for income or sold, and shows up in the index.</div>
+
+<h3>Step 1 — Add the model(s) <span class="badge badge-studio">STUDIO</span></h3>
+<ol>
+  <li>Add a Model under <span class="path">ReplicatedStorage/Assets/Brainrots/Normal</span>, named exactly your brainrot's name (e.g. <code>Dragon Cannelloni</code>), with its <b>PrimaryPart</b> set.</li>
+  <li>If you want it able to roll every mutation, duplicate that same model into <span class="path">.../Brainrots/Gold</span>, <code>Diamond</code>, <code>Galaxy</code>, <code>Volcano</code> and <code>Exotic</code> too, under the identical name. A mutation roll for a brainrot with no model in that mutation's folder will error when it tries to spawn — recolouring the duplicates (see <code>BrainrotConfigs.MutationColours</code> for the palette) is a nice touch but not required.</li>
+</ol>
+<div class="box tip">Only the <code>Normal</code> folder is strictly required to make the brainrot spawnable at all — the mutation roll simply can't select a mutation whose folder is missing that name. Add the other five folders whenever you have time.</div>
+
+<h3>Step 2 — (Optional) give it an idle animation <span class="badge badge-code">SCRIPT</span></h3>
+<p>Add an <code>AnimationController → Animator</code> inside the model (copy the pattern from one of the three sample rigs in <span class="path">ServerStorage</span>, Chapter 4.2), then add its clip ID to <span class="path">ReplicatedStorage/SharedConfigs/BrainrotConfigs.IdleAnimations</span> as a plain number — see Chapter 4 for the exact format.</p>
+
+<h3>Step 3 — Add the config entries <span class="badge badge-code">SCRIPT</span></h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/SharedConfigs/BrainrotConfigs</td></tr></table>
+<pre><code>BrainrotConfigs.Chances.Legendary = {
+    ...
+    ["Dragon Cannelloni"] = 0.25,
+}
+
+BrainrotConfigs.Rates = {
+    ...
+    ["Dragon Cannelloni"] = 12_000,
+}</code></pre>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td><code>Chances.&lt;Rarity&gt;[name]</code></td><td>A relative weight, valid only <i>within that one rarity's table</i> (not the whole game). <code>GetRandomBrainrotNameFromClass</code> sums every weight in that rarity and picks proportionally — adding an entry dilutes the others in the same rarity, so scale them if you want the old odds preserved.</td></tr>
+  <tr><td><code>Rates[name]</code></td><td>The flat $/s value used both for podium income (before multipliers, Chapter 9.2) and for its instant sell price (<code>Rate × SellPriceMultiplier</code>, currently ×10).</td></tr>
+</table>
+<div class="box warn">A name can only appear once across the whole <code>Chances</code> table (once per rarity, and never in two rarities at the same time) — <code>GetRarityFromBrainrot</code> just returns the first rarity it finds the name under.</div>
+
+<h3>Step 4 — Make sure it can spawn</h3>
+<p>Its rarity needs at least one Part under <span class="path">Workspace/Floors</span> named exactly that rarity (Chapter 13) — a rarity present in <code>Chances</code> but with no matching Floor part will never actually appear in the world.</p>
+
+<h3>Step 5 — Test it <span class="badge badge-studio">STUDIO</span></h3>
+<p>Once the Admin Panel whitelist is fixed (Chapter 3), press Play, open the panel, and use its <code>SpawnRarity</code> action targeting the rarity you added the brainrot to — or just wait for the floor's normal restock cycle. Carry it home, place it on a podium, and confirm it generates money and (if configured) animates.</p>
+
+</section>
+
+<!-- ============ 11 ============ -->
+<section>
+<h2 id="s11">11. Adding or Changing a Boulder</h2>
+<div class="box step-goal">Add a new hazard type, or bring back one of the shipped-but-disabled log variants.</div>
+
+<table class="kv"><tr><td>Script to edit</td><td class="path">ReplicatedStorage/SharedConfigs/BouldersConfigs</td></tr></table>
+<p>Eight boulder types are active (Spiky, Normal, Slow, Fast, Crimson, UFO, Radioactive, Rocky Boulder); six "Log" variants (Rotten, Burnt, Fast, Normal, Giant, Spiky Log) ship commented out and ready to re-enable, including one marked <code>isGiant</code>.</p>
+<pre><code>Boulders = {
+    ["Spiky Boulder"] = { speed = 120, chance = 15 },
+    ...
+}</code></pre>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td><code>speed</code></td><td>Travel speed along its lane. Combined with <code>FALLING_SPEED_MULTI</code> on any waypoint marked to "fall".</td></tr>
+  <tr><td><code>chance</code></td><td>A relative weight among all non-giant boulders when one is randomly picked to spawn.</td></tr>
+  <tr><td><code>isGiant</code></td><td>Optional. Restricts the boulder to lane 3 (reserved for giants), excludes it from the normal random pool and from the double-boulder roll.</td></tr>
+</table>
+
+<h3>Adding a new boulder <span class="badge badge-studio">STUDIO</span></h3>
+<ol>
+  <li>Add a Model under <span class="path">ReplicatedStorage/Assets/Boulders</span>, named exactly your new config key. It needs a <code>Visual</code> part or model (used for size and the rolling spin), and optionally a <code>Hitboxes</code> folder.</li>
+  <li>Add a matching entry to <code>BouldersConfigs.Boulders</code> as shown above.</li>
+</ol>
+
+<h3>The shared timing knobs</h3>
+<table>
+  <tr><th>Knob</th><th>Current</th><th>Effect of raising it</th></tr>
+  <tr><td><code>MIN_TIME_BETWEEN_BOULDERS</code> / <code>MAX_TIME_BETWEEN_BOULDERS</code></td><td>6 / 8s</td><td>Widen or narrow the random gap between boulder spawns.</td></tr>
+  <tr><td><code>DOUBLE_BOULDER_CHANCE</code></td><td>0.8</td><td>Chance a second boulder spawns on the other lane at the same time as a normal (non-giant) one.</td></tr>
+  <tr><td><code>FALLING_SPEED_MULTI</code></td><td>4</td><td>Extra speed multiplier applied on any waypoint Part with a <code>Fall</code> attribute set.</td></tr>
+  <tr><td><code>SPIN_SPEED</code></td><td>3</td><td>How fast a boulder visually spins while rolling.</td></tr>
+  <tr><td><code>REVIVE_COOLDOWN</code></td><td>10s</td><td>How soon after a revive a player can be one-shot by another boulder again — a short grace window.</td></tr>
+  <tr><td><code>PAUSE_TIME_ON_DESTROY</code></td><td>15s</td><td>How long spawning pauses after the <code>WIPE_OBSTACLES</code> Developer Product is used.</td></tr>
+</table>
+<p>Lanes live in <span class="path">Workspace/BoulderPaths</span> — two normal lanes (<code>1</code>, <code>2</code>) and one giant-only lane (<code>3</code>), see Chapter 13.</p>
+
+</section>
+
+<!-- ============ 12 ============ -->
+<section>
+<h2 id="s12">12. Balancing the Game — Every Knob, Explained</h2>
+<div class="box step-goal">A complete reference of every number that affects pacing, difficulty or the economy — where it lives, what it currently is, and what changing it does.</div>
+
+<h3>12.1 Money, mutations and traits</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">SharedConfigs/BrainrotConfigs</td></tr></table>
+<table>
+  <tr><th>Knob</th><th>Current</th><th>Meaning</th></tr>
+  <tr><td><code>MutationMultipliers</code></td><td>Normal 1×, Gold 1.2×, Diamond 1.5×, Galaxy 2×, Volcano 3×, Exotic 5×</td><td>Money-rate multiplier per mutation.</td></tr>
+  <tr><td><code>MutationChances</code></td><td>Normal 85%, Gold 7.5%, Diamond 4.5%, Galaxy 2.4%, Volcano 1.1%, Exotic 0.1%</td><td>Relative weights for the mutation roll on spawn.</td></tr>
+  <tr><td><code>TraitMutlis</code></td><td>Crimson +2, Radioactive +3, UFO +4, Thunderstorm +4.5</td><td>Added on top of 1× per active trait during a world event (stacks additively if a brainrot somehow carries more than one).</td></tr>
+  <tr><td><code>SellPriceMultiplier</code></td><td>10</td><td>Instant-sell price = <code>Rate × this</code>.</td></tr>
+</table>
+
+<h3>12.2 Jump Power</h3>
+<table class="kv"><tr><td>Scripts to edit</td><td class="path">SharedConfigs/PurchasePowerConfigs · SharedConfigs/JumpConfigs</td></tr></table>
+<p><code>PurchasePowerConfigs</code> is the Money cost of raising Jump Power by one point at a time, from <code>FirstUpgrade = 51</code> up to <code>LastUpgrade = 800</code> (a player starts at 50, per the save Template). <code>JumpConfigs.ACTUAL_JUMP_POWER_MAP</code> is the physics side — it maps a handful of Jump Power key-points to the character's real <code>Humanoid.JumpPower</code>, interpolating between them; values between key-points don't need their own row.</p>
+<table>
+  <tr><th>Knob</th><th>Current</th><th>Meaning</th></tr>
+  <tr><td><code>MAX_POWER_SPEED</code> / <code>MAX_SPEED_POWER</code></td><td>130 / 600</td><td>Speed-related jump caps used by the jump-feel code.</td></tr>
+  <tr><td><code>GRAVITY_DECREASE_AT</code> / <code>_PERCENT</code></td><td>350 / 10%</td><td>Past this Jump Power, gravity is reduced by this percent for a floatier late-game jump.</td></tr>
+  <tr><td><code>SPEED_INCREASE_AT</code> / <code>_EVERY</code> / <code>_PERCENT</code></td><td>300k / 100k / 5%</td><td>Past this Jump Power, walk speed increases by this percent every additional step of Jump Power.</td></tr>
+</table>
+
+<h3>12.3 Base and floor upgrades</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">SharedConfigs/BaseUpgradeConfigs</td></tr></table>
+<pre><code>PODIUMS_PER_FLOOR = 10
+MAX_FLOORS = 4
+PODIUMS_PER_UPGRADE = 1
+UPGRADES_COST = { [1] = 15_000_000, ... [31] = 10_000_000_000_000_000 }</code></pre>
+<p>Each purchase unlocks one more podium (<code>PODIUMS_PER_UPGRADE</code>); a base's visible floor count is <code>ceil(ownedPodiums / PODIUMS_PER_FLOOR)</code>, capped at <code>MAX_FLOORS</code> — so with the shipped values, floors 2/3/4 unlock at 11/21/31 owned podiums. Which floor a given upgrade lands on also has to clear that floor's <code>REBIRTH_CONFIGS.FLOOR_REBIRTH_REQUIREMENTS</code> (12.4).</p>
+
+<h3>12.4 Rebirth</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">SharedConfigs/RebirthConfigs</td></tr></table>
+<pre><code>MONEY_MUTLIPLAYER_INCREASE = .5
+FLOOR_REBIRTH_REQUIREMENTS = { [1] = 0, [2] = 5, [3] = 10, [4] = 20 }
+REBIRTH_COST = { [1] = 100, [2] = 150, ... [32] = 570 }</code></pre>
+<p>Rebirth is paid in <b>Jump Power</b>, not Money. Each rebirth adds a permanent <code>+50%</code> to the money-rate formula (<code>1 + 0.5 × rebirths</code>) and resets Jump Power back down to <code>PurchasePowerConfigs.FirstUpgrade - 1</code> (50). <code>FLOOR_REBIRTH_REQUIREMENTS</code> is the rebirth count needed before a base upgrade is allowed to unlock that base floor — e.g. reaching base-floor 3 needs 10 rebirths, regardless of how much Money you have.</p>
+
+<h3>12.5 Carrying</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">SharedConfigs/UpgradeCarryConfigs</td></tr></table>
+<pre><code>UPGRADES_COST = { [2] = 500_000, [3] = 10_000_000, [4] = 1_000_000_000, [5] = 100_000_000_000, [6] = 10_000_000_000_000 }</code></pre>
+<p>A player starts at Carry Power 1 (Template, Chapter 5.2); the layout of held brainrots visually supports 1, 3 or 6 at once (<code>CarryManager.CARRY_POSITIONS</code>), so 6 is the practical ceiling with the shipped visuals — extending past it needs a new layout entry too.</p>
+
+<h3>12.6 World events and timed rarities</h3>
+<table class="kv"><tr><td>Scripts to edit</td><td class="path">SharedConfigs/EventConfigs · SharedConfigs/ClassesConfigs</td></tr></table>
+<pre><code>EventConfigs.MIN_SECONDS_BETWEEN_EVENTS = 15 * 60
+EventConfigs.MAX_SECONDS_BETWEEN_EVENTS = 20 * 60
+EventConfigs.EVENTS.Radioactive = { chance = 100, Duration = 60*4, traitEvery = 2.5, timeToApplyTrait = 2 }
+-- (UFO, Crimson, Thunderstorm follow the same shape)
+
+ClassesConfigs.Classes.Supernova = { timedSpawn = true, spawnEvery = 15 * 60 }
+ClassesConfigs.Classes.Solarflare = { timedSpawn = false, noDefaultSpawn = true }</code></pre>
+<p>A world event applies its <code>traitName</code> to a random live brainrot roughly every <code>traitEvery</code> seconds for its whole <code>Duration</code>, with a <code>timeToApplyTrait</code>-second delay before the trait visually lands (matches the apply animation). Separately, a Supernova brainrot force-spawns every 15 minutes with a 20% chance of a bonus Solarflare alongside it — Solarflare and the special <code>Limited</code> bucket (currently just <code>Pipi Avocado</code>, weight 0) never spawn on their own (<code>noDefaultSpawn</code>).</p>
+
+<h3>12.7 Friends and offline earnings</h3>
+<table class="kv"><tr><td>Scripts to edit</td><td class="path">SharedConfigs/FriendBoostConfigs · SharedConfigs/OfflineGrind</td></tr></table>
+<pre><code>FriendBoostConfigs.BOOST_PER_FRIEND = 0.1  -- +10% money per friend in the server
+OfflineGrind.MAX_OFFLINE_GRIND_SECONDS = 15 * 60</code></pre>
+<p>Offline earnings are capped at 15 simulated minutes' worth of your total generation rate, claimable next time you join; the <code>CLAIM_10X_MONEY</code> Developer Product (Chapter 7) multiplies that pending amount by 10× before claiming.</p>
+
+<h3>12.8 Redeem codes</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">SharedConfigs/RedeemCodesConfigs</td></tr></table>
+<pre><code>CODES = {
+    ["release!"] = { { Type = "Money", Amount = 5_000 } },
+    ["update1!"] = { { Type = "Money", Amount = 25_000 } },
+}</code></pre>
+<p>Add more codes the same shape — a code key mapping to a list of reward entries.</p>
+
+<h3>12.9 The Limited-brainrot exchange</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">SharedConfigs/LimitedBrainrotConfigs</td></tr></table>
+<pre><code>DELIVERED_RARITY = "Supernova"
+BRAINROT_REWARD = "Pipi Avocado"
+DELIVERY_NEEDED_AMONUT = 3
+STOCK_AMOUNT = 500</code></pre>
+<p>Deliver <code>DELIVERY_NEEDED_AMONUT</code> brainrots of <code>DELIVERED_RARITY</code> to unlock exchanging them for one <code>BRAINROT_REWARD</code> (a Limited — obtainable only this way, since its <code>Chances</code> weight is 0). <code>STOCK_AMOUNT</code> is a single global counter shared by every server (Chapter 5.3) — once it hits zero, nobody can exchange or skip until you raise it or change the DataStore key.</p>
+
+<h3>12.10 Brainrot spawn density</h3>
+<table class="kv"><tr><td>Script to edit</td><td class="path">ServerScriptService/ServerConfigs/SpawnBrainrotsConfigs</td></tr></table>
+<pre><code>BRAINROT_PER_AREA = 4
+BRAINROT_LIFE_SPAN = 60
+MIN_DISTANCE_BETWEEN_BRAINROTS = 20
+MAX_DISTANCE_TO_BORDER = 5
+DESPAWN_TIME_MIN = 30
+DESPAWN_TIME_MAX = 60</code></pre>
+<p><code>BRAINROT_PER_AREA</code> is per <b>Floor part</b>, not per rarity — a rarity with three Floor parts (like Cosmic in the shipped map) holds up to 3× that many at once. Raising it fills floors faster but spawns more per refill cycle.</p>
+
+</section>
+
+<!-- ============ 13 ============ -->
+<section>
+<h2 id="s13">13. The World Layout the Code Expects</h2>
+<div class="box step-goal">A map of every marker folder in the Workspace, so you can move or extend the world without breaking the game.</div>
+
+<table>
+  <tr><th>Folder</th><th>Holds</th><th>What it controls</th></tr>
+  <tr><td><code>Workspace/Floors</code></td><td>One Part per rarity (several parts can share a rarity name for a bigger pool)</td><td>Where that rarity's carriable brainrots spawn, inside the part's footprint. A rarity with no Floor part here never spawns brainrots, even if it's configured in <code>BrainrotConfigs.Chances</code>.</td></tr>
+  <tr><td><code>Workspace/BoulderPaths</code></td><td>3 numbered Models ("1","2","3"), each holding sequentially-numbered waypoint Parts</td><td>The route a boulder rolls along. Lanes 1-2 are the normal random pool; lane 3 is reserved for <code>isGiant</code> boulders. A waypoint with a <code>Fall</code> attribute set makes that leg travel at <code>FALLING_SPEED_MULTI</code>× speed.</td></tr>
+  <tr><td><code>Workspace/ActiveBrainrots</code> / <code>ActiveBoulders</code></td><td>Runtime containers (one subfolder per rarity under <code>ActiveBrainrots</code>)</td><td>Whatever's spawned right now. Don't build here — it's cleared and repopulated by the server.</td></tr>
+  <tr><td><code>Workspace/Areas/FloorsAreas</code></td><td>One Part per rarity</td><td>Drives the on-screen area indicator that tells a player which rarity zone they're standing in.</td></tr>
+  <tr><td><code>Workspace/Areas/SafeAreas</code> (+ <code>LeftVip</code>/<code>RightVip</code>) and <code>Workspace/Areas/BoulderSafe</code></td><td>Parts</td><td>Boulder-safe zones; the VIP subfolders pair with <code>Workspace/Map/VIPWalls</code> to wall off VIP-only sections.</td></tr>
+  <tr><td><code>Workspace/Areas/BaseArea/TP</code></td><td>One Part</td><td>Teleport-back-to-base marker.</td></tr>
+  <tr><td><code>Workspace/Map/Bases</code></td><td>One Model per player base (5 shipped)</td><td>Player bases. Each needs a <code>SpawnPart</code>, a <code>PlayerSign</code> BillboardGui, a <code>Podiums</code> folder of numbered podiums, a <code>RebirthMulti</code> part, and <code>Floor1..FloorMAX_FLOORS</code> sub-models. With 5 bases, only 5 players can be in a server at once — new joiners are kicked with "All bases are full" once they're taken.</td></tr>
+  <tr><td><code>Workspace/Map/BrainrotFloors</code></td><td>Parts, coloured per rarity</td><td>Decorative rarity-coloured floor trim. Cosmetic only.</td></tr>
+  <tr><td><code>Workspace/Map/Triggers/NextAreaTrigger</code>, <code>SellShop</code>, <code>UpgradeShop</code>, <code>Robux Shop</code>, <code>CarryUpgrades</code>, <code>EventSign</code>, <code>UpdateNotifySign</code></td><td>Models</td><td>Interactable map stations for progression, upgrades and monetization.</td></tr>
+  <tr><td><code>Workspace/Map/Leaderboards</code></td><td>3 Models (<code>Money</code>, <code>JumpPower</code>, <code>TimePlayed</code>)</td><td>The global leaderboards, fed by <code>GlobalLeaderboard</code> when a player leaves.</td></tr>
+</table>
+<div class="box tip">Renaming a Floor or BoulderPath part is a gameplay change, not a cosmetic one — the code reads these names directly. If you want to add a brand-new rarity tier beyond the shipped ten, you'll need a matching <code>ClassesConfigs.Classes</code> entry, a <code>Floors</code> part, a <code>Gradients</code> asset and an <code>AreasIndicatorGuis</code> frame at minimum.</div>
+
+</section>
+
+<!-- ============ 14 ============ -->
+<section>
+<h2 id="s14">14. UI: Pop-Up Frames and the CloseButton/ToggleButton Convention</h2>
+<div class="box step-goal">Understand the one convention that drives every menu in the game, so you can add or move one without touching code.</div>
+
+<p>Every pop-up lives under <span class="path">StarterGui/Main/Frames</span> — Store, Upgrade, Carry, Index, Rebirth, PurchasePower, OfflineGrind, BoulderMachine, EventsMachine, Settings, AdminPanel and more. A frame is wired up by two optional <b>ObjectValue</b> children:</p>
+<table class="kv">
+  <tr><td><code>CloseButton</code></td><td>Points at the button that closes it. Most frames have one.</td></tr>
+  <tr><td><code>ToggleButton</code></td><td>Points at the on-screen icon that opens it (e.g. the Store, Index and Settings icons under <span class="path">StarterGui/Main/LeftIcons</span>). Frames opened another way — a proximity prompt, a purchase flow, a podium action — simply omit this and are shown/hidden from a controller instead.</td></tr>
+</table>
+<p>To move a menu's open button, change which icon its <code>ToggleButton</code> ObjectValue points at; to retheme a menu, edit the Frame itself — the open/close wiring doesn't care about its contents.</p>
+
+</section>
+
+<!-- ============ 15 ============ -->
+<section>
+<h2 id="s15">15. Pre-Publish Checklist</h2>
+<p>Work through this before you make the game public. The first four are the ones that break a launch or leave it wide open.</p>
+<ul class="checklist">
+  <li>Place saved under your own Roblox <b>group</b> (Chapter 1).</li>
+  <li><b>Game Settings → Security → Enable Studio Access to API Services</b> is on (Chapter 2).</li>
+  <li><b>Admin Panel fixed</b>: your own User ID(s) in <code>AdminWhitelist</code>, and the whitelist check in <code>AdminPanelManager</code> un-commented and confirmed working against a non-whitelisted account (Chapter 3).</li>
+  <li>Every ID in <code>PayToWinConfigs</code> replaced with a Game Pass or Developer Product you created in your own game, and each purchase button tested once in a live server (Chapter 7).</li>
+  <li>The live save-store key in <code>DataManager</code> changed from <code>"HighJumpRelease"</code> to your own — and will never be changed again after launch (Chapter 5).</li>
+  <li><code>LikeGameReward.groupId</code> points at your own group (Chapter 6).</li>
+  <li>Badges created on the Creator Dashboard and their IDs pasted into <code>BadgeConfigs</code> (Chapter 8).</li>
+  <li>Idle animations either re-uploaded under your group, or you've accepted brainrots stand still for now (Chapter 4).</li>
+  <li>Any brainrots or boulders you added are reachable, spawn on a real <code>Workspace/Floors</code> part, and were tested end to end (Chapters 10-11).</li>
+  <li>Balance values (Chapter 12) reviewed. The shipped defaults are a reasonable starting point, not a requirement.</li>
+  <li>Played a full loop end-to-end: climb to a floor → carry a brainrot home → place it on a podium → collect the money → raise Jump Power → upgrade the base → rebirth → get hit by a boulder and revive → redeem a code → deliver toward the Limited exchange → claim the group Like &amp; Join reward → confirm the global leaderboards populate after a minute or two.</li>
+</ul>
+
+<div class="box tip">Keep this guide. Every chapter maps to exactly one Explorer location, so you can come back to it whenever you want to add content or retune the economy.</div>
+
+</section>
+
+</body>
+</html>

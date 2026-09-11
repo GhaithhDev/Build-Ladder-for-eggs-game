@@ -1,6 +1,7 @@
 return {
 	Notifications = {
 		Notify = { Name = "Notify", Type = "Event" },
+		Confetti = { Name = "Conffeti", Type = "Event"}
 	},
 
 	Monetization = {
@@ -105,4 +106,9 @@ return {
 		-- await the claim before refreshing the reward button.
 		ClaimBiomeReward = { Name = "ClaimBiomeReward", Type = "Function" },
 	},
+
+	Tutorial = {
+		GetTutorialData = { Name = "GetTutorialData", Type = "Function" },
+		TutorialInfoUpdated = { Name = "TutorialInfoUpdated", Type = "Event"}
+	}
 }

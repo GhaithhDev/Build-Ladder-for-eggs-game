@@ -1,7 +1,10 @@
 local Debris       = game:GetService("Debris")
 local Players      = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
+local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -54,6 +57,10 @@ function ConfettiController.Play()
             gui:Destroy()
         end)
     end)
+end
+
+function ConfettiController.Start()
+    Net:RemoteEvent(RemoteConfig.Notifications.Confetti.Name).OnClientEvent:Connect(ConfettiController.Play)
 end
 
 return ConfettiController

@@ -49,6 +49,7 @@ local EquipService = require(ServerScriptService.Server.Inventory.EquipService)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
+local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local AnimalModels = ReplicatedStorage.Shared.Assets.Animals
 local plotSpawns = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):WaitForChild("Plots")
@@ -727,6 +728,7 @@ function AnimalsService.ValidatePlaceAnimal(player: Player, clickedPosition: Vec
 	}
 	baseAnimals[animalId] = data
 
+	TutorialService.CompleteSection(player,"PlacePet")
 	AnimalsService.SpawnBaseAnimal(plotFolder, player, animalId, data)
 end
 

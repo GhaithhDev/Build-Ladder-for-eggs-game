@@ -17,6 +17,7 @@ local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
+local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local AnimalModels = ReplicatedStorage.Shared.Assets.Animals
 
@@ -50,7 +51,7 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 	if strayHumanoid then
 		strayHumanoid:Destroy()
 	end
-
+	
 	local _, size = animalModel:GetBoundingBox()
 	local weight = WeightConfig.ComputeWeight(size)
 
@@ -168,6 +169,7 @@ end
 function InventoryService.GrantAnimal(player: Player, animalName: string, scale: number)
 	DataManager.SetOwned(player, "DiscoveredAnimals", animalName, true)
 	InventoryService.GrantAnimalWithId(player, HttpService:GenerateGUID(false), animalName, scale)
+	TutorialService.CompleteSection(player, "HatchEgg")
 end
 
 -- Same as GrantAnimal, but the caller supplies animalId instead of a fresh

@@ -43,6 +43,7 @@ local InventoryService = require(ServerScriptService.Server.Inventory.InventoryS
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 local NestResetService = require(ServerScriptService.Server.World.NestResetService)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
+local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local EggModels = ReplicatedStorage.Shared.Assets.Eggs
 local plotSpawns = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):WaitForChild("Plots")
@@ -665,6 +666,7 @@ local function SkipEggGrowthNow(plotFolder: Instance, player: Player, eggId: str
 
 	eggModel:SetAttribute("NextReadyAnimAt", now + RandomReadyInterval())
 	eggModel:SetAttribute("Ready", true)
+	TutorialService.CompleteSection(player, "WaitEgg")
 end
 
 -- Reusable spawn function used both for a fresh placement and for
@@ -818,6 +820,7 @@ local function ValidatePlaceEgg(player: Player, clickedPosition: Vector3)
 	growingEggs[eggId] = eggData
 
 	GrowingEggsService.SpawnGrowingEgg(plotFolder, eggId, eggData, true)
+	TutorialService.CompleteSection(player, "PlaceEgg")
 end
 
 -- Bumps `eggModel`'s GrowthStep the moment real elapsed time crosses a new
@@ -867,6 +870,11 @@ local function UpdateGrowingEgg(eggModel: Model, plotFolder: Instance)
 	if not nextAnimAt then
 		eggModel:SetAttribute("NextReadyAnimAt", now + RandomReadyInterval())
 		eggModel:SetAttribute("Ready", true)
+		local player = Players:GetPlayerByUserId(plotFolder:GetAttribute(PlotConfig.OWNER_ATTRIBUTE))
+		if player then 
+			TutorialService.CompleteSection(player, "WaitEgg")
+		end
+		
 		return
 	end
 

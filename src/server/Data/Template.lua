@@ -26,6 +26,8 @@ local Template = {
 
 	DiscoveredAnimals = {},
 	ClaimedIndexRewards = {},
+
+	TutorialCompleted = false
 }
 
 return Template
