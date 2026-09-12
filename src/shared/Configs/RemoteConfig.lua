@@ -115,4 +115,12 @@ return {
 	Events = {
 		AbductionStarted = { Name = "AbductionStarted", Type = "Event" }, -- Server to client (suckedWorldPosition)
 	},
+
+	DailyRewards = {
+		-- Function so the client can await the state before rendering the cards.
+		GetStatus = { Name = "GetDailyRewardsStatus", Type = "Function" },
+		-- Function (day) -> boolean success, so the client can await the claim
+		-- before refreshing - same reasoning as AnimalIndex.ClaimBiomeReward.
+		Claim = { Name = "ClaimDailyReward", Type = "Function" },
+	},
 }

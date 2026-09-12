@@ -1,0 +1,231 @@
+--[[
+	DailyRewardsController
+
+	Drives Main.Frames.DailyRewards: fills each day card from
+	DailyRewardsConfig, colours its button from the server's streak state
+	(CLAIMED / CLAIM / LOCKED), runs the header countdown, and sends claims.
+	Opened from a TopBarPlus icon registered with PopupController the same
+	way RegisterSettingsFrame does; the icon carries a notice while a reward
+	is claimable.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+--//Configs
+local DailyRewardsConfig = require(ReplicatedStorage.Shared.Configs.DailyRewardsConfig)
+local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+
+--//Packages
+local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local TopBarPlusIcon: any = require(ReplicatedStorage.Shared.Packages.topbarplus)
+
+local LocalPlayer = Players.LocalPlayer
+
+local ICON_IMAGE = "rbxassetid://120530223264782"
+local CLAIMED_COLOR = Color3.fromRGB(30, 130, 40)
+local CLAIM_COLOR = Color3.fromRGB(46, 190, 60)
+local LOCKED_COLOR = Color3.fromRGB(220, 40, 40)
+local COUNTDOWN_INTERVAL = 1
+
+local DailyRewardsController = {}
+
+local frame: Frame
+local timerLabel: TextLabel
+local icon: any = nil
+local cards: { [number]: Frame } = {}
+
+-- TopBarPlus clears a notice on icon.deselected by default; handing it a
+-- signal that never fires leaves the notice under this controller's control
+-- so it tracks CanClaim rather than whether the icon was clicked.
+local noticeClearSignal = Instance.new("BindableEvent").Event
+local noticeShown = false
+
+local lastStatus
+local lastStatusAt = 0
+local claiming = false
+
+local function formatCountdown(totalSeconds: number): string
+	totalSeconds = math.max(0, math.floor(totalSeconds))
+	local hours = totalSeconds // 3600
+	local minutes = (totalSeconds % 3600) // 60
+	local seconds = totalSeconds % 60
+	return string.format("%02d:%02d:%02d", hours, minutes, seconds)
+end
+
+local function secondsUntilClaim(): number
+	if not lastStatus or lastStatus.CanClaim then
+		return 0
+	end
+	return lastStatus.SecondsUntilClaim - (os.clock() - lastStatusAt)
+end
+
+local function updateTimer()
+	if not lastStatus or lastStatus.CanClaim then
+		timerLabel.Visible = false
+		return
+	end
+	timerLabel.Visible = true
+	timerLabel.Text = `Next reward in {formatCountdown(secondsUntilClaim())}`
+end
+
+local function applyStatus()
+	for day, card in cards do
+		local claim = card.Claim
+		local label = claim.TextLabel
+		if not lastStatus then
+			label.Text = "..."
+			claim.BackgroundColor3 = LOCKED_COLOR
+		elseif day <= lastStatus.ClaimedCount then
+			label.Text = "CLAIMED"
+			claim.BackgroundColor3 = CLAIMED_COLOR
+		elseif day == lastStatus.Day then
+			label.Text = "CLAIM"
+			claim.BackgroundColor3 = CLAIM_COLOR
+		else
+			label.Text = "LOCKED"
+			claim.BackgroundColor3 = LOCKED_COLOR
+		end
+	end
+
+	local canClaim = lastStatus ~= nil and lastStatus.CanClaim
+	if icon and canClaim ~= noticeShown then
+		noticeShown = canClaim
+		if canClaim then
+			icon:notify(noticeClearSignal)
+		else
+			icon:clearNotices()
+		end
+	end
+	updateTimer()
+end
+
+local function refreshStatus()
+	local status = Net:Invoke(RemoteConfig.DailyRewards.GetStatus.Name)
+	if not status then
+		return
+	end
+	lastStatus = status
+	lastStatusAt = os.clock()
+	applyStatus()
+end
+
+local function onClaimPressed(day: number, confettiController)
+	if claiming or not lastStatus or not lastStatus.CanClaim or day ~= lastStatus.Day then
+		return
+	end
+	claiming = true
+	local success = Net:Invoke(RemoteConfig.DailyRewards.Claim.Name, day)
+	claiming = false
+	if success and confettiController then
+		confettiController.Play()
+	end
+	refreshStatus()
+end
+
+local function fillCard(card: Frame, day: number)
+	local reward = DailyRewardsConfig.Rewards[day]
+	if not reward then
+		card.Visible = false
+		return
+	end
+	local image, label = DailyRewardsConfig.GetDisplay(reward)
+	card.ItemImage.Image = image
+	card.ItemName.Text = label
+	card.DayLabel.Text = `DAY {day}`
+end
+
+-- Ticks the header countdown whether or not the frame is open, so it never
+-- shows a stale value on open, and re-asks the server once it reaches zero
+-- so the CLAIM button and icon badge flip over on their own.
+local function startCountdownLoop()
+	task.spawn(function()
+		while true do
+			task.wait(COUNTDOWN_INTERVAL)
+			if not lastStatus or lastStatus.CanClaim then
+				continue
+			end
+			if secondsUntilClaim() <= 0 then
+				refreshStatus()
+			else
+				updateTimer()
+			end
+		end
+	end)
+end
+
+local function autoOpenIfReady(popupController)
+	if not DailyRewardsConfig.AutoOpenOnJoin or not popupController then
+		return
+	end
+	task.delay(DailyRewardsConfig.AutoOpenDelaySeconds, function()
+		local tutorialCompleted = LocalPlayer:WaitForChild("PlayerData"):WaitForChild("TutorialCompleted", 10)
+		if not tutorialCompleted or not tutorialCompleted.Value then
+			return
+		end
+		if not lastStatus or not lastStatus.CanClaim then
+			return
+		end
+		for otherFrame in popupController.restingPositions do
+			if otherFrame.Visible then
+				return
+			end
+		end
+		-- Selecting the icon fires icon.toggled, which is what opens the frame,
+		-- so the icon's highlight stays in step with the frame.
+		icon:select()
+	end)
+end
+
+function DailyRewardsController.Start(Controllers)
+	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+	local mainGui = playerGui:WaitForChild("Main")
+	frame = mainGui:WaitForChild("Frames"):WaitForChild("DailyRewards")
+	local header = frame:WaitForChild("Header")
+	timerLabel = header:WaitForChild("Timer")
+	local closeButton = header:WaitForChild("X")
+
+	icon = TopBarPlusIcon.new()
+		:setName("DailyRewards")
+		:setCaption("Daily Rewards")
+		:autoDeselect(false)
+		:setOrder(1)
+		:setImage(ICON_IMAGE, "Selected")
+		:setImage(ICON_IMAGE, "Deselected")
+		:setImageScale(0.8)
+
+	Controllers.PopupController.Register(frame, closeButton, nil, true, icon.toggled)
+
+	local days = frame:WaitForChild("Days")
+	for _, card in days:GetChildren() do
+		local day = card:GetAttribute("Day")
+		if card:IsA("Frame") and day then
+			cards[day] = card
+		end
+	end
+	local day7 = frame:WaitForChild("Day7")
+	cards[day7:GetAttribute("Day") or 7] = day7
+
+	local confettiController = Controllers and Controllers.ConfettiController
+	for day, card in cards do
+		fillCard(card, day)
+		card.Claim.ClaimButton.Activated:Connect(function()
+			onClaimPressed(day, confettiController)
+		end)
+	end
+	applyStatus()
+
+	-- The server is the only writer of these two fields, so re-deriving state
+	-- whenever they replicate keeps the cards current before the frame is ever
+	-- opened - nothing has to be fetched on open.
+	local playerData = LocalPlayer:WaitForChild("PlayerData")
+	for _, key in { "DailyRewardStreak", "DailyRewardLastClaimAt" } do
+		playerData:WaitForChild(key).Changed:Connect(refreshStatus)
+	end
+
+	refreshStatus()
+	startCountdownLoop()
+	autoOpenIfReady(Controllers and Controllers.PopupController)
+end
+
+return DailyRewardsController
