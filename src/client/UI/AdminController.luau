@@ -26,7 +26,7 @@ local AdminConfig = require(ReplicatedStorage.Shared.Configs.AdminConfig)
 local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local AurasConfig = require(ReplicatedStorage.Shared.Configs.AurasConfig)
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
-local EventsConfig = require(ReplicatedStorage.Shared.Configs.EventsConfig)
+local EventsConfig = require(ReplicatedStorage.Shared.Configs.Events.EventsConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TrailsConfig = require(ReplicatedStorage.Shared.Configs.TrailsConfig)
@@ -51,9 +51,9 @@ local DISABLED_TRANSPARENCY = 0.6
 local CONFIRM_COMMANDS = { SetCash = true, InstantNight = true, GrowAllEggs = true }
 local CONFIRM_WINDOW = 3
 
--- No gameplay behaviour exists for any event yet, so this row stays inert
--- rather than firing a command the server has no handler for.
-local UNWIRED_COMMANDS = { SpawnEvent = true }
+-- Rows whose server handler doesn't exist yet stay inert instead of firing a
+-- command that would only come back "Unknown command."
+local UNWIRED_COMMANDS = {}
 
 local STATUS_TEXT = {
 	ThisServer = "online - this server",

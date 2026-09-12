@@ -8,7 +8,7 @@
 
 	Two delivery shapes:
 
-	  Server commands (Instant Night, Grow All Eggs, Speed Boost) run locally
+	  Server commands (Instant Night, Grow All Eggs, Speed Boost, Spawn Event) run locally
 	  and broadcast to every other live server via MessagingService, JobId-
 	  guarded so a server never re-processes its own broadcast.
 
@@ -38,6 +38,7 @@ local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local AurasConfig = require(ReplicatedStorage.Shared.Configs.AurasConfig)
 local BaseUpgradesConfig = require(ReplicatedStorage.Shared.Configs.BaseUpgradesConfig)
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
+local EventsConfig = require(ReplicatedStorage.Shared.Configs.Events.EventsConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TrailsConfig = require(ReplicatedStorage.Shared.Configs.TrailsConfig)
@@ -70,6 +71,7 @@ local lastSyncedXpRemaining: number? = nil
 -- sit downstream of AdminService in the require graph.
 local CurrencyService
 local DataManager
+local EventsService
 local GrowingEggsService
 local InventoryService
 local MonetizationService
@@ -342,6 +344,8 @@ local function handleAction(action: string, data: { [string]: any })
 		Notify.All("success", `An admin activated a {data.Multiplier}x Speed boost!`)
 	elseif action == "InstantNight" then
 		task.spawn(NestResetService.RunNightEvent)
+	elseif action == "SpawnEvent" then
+		task.spawn(EventsService.StartEvent, data.Id, data.Duration)
 	elseif action == "GrowAllEggs" then
 		for _, player in Players:GetPlayers() do
 			task.spawn(GrowingEggsService.GrowAllEggsNow, player)
@@ -388,6 +392,24 @@ local SERVER_COMMANDS = {
 			return nil, "Enter a valid duration in minutes."
 		end
 		return { Multiplier = multiplier, Duration = minutes * 60 }
+	end,
+	-- A is the event id from the Events picker; B is an optional duration in
+	-- minutes, falling back to the event's DefaultDuration when left blank.
+	SpawnEvent = function(args)
+		local eventConfig = typeof(args.A) == "string" and EventsConfig.Events[args.A]
+		if not eventConfig then
+			return nil, "Pick an event first."
+		end
+
+		local duration = eventConfig.DefaultDuration
+		if args.B and args.B ~= "" then
+			local minutes = tonumber(args.B)
+			if not minutes or minutes <= 0 then
+				return nil, "Enter a valid duration in minutes (or leave it blank)."
+			end
+			duration = minutes * 60
+		end
+		return { Id = args.A, Duration = duration }
 	end,
 }
 
@@ -477,6 +499,7 @@ end
 function AdminService.Start(Services)
 	CurrencyService = Services.CurrencyService
 	DataManager = Services.Manager
+	EventsService = Services.EventsService
 	GrowingEggsService = Services.GrowingEggsService
 	InventoryService = Services.InventoryService
 	MonetizationService = Services.MonetizationService

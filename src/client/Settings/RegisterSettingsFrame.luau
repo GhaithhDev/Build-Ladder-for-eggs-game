@@ -3,8 +3,8 @@ local ReplicatedStorage = game.ReplicatedStorage
 local Players = game:GetService("Players")
 
 --//CONSTS
-local NOT_SELECTED_ICON = "rbxassetid://113686245254538"
-local SELECTED_ICON = "rbxassetid://93700853197020"
+local NOT_SELECTED_ICON = "rbxassetid://119590912997690"
+local SELECTED_ICON = "rbxassetid://119590912997690"
 
 --//Pacakges
 local TopBarPlusIcon: any = require(ReplicatedStorage.Shared.Packages.topbarplus)

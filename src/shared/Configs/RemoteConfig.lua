@@ -110,5 +110,9 @@ return {
 	Tutorial = {
 		GetTutorialData = { Name = "GetTutorialData", Type = "Function" },
 		TutorialInfoUpdated = { Name = "TutorialInfoUpdated", Type = "Event"}
-	}
+	},
+
+	Events = {
+		AbductionStarted = { Name = "AbductionStarted", Type = "Event" }, -- Server to client (suckedWorldPosition)
+	},
 }

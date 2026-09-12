@@ -166,9 +166,9 @@ function WalkInAreaController.Start()
 				if not hasResolvedInitialArea then
 					currentArea = newArea
 					hasResolvedInitialArea = true
-				elseif newArea and newArea ~= currentArea then
+				elseif newArea ~= currentArea then
 					currentArea = newArea
-					local frame = frames[newArea]
+					local frame = newArea and frames[newArea]
 					if frame then
 						task.spawn(PlayAreaBanner, frame, allFrameData[frame], allFrameData)
 					end
