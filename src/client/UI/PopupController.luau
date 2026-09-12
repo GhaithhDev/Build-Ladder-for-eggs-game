@@ -6,7 +6,7 @@ local SoundService = game:GetService("SoundService")
 
 --//Pacakges
 local Vector3Utils = require(ReplicatedStorage.Shared.Packages.Vector3Utils)
-local SoundUtils = require(ReplicatedStorage.Shared.Packages.SoundUtils)
+local SoundController = require(script.Parent.Parent.Sound.SoundController)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -41,13 +41,17 @@ local framesFolder: Instance
 local openedByProximity: { [Frame]: boolean } = {}
 
 local function ensureBlur()
-	if blur then return end
+	if blur then
+		return
+	end
 	blur = Lighting:WaitForChild("PopupBlur")
 end
 
 local function cancelTweens(frame: Frame)
 	local tweens = activeTweens[frame]
-	if not tweens then return end
+	if not tweens then
+		return
+	end
 	for _, tween in tweens do
 		tween:Cancel()
 	end
@@ -55,7 +59,6 @@ local function cancelTweens(frame: Frame)
 end
 
 function PopupController.Open(frame: Frame)
-	
 	ensureBlur()
 	if currentOpenFrame and currentOpenFrame ~= frame then
 		PopupController.Close(currentOpenFrame)
@@ -67,7 +70,7 @@ function PopupController.Open(frame: Frame)
 	local startPositionOverwrite = frame:GetAttribute("ClosePosition")
 	frame.Position = startPositionOverwrite and startPositionOverwrite or restingPosition - BOUNCE_OFFSET
 	frame.Visible = true
-	SoundUtils.PlayLocalSound(SoundService.SFX.PopupOpen)
+	SoundController.PlayLocalSound(SoundService.SFX.PopupOpen)
 
 	local overwriteOpenPosition = frame:GetAttribute("OpenPosition")
 	local bounceTween = TweenService:Create(
@@ -77,7 +80,6 @@ function PopupController.Open(frame: Frame)
 	)
 	bounceTween:Play()
 
-	
 	local blurTween = TweenService:Create(
 		blur,
 		TweenInfo.new(BLUR_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -88,20 +90,21 @@ function PopupController.Open(frame: Frame)
 	if applyBlur then
 		blurTween:Play()
 	end
-	
 
 	activeTweens[frame] = { bounceTween, applyBlur and blurTween or nil }
 	currentOpenFrame = frame
 end
 
 function PopupController.Close(frame: Frame)
-	if not frame.Visible then return end
+	if not frame.Visible then
+		return
+	end
 
 	ensureBlur()
 	cancelTweens(frame)
 
 	local restingPosition = PopupController.restingPositions[frame]
-	SoundUtils.PlayLocalSound(SoundService.SFX.PopupClose)
+	SoundController.PlayLocalSound(SoundService.SFX.PopupClose)
 
 	local overWriteSpawnPosition = frame:GetAttribute("ClosePosition")
 	local bounceTween = TweenService:Create(
@@ -150,11 +153,9 @@ local function wireHover(icon: GuiButton)
 	end)
 
 	icon.MouseLeave:Connect(function()
-		TweenService:Create(
-			uiScale,
-			TweenInfo.new(HOVER_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Scale = 1 }
-		):Play()
+		TweenService
+			:Create(uiScale, TweenInfo.new(HOVER_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 })
+			:Play()
 	end)
 end
 
@@ -162,13 +163,22 @@ end
 -- ToggleButton still gets its resting position captured and its close button
 -- wired, so PopupController.Open/.Close work when driven externally (e.g. a
 -- keybind-only panel like AdminPanel), it just has no icon to hover/click.
-local function registerPopup(frame: Frame, closeButton: GuiButton, icon: GuiButton?)
+local function registerPopup(
+	frame,
+	closeButton: GuiButton?,
+	icon: GuiButton?,
+	skipHover: boolean?,
+	openCloseSignal: RBXScriptSignal?
+)
 	PopupController.restingPositions[frame] = frame.Position
 
-	if icon then
+	if icon and not skipHover then
 		wireHover(icon)
+	end
 
-		icon.Activated:Connect(function()
+	local signal = icon and icon.Activated or openCloseSignal
+	if signal then
+		signal:Connect(function()
 			openedByProximity[frame] = false
 			if frame.Visible then
 				PopupController.Close(frame)
@@ -178,9 +188,12 @@ local function registerPopup(frame: Frame, closeButton: GuiButton, icon: GuiButt
 		end)
 	end
 
-	closeButton.Activated:Connect(function()
-		PopupController.Close(frame)
-	end)
+	local closeSignal = closeButton and closeButton.Activated or openCloseSignal
+	if closeSignal then
+		closeSignal:Connect(function()
+			PopupController.Close(frame)
+		end)
+	end
 end
 
 -- Workspace.Functional.OpenFrames.<Name> parts (marker parts, same
@@ -199,7 +212,9 @@ local function startProximityTriggers(framesFolder: Instance)
 	local playerInsideZone: { [BasePart]: boolean } = {}
 
 	local function SetupProximityTrigger(part: Instance)
-		if not part:IsA("BasePart") then return end
+		if not part:IsA("BasePart") then
+			return
+		end
 		local frame = framesFolder:FindFirstChild(part.Name)
 		if frame and frame:IsA("Frame") and PopupController.restingPositions[frame] then
 			triggers[part] = frame
@@ -224,7 +239,9 @@ local function startProximityTriggers(framesFolder: Instance)
 			task.wait(PROXIMITY_CHECK_INTERVAL)
 			local character = LocalPlayer.Character
 			local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-			if not rootPart then continue end
+			if not rootPart then
+				continue
+			end
 			for part, frame in triggers do
 				local wasInside = playerInsideZone[part] or false
 				local isInside = Vector3Utils.isInsideBox(rootPart.Position, part)
@@ -246,9 +263,17 @@ local function startProximityTriggers(framesFolder: Instance)
 	end)
 end
 
+function PopupController.Register(
+	frame,
+	closeButton: GuiButton?,
+	icon: GuiButton?,
+	skipHover: boolean?,
+	openCloseSignal: RBXScriptSignal?
+)
+	registerPopup(frame, closeButton, icon, skipHover, openCloseSignal)
+end
+
 function PopupController.Init()
-
-
 	ensureBlur()
 
 	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -256,7 +281,9 @@ function PopupController.Init()
 	framesFolder = mainGui:WaitForChild("Frames")
 
 	for _, frame in framesFolder:GetChildren() do
-		if not frame:IsA("Frame") then continue end
+		if not frame:IsA("Frame") then
+			continue
+		end
 
 		local closeButton = frame:FindFirstChild("CloseButton")
 		local closeInstance = closeButton and closeButton:IsA("ObjectValue") and closeButton.Value

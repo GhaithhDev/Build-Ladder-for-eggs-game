@@ -10,7 +10,7 @@ local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
-local SoundUtils = require(ReplicatedStorage.Shared.Packages.SoundUtils)
+local SoundController = require(script.Parent.Parent.Sound.SoundController)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Configs
@@ -193,7 +193,7 @@ local function SetupSellUI()
 			isRecentlyClosed = true
 		end
 		if holding then
-			SoundUtils.PlayLocalSound(SoundService.SFX.SellBrainrot)
+			SoundController.PlayLocalSound(SoundService.SFX.SellBrainrot)
 		end
 		Net:RemoteEvent(RemoteConfig.Inventory.SellHoldingTool.Name):FireServer()
 	end)
@@ -206,7 +206,7 @@ local function SetupSellUI()
 			isRecentlyClosed = true
 		end
 		if hasItems then
-			SoundUtils.PlayLocalSound(SoundService.SFX.SellBrainrot)
+			SoundController.PlayLocalSound(SoundService.SFX.SellBrainrot)
 		end
 		Net:RemoteEvent(RemoteConfig.Inventory.SellAll.Name):FireServer()
 	end)

@@ -24,7 +24,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 --//Packages
 local GuiFadeUtils = require(ReplicatedStorage.Shared.Packages.GuiFadeUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
-local SoundUtils = require(ReplicatedStorage.Shared.Packages.SoundUtils)
+local SoundController = require(script.Parent.Parent.Sound.SoundController)
 
 local localPlayer = Players.LocalPlayer
 
@@ -87,7 +87,7 @@ local function ShowNotification(mode: string, message: string)
 	notif.Parent = notificationsFrame
 
 	local sound = SoundService.SFX:FindFirstChild(modeName)
-	SoundUtils.PlayLocalSound(sound)
+	SoundController.PlayLocalSound(sound)
 
 	local enterTween = TweenService:Create(
 		uiScale,

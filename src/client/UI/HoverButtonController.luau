@@ -2,8 +2,10 @@ local HoverButtonController = {}
 
 --// Services
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
-local SoundController = nil
+local SoundController = require(script.Parent.Parent.Sound.SoundController)
 
 local HOVER_SCALE = 1.07
 local HOVER_TIME = 0.12
@@ -60,7 +62,7 @@ local function setup(ui: GuiObject)
 	-- Hover enter
 	ui.MouseEnter:Connect(function()
 		
-		SoundController.PlayLocalSound("Hover")
+		SoundController.PlayLocalSound(SoundService.SFX.Hover)
 		if scale then
 			tween(scale, HOVER_TIME, {
 				Scale = HOVER_SCALE
@@ -93,7 +95,6 @@ end
 
 --// Public Start (called by loader)
 function HoverButtonController.Start(controllers)
-	SoundController = controllers.SoundController
 	-- Existing tagged UI
 	for _, ui in ipairs(CollectionService:GetTagged("HoverButton")) do
 		if ui:IsA("GuiObject") then

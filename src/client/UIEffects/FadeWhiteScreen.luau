@@ -10,7 +10,7 @@ local FlashScreenConfig = require(game:GetService("ReplicatedStorage").Shared.Co
 
 --//Packages
 local Net = require(game:GetService("ReplicatedStorage").Shared.Packages.Net)
-local SoundUtils = require(game:GetService("ReplicatedStorage").Shared.Packages.SoundUtils)
+local SoundController = require(script.Parent.Parent.Sound.SoundController)
 
 --//Cache
 local localPlayer : Player = nil
@@ -22,8 +22,8 @@ local function FlashWhiteScreen(overrideTime: number)
     frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     frame.Size = UDim2.new(1,0,1,0)
     frame.ZIndex = 1000
-    SoundUtils.PlayLocalSound(SoundService.SFX.FlashWhite)
-    SoundUtils.PlayLocalSound(SoundService.SFX.FlashWhite2)
+    SoundController.PlayLocalSound(SoundService.SFX.FlashWhite)
+    SoundController.PlayLocalSound(SoundService.SFX.FlashWhite2)
     task.wait(FlashScreenConfig.HoldDuration)
 
     TweenService:Create(

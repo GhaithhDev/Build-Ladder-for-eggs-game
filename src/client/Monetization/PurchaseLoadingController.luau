@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
-local SoundUtils = require(ReplicatedStorage.Shared.Packages.SoundUtils)
+local SoundController = require(script.Parent.Parent.Sound.SoundController)
 local MonetizationUtils = require(ReplicatedStorage.Shared.Utils.MonetizationUtils)
 local ConfettiController = require(script.Parent.Parent.Confetti.ConfettiController)
 
@@ -61,7 +61,7 @@ function PurchaseLoadingController.Show(productId: number)
 	currentProductId = productId
 	overlay.Visible = true
 	overlay.BackgroundTransparency = BASE_DIM_TRANSPARENCY
-	SoundUtils.PlayLocalSound(SoundService.SFX.Bell)
+	SoundController.PlayLocalSound(SoundService.SFX.Bell)
 
 	spinner.Rotation = 0
 	if spinTween then spinTween:Cancel() end

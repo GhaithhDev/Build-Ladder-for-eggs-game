@@ -16,7 +16,7 @@ local tutorialText = nil
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TutorialConfig = require(ReplicatedStorage.Shared.Configs.TutorialConfig)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
-local SoundUtils = require(ReplicatedStorage.Shared.Packages.SoundUtils)
+local SoundController = require(script.Parent.Parent.Sound.SoundController)
 local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 
 local sectionsOrder = TutorialConfig.Sections
@@ -209,7 +209,7 @@ function TutorialController.Start(controllers)
 	end)
 
 	Net:RemoteEvent(RemoteConfig.Tutorial.TutorialInfoUpdated.Name).OnClientEvent:Connect(function(newTutorialInfo)
-		SoundUtils.PlayLocalSound(SoundService.SFX.sparkles)
+		SoundController.PlayLocalSound(SoundService.SFX.sparkles)
 		tutorialInfo = newTutorialInfo
 		OnSectoinCompleted()
 		if activeTutorial then

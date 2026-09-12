@@ -21,7 +21,7 @@ local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 
 --//Packages
 local GuiFadeUtils = require(ReplicatedStorage.Shared.Packages.GuiFadeUtils)
-local SoundUtils = require(ReplicatedStorage.Shared.Packages.SoundUtils)
+local SoundController = require(script.Parent.Parent.Sound.SoundController)
 
 local localPlayer = Players.LocalPlayer
 
@@ -71,7 +71,7 @@ local function PlayAreaBanner(frame: Frame, frameData: FrameData, allFrameData: 
 	frame.Position = restPosition + UP_OFFSET
 	GuiFadeUtils.SnapFadableProperties(fadableProps, 1)
 	frame.Visible = true
-	SoundUtils.PlayLocalSound(SoundService.SFX.Count)
+	SoundController.PlayLocalSound(SoundService.SFX.Count)
 
 	local enterTween = TweenService:Create(frame, TweenInfo.new(FADE_TIME), { Position = restPosition })
 	enterTween:Play()

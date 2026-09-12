@@ -12,6 +12,18 @@ local SUFFIXES = {
 	{ 1e3, "K" },
 }
 
+local SUFFIX_MAP = {
+	K = 1e3,
+	M = 1e6,
+	B = 1e9,
+	T = 1e12,
+	Qa = 1e15,
+	Qi = 1e18,
+	Sx = 1e21,
+	Sp = 1e24,
+	Oc = 1e27,
+}
+
 function NumberFormat.Format(value: number): string
 	if value < 1000 then
 		return tostring(math.floor(value))
@@ -41,6 +53,31 @@ end
 function NumberFormat.FormatDecimal(value: number): string
 	local rounded = math.floor(value * 100 + 0.5) / 100
 	return (string.format("%.2f", rounded):gsub("0+$", ""):gsub("%.$", ""))
+end
+
+function NumberFormat.ParseNumber(value: number | string | nil): number
+	if value == nil then return 0 end
+	if typeof(value) == "number" then return value end
+	if typeof(value) ~= "string" then return 0 end
+
+	-- Strip spaces and commas ("1 000 000" or "1,000,000")
+	local cleaned = value:gsub("[ ,]", "")
+	if cleaned == "" then return 0 end
+
+	-- Check for suffix (e.g. "1K", "2.5M")
+	local num, suffix = cleaned:match("^(-?[%d%.]+)([a-zA-Z]*)$")
+	if not num then return 0 end
+
+	local result = tonumber(num)
+	if not result then return 0 end
+
+	if suffix and suffix ~= "" then
+		local multiplier = SUFFIX_MAP[suffix:lower()]
+		if not multiplier then return 0 end
+		result = result * multiplier
+	end
+
+	return math.floor(result)
 end
 
 return NumberFormat
