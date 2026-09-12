@@ -22,7 +22,7 @@ local TopBarPlusIcon: any = require(ReplicatedStorage.Shared.Packages.topbarplus
 
 local LocalPlayer = Players.LocalPlayer
 
-local ICON_IMAGE = "rbxassetid://120530223264782"
+local ICON_IMAGE = "rbxassetid://108470961834199"
 local CLAIMED_COLOR = Color3.fromRGB(30, 130, 40)
 local CLAIM_COLOR = Color3.fromRGB(46, 190, 60)
 local LOCKED_COLOR = Color3.fromRGB(220, 40, 40)
@@ -192,7 +192,7 @@ function DailyRewardsController.Start(Controllers)
 		:setOrder(1)
 		:setImage(ICON_IMAGE, "Selected")
 		:setImage(ICON_IMAGE, "Deselected")
-		:setImageScale(0.8)
+		:setImageScale(1)
 
 	Controllers.PopupController.Register(frame, closeButton, nil, true, icon.toggled)
 

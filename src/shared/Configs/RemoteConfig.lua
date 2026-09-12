@@ -123,4 +123,10 @@ return {
 		-- before refreshing - same reasoning as AnimalIndex.ClaimBiomeReward.
 		Claim = { Name = "ClaimDailyReward", Type = "Function" },
 	},
+
+	PlaytimeRewards = {
+		GetStatus = { Name = "GetPlaytimeRewardsStatus", Type = "Function" },
+		-- Function (tierIndex) -> boolean success
+		Claim = { Name = "ClaimPlaytimeReward", Type = "Function" },
+	},
 }
