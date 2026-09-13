@@ -1,6 +1,7 @@
 local InventoryConfig = {}
 
 InventoryConfig.CATEGORY_ATTRIBUTE = "Category"
+InventoryConfig.RARITY_ATTRIBUTE = "Rarity"
 InventoryConfig.ACTIVE_CATEGORY_ATTRIBUTE = "ActiveCategory"
 
 InventoryConfig.Categories = {

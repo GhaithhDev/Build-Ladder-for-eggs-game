@@ -7,6 +7,10 @@ local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsServ
 
 --//Configs
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
+local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+
+--//Packages
+local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Cache
 local AreaEggsService = {}
@@ -22,6 +26,11 @@ AreaEggsService.DroppedEggs = {}
 type PlacedEgg = { eggModel: Model?, nestModel: Model, position: Vector3, radius: number }
 
 local AreaEndAtFolder: Folder
+
+-- Eggs spawned since the last yield - SpawnEggsInAllAreas resets it, Place
+-- bumps it and yields a frame every NEST_RESET_BATCH_SIZE so a full reset's
+-- clone/replication cost is spread instead of landing in one frame.
+local spawnedSinceYield = 0
 
 local function SpawnEggsInArea(area: BasePart)
     local placedEggs: { PlacedEgg } = {}
@@ -54,6 +63,18 @@ local function SpawnEggsInArea(area: BasePart)
             local nestModel = eggModel.Parent :: Model
             table.insert(placedEggs, { eggModel = eggModel, nestModel = nestModel, position = position, radius = radius })
             eggModel:SetAttribute("NestSlotIndex", #placedEggs)
+
+            -- Only fresh rolls announce - RestockNest re-spawns an egg that was
+            -- already announced when it first landed in the nest.
+            if EggsConfig.Eggs[eggName].Rarity == "Secret" then
+                Net:RemoteEvent(RemoteConfig.Notifications.SecretEggSpawned.Name):FireAllClients(eggName, area.Name)
+            end
+
+            spawnedSinceYield += 1
+            if spawnedSinceYield >= EggsConfig.NEST_RESET_BATCH_SIZE then
+                spawnedSinceYield = 0
+                task.wait()
+            end
         end
     end
 
@@ -132,7 +153,6 @@ local function SpawnEggsInArea(area: BasePart)
                 placed = true
                 break
             end
-            task.wait()
         end
 
         if not placed then
@@ -147,7 +167,7 @@ local function ClearEggsInAllAreas()
         for _, placed in placedEggs do
             placed.nestModel:Destroy() -- cascades to the egg too, if occupied
             destroyed += 1
-            if destroyed == 6 then
+            if destroyed >= EggsConfig.NEST_RESET_BATCH_SIZE then
                 destroyed = 0
                 task.wait()
             end
@@ -158,6 +178,7 @@ end
 
 local function SpawnEggsInAllAreas()
     ClearEggsInAllAreas()
+    spawnedSinceYield = 0
     for _, area in workspace.Functional.EggsAreas:GetChildren() do
         if area:IsA("BasePart") then
             SpawnEggsInArea(area)

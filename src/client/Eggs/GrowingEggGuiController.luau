@@ -11,11 +11,16 @@ local GrowingEggGuiController = {}
 
 local trackedBillboards: { [Model]: BillboardGui } = {}
 
+-- The whole-second value each billboard was last rendered from, so other UI
+-- (TutorialController's WaitEgg text) can show exactly what the egg shows and
+-- flip on the same tick.
+local lastSecondsLeft: { [Model]: number } = {}
+
 local function FormatCountdown(secondsLeft: number): string
 	if secondsLeft <= 0 then
 		return "Ready!"
 	end
-	return `{math.ceil(secondsLeft)}s`
+	return `{secondsLeft}s`
 end
 
 local function TrackEgg(eggModel: Model)
@@ -36,6 +41,7 @@ local function TrackEgg(eggModel: Model)
 
 	eggModel.Destroying:Connect(function()
 		trackedBillboards[eggModel] = nil
+		lastSecondsLeft[eggModel] = nil
 	end)
 end
 
@@ -66,16 +72,24 @@ local function Update()
 	for eggModel, billboard in trackedBillboards do
 		if not eggModel.Parent then
 			trackedBillboards[eggModel] = nil
+			lastSecondsLeft[eggModel] = nil
 			continue
 		end
 
 		local textLabel = billboard:FindFirstChild("TextLabel") :: TextLabel?
 		local readyTime = eggModel:GetAttribute("ReadyTime")
 		if textLabel and readyTime then
-			textLabel.Text = FormatCountdown(readyTime - now)
+			local secondsLeft = math.ceil(readyTime - now)
+			lastSecondsLeft[eggModel] = secondsLeft
+			textLabel.Text = FormatCountdown(secondsLeft)
 			textLabel.Visible = true
 		end
 	end
+end
+
+-- Nil until the egg's billboard has rendered at least once.
+function GrowingEggGuiController.GetSecondsLeft(eggModel: Model): number?
+	return lastSecondsLeft[eggModel]
 end
 
 function GrowingEggGuiController.Start()

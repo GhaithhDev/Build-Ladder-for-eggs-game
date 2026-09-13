@@ -58,11 +58,13 @@ local PathfindingAgent = require(script.Parent.PathfindingAgent)
 
 --//Configs
 local EggGuardsConfig = require(ReplicatedStorage.Shared.Configs.EggGuardsConfig)
+local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Modules
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Services
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
@@ -323,6 +325,22 @@ local function getClosestDroppedEggInArea(state): Model?
 	return bestEgg
 end
 
+-- Alert cue for the player a freshly-woken guard just locked onto, followed by
+-- the chase-start cue only if that guard is still after them a second later.
+local function playWakeUpCues(state, target: BasePart)
+	local player = Players:GetPlayerFromCharacter(target.Parent)
+	if not player then return end
+
+	local playLocalSound = Net:RemoteEvent(RemoteConfig.Sounds.PlayLocalSound.Name)
+	playLocalSound:FireClient(player, "Alert")
+
+	task.delay(EggGuardsConfig.CHASE_START_SOUND_DELAY, function()
+		if state.target == target and player.Parent and (state.mode == "Chase" or state.mode == "WakingUp") then
+			playLocalSound:FireClient(player, "ChaseStart")
+		end
+	end)
+end
+
 -- Force-drops the egg, ragdolls/knocks the target back, and sends the guard
 -- straight home - called once a Chasing guard gets within CATCH_DISTANCE.
 local function catchTarget(state, target: BasePart)
@@ -337,6 +355,7 @@ local function catchTarget(state, target: BasePart)
 	local victim = Players:GetPlayerFromCharacter(rig)
 	if victim then
 		Notify.Send(victim, "error", "A guard caught you!")
+		Net:RemoteEvent(RemoteConfig.UIEffects.FlashScreen.Name):FireClient(victim, "Red")
 	end
 
 	KnockbackService.RagdollAndKnockback(
@@ -553,6 +572,7 @@ local function think(state)
 			if state.humanoid then
 				state.humanoid.Jump = true -- one hop, timed with the Wakeup animation
 			end
+			playWakeUpCues(state, target)
 		else
 			setMode(state, "Chasing")
 		end

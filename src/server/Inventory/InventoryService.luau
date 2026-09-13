@@ -63,6 +63,7 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 	tool:SetAttribute("Scale", scale)
 	tool:SetAttribute("AnimalId", animalId)
 	tool:SetAttribute("Category", "Pets")
+	tool:SetAttribute(InventoryConfig.RARITY_ATTRIBUTE, AnimalsConfig.GetRarity(animalName))
 
 	animalModel.Parent = tool
 	for _, part in animalModel:GetDescendants() do

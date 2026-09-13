@@ -32,13 +32,13 @@ DailyRewardsConfig.AutoOpenOnJoin = true
 DailyRewardsConfig.AutoOpenDelaySeconds = 3
 
 DailyRewardsConfig.Rewards = {
-	[1] = { Type = "Cash", Amount = 5_000, Image = "rbxassetid://108701568917800" },
-	[2] = { Type = "Speed", Amount = 500, Image = "rbxassetid://72395019481669" },
-	[3] = { Type = "Cash", Amount = 15_000, Image = "rbxassetid://79110240248425" },
-	[4] = { Type = "Egg", Name = "Wolf Egg" },
-	[5] = { Type = "Speed", Amount = 2_000, Image = "rbxassetid://138769738525923" },
-	[6] = { Type = "Cash", Amount = 50_000, Image = "rbxassetid://81206330782536" },
-	[7] = { Type = "Pet", Name = "CapyBara" },
+	[1] = { Type = "Cash", Amount = 100_000, Image = "rbxassetid://108701568917800" },
+	[2] = { Type = "Speed", Amount = 10_000, Image = "rbxassetid://72395019481669" },
+	[3] = { Type = "Cash", Amount = 500_000, Image = "rbxassetid://79110240248425" },
+	[4] = { Type = "Egg", Name = "Udin Din Din Dun Egg" },
+	[5] = { Type = "Speed", Amount = 1_000_000, Image = "rbxassetid://138769738525923" },
+	[6] = { Type = "Cash", Amount = 2_000_000, Image = "rbxassetid://81206330782536" },
+	[7] = { Type = "Pet", Name = "Lava Mammoth" },
 } :: { DailyReward }
 
 DailyRewardsConfig.DayCount = #DailyRewardsConfig.Rewards

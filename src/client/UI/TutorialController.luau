@@ -17,7 +17,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TutorialConfig = require(ReplicatedStorage.Shared.Configs.TutorialConfig)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
-local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
+local GrowingEggGuiController = require(script.Parent.Parent.Eggs.GrowingEggGuiController)
 
 local sectionsOrder = TutorialConfig.Sections
 local WAIT_FOR_EGG_SECONDS = 3
@@ -160,8 +160,18 @@ local function Update()
 		UpdateClosestEgg()
 		UpdateStealSection()
 	elseif activeTutorial == "WaitEgg" then
-		local timeLeft = TimeFormat.FormatDuration(activeGrowingEgg:GetAttribute("ReadyTime") - workspace:GetServerTimeNow())
-		tutorialText.Text = `Wait for the egg to hatch {timeLeft}`
+		if not activeGrowingEgg or not activeGrowingEgg.Parent then
+			return
+		end
+		local secondsLeft = GrowingEggGuiController.GetSecondsLeft(activeGrowingEgg)
+		if not secondsLeft then
+			return -- billboard hasn't rendered yet; keep the static section text
+		end
+		if secondsLeft <= 0 then
+			tutorialText.Text = "Egg is ready!"
+		else
+			tutorialText.Text = `Wait for the egg to hatch {secondsLeft}s`
+		end
 	end
 end
 

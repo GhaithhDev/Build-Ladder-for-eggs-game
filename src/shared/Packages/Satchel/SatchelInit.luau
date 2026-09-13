@@ -160,6 +160,10 @@ local BackpackGui: ScreenGui = PlayerGui:WaitForChild("BackpackGui") :: ScreenGu
 -- Hidden template MakeSlot clones per item; also authored by tools/GenerateBackpackGui.lua.
 local SlotTemplate: GuiObject = BackpackGui:WaitForChild("SlotTemplate") :: GuiObject
 
+-- One Studio-authored UIGradient per rarity name (Common, Rare, Secret, ...), cloned onto a
+-- slot's ToolName so item titles are tinted by the Tool's Rarity attribute.
+local RarityGradients: Folder = ReplicatedStorage.Shared.Assets:WaitForChild("Gradients") :: Folder
+
 local IsTenFootInterface: boolean = GuiService:IsTenFootInterface()
 if IsTenFootInterface then
 	ICON_SIZE_PIXELS = 100
@@ -386,6 +390,22 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 
 	-- Slot Functions --
 
+	-- Swaps the ToolName's rarity gradient for the given rarity's (or strips it when nil).
+	-- Always clears first: a slot is reused across different Tools, and assignToolData
+	-- re-runs on Name changes.
+	local function SetToolNameGradient(rarity: string?): ()
+		for _, child in ToolName:GetChildren() do
+			if child:IsA("UIGradient") then
+				child:Destroy()
+			end
+		end
+
+		local gradient = rarity and RarityGradients:FindFirstChild(rarity)
+		if gradient then
+			gradient:Clone().Parent = ToolName
+		end
+	end
+
 	-- Update slot transparency
 	local function UpdateSlotFading(): ()
 		SlotFrame.SelectionImageObject = nil
@@ -432,6 +452,7 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			-- with a truthy HideName attribute, which forces it off regardless.
 			ToolName.Text = tool.Name
 			ToolName.Visible = defaultToolNameVisible and not tool:GetAttribute("HideName")
+			SetToolNameGradient(tool:GetAttribute("Rarity"))
 
 			-- Mirrors the Tool's Category attribute onto the slot so outside code (the
 			-- inventory's category tabs) can filter grid visibility without needing to
@@ -503,6 +524,7 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 
 		ToolIcon.Image = ""
 		ToolName.Text = ""
+		SetToolNameGradient(nil)
 		SlotFrame:SetAttribute("Category", nil)
 		if ToolTip then
 			ToolTip.Text = ""

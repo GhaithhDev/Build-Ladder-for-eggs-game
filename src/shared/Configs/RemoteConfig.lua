@@ -1,7 +1,8 @@
 return {
 	Notifications = {
 		Notify = { Name = "Notify", Type = "Event" },
-		Confetti = { Name = "Conffeti", Type = "Event"}
+		Confetti = { Name = "Conffeti", Type = "Event"},
+		SecretEggSpawned = { Name = "SecretEggSpawned", Type = "Event" }, -- Server to all clients (eggName, areaName)
 	},
 
 	Monetization = {
@@ -22,7 +23,11 @@ return {
 	},
 
 	UIEffects = {
-		FlashWhiteScreen = { Name = "FlashWhiteScreen", Type = "Event" },
+		FlashScreen = { Name = "FlashScreen", Type = "Event" }, -- Server to client (mode: "White" | "Green" | "Red", overrideFadeTime: number?)
+	},
+
+	Sounds = {
+		PlayLocalSound = { Name = "PlayLocalSound", Type = "Event" }, -- Server to client (sfxName: child of SoundService.SFX)
 	},
 
 	Inventory = {

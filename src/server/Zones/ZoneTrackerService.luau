@@ -8,7 +8,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 --//Configs
+local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Configs.ZoneConfig)
+
+--//Packages
+local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Modules
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
@@ -50,6 +54,8 @@ local function ClaimCarriedEggIfAny(player: Player, rig: Model)
 	-- this the reward for a whole run is a Tool quietly appearing in the
 	-- backpack.
 	Notify.Send(player, "success", `Secured a {eggName}!`)
+	Net:RemoteEvent(RemoteConfig.UIEffects.FlashScreen.Name):FireClient(player, "Green")
+	Net:RemoteEvent(RemoteConfig.Notifications.Confetti.Name):FireClient(player)
 	TutorialService.CompleteSection(player, "Escape")
 end
 

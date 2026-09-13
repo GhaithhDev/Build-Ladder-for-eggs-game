@@ -5,6 +5,7 @@ local CarryEggsService =  nil
 
 --//Configs
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
+local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig)
 local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 local WorldConfig = require(ReplicatedStorage.Shared.Configs.WorldConfig)
 local GroundHeight = WorldConfig.GroundHeight
@@ -82,6 +83,19 @@ function SpawnsEggsService.GetEggWeight(eggName: string, eggScale: number): numb
     return WeightConfig.ComputeWeight(size * eggScale)
 end
 
+-- AlwaysOnTop so the egg reads through terrain and props from across the map.
+-- Only for eggs lying on the ground - CarryEggsService strips it on pickup.
+local function AddSecretHighlight(eggModel: Model)
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "SecretHighlight"
+    highlight.FillColor = EggsConfig.SECRET_HIGHLIGHT_COLOR
+    highlight.OutlineColor = EggsConfig.SECRET_HIGHLIGHT_COLOR
+    highlight.FillTransparency = EggsConfig.SECRET_HIGHLIGHT_FILL_TRANSPARENCY
+    highlight.OutlineTransparency = EggsConfig.SECRET_HIGHLIGHT_OUTLINE_TRANSPARENCY
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Parent = eggModel
+end
+
 local function AddCarryPrompt(eggModel: Model)
     local part = eggModel.PrimaryPart or eggModel:FindFirstChildWhichIsA("BasePart", true)
     if not part then
@@ -139,6 +153,9 @@ function SpawnsEggsService.SpawnEgg(eggName: string, eggScale: number, spawnPosi
         SpawnNest(eggModel)
     end
 
+    if EggsConfig.Eggs[eggName].Rarity == "Secret" then
+        AddSecretHighlight(eggModel)
+    end
     AddCarryPrompt(eggModel)
 
     return eggModel
@@ -201,6 +218,7 @@ function SpawnsEggsService.CreateEggTool(eggName: string, eggScale: number, eggI
     tool:SetAttribute("EggScale", eggScale)
     tool:SetAttribute("EggId", eggId)
     tool:SetAttribute("Category","Eggs")
+    tool:SetAttribute(InventoryConfig.RARITY_ATTRIBUTE, EggsConfig.Eggs[eggName].Rarity)
 
     eggModel.Parent = tool
 	

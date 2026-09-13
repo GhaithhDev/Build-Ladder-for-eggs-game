@@ -18,14 +18,14 @@ local PlaytimeRewardsConfig = {}
 
 -- Ascending by Minutes; the array index is the tier index sent over Claim.
 PlaytimeRewardsConfig.Tiers = {
-	{ Minutes = 5, Reward = { Type = "Cash", Amount = 2_500, Image = "rbxassetid://108701568917800" } },
-	{ Minutes = 10, Reward = { Type = "Speed", Amount = 300, Image = "rbxassetid://72395019481669" } },
-	{ Minutes = 15, Reward = { Type = "Cash", Amount = 7_500, Image = "rbxassetid://79110240248425" } },
-	{ Minutes = 20, Reward = { Type = "Egg", Name = "Wolf Egg" } },
-	{ Minutes = 30, Reward = { Type = "Speed", Amount = 1_000, Image = "rbxassetid://138769738525923" } },
-	{ Minutes = 45, Reward = { Type = "Cash", Amount = 25_000, Image = "rbxassetid://81206330782536" } },
-	{ Minutes = 60, Reward = { Type = "Egg", Name = "Goose Egg" } },
-	{ Minutes = 90, Reward = { Type = "Pet", Name = "CapyBara" } },
+	{ Minutes = 5, Reward = { Type = "Cash", Amount = 250_000, Image = "rbxassetid://108701568917800" } },
+	{ Minutes = 10, Reward = { Type = "Speed", Amount = 50_000, Image = "rbxassetid://72395019481669" } },
+	{ Minutes = 15, Reward = { Type = "Cash", Amount = 1_000_000, Image = "rbxassetid://79110240248425" } },
+	{ Minutes = 20, Reward = { Type = "Egg", Name = "Frozen Scorpion Egg" } },
+	{ Minutes = 30, Reward = { Type = "Speed", Amount = 500_000, Image = "rbxassetid://138769738525923" } },
+	{ Minutes = 45, Reward = { Type = "Cash", Amount = 5_000_000, Image = "rbxassetid://81206330782536" } },
+	{ Minutes = 60, Reward = { Type = "Pet", Name = "Lava Tiger" } },
+	{ Minutes = 90, Reward = { Type = "Pet", Name = "Lava Scorpion" } },
 } :: { PlaytimeTier }
 
 PlaytimeRewardsConfig.TierCount = #PlaytimeRewardsConfig.Tiers

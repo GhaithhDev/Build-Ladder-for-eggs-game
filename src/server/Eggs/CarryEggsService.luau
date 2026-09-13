@@ -153,6 +153,11 @@ function CarryEggsService.CarryEgg(rig: Model, egg: Model, isNPC: boolean?)
 		prompt:Destroy()
 	end
 
+	local secretHighlight = egg:FindFirstChild("SecretHighlight")
+	if secretHighlight then
+		secretHighlight:Destroy()
+	end
+
 	-- if the parent is a nest reparent it out of it
 	local nest = egg.Parent
 	if nest and nest:IsA("Model") then

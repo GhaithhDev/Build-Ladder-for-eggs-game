@@ -7,7 +7,11 @@
 	by the multiplier that the Settings SFX slider drives through SetVolume.
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+
+local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 local SoundController = {}
 
@@ -33,6 +37,14 @@ function SoundController.PlayLocalSound(sourceSound: Sound?)
 
 	sound.Ended:Once(function()
 		sound:Destroy()
+	end)
+end
+
+-- Lets the server cue a UI/feedback sound for one player by SFX name (e.g.
+-- EggGuardsService's alert when a guard wakes up on them).
+function SoundController.Start()
+	Net:Connect(RemoteConfig.Sounds.PlayLocalSound.Name, function(sfxName: string)
+		SoundController.PlayLocalSound(SoundService.SFX:FindFirstChild(sfxName))
 	end)
 end
 
