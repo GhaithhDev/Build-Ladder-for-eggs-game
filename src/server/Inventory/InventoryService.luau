@@ -111,6 +111,13 @@ end
 -- sharing that same id, so any action performed on the Tool can be matched
 -- back to its InventoryEggs entry.
 function InventoryService.GrantEgg(player: Player, eggName: string, eggScale: number)
+	InventoryService.GrantEggWithId(player, HttpService:GenerateGUID(false), eggName, eggScale)
+end
+
+-- Same as GrantEgg, but the caller supplies eggId instead of a fresh one being
+-- minted - used by GiftingService so the id stays the same as the egg moves
+-- between two players' InventoryEggs.
+function InventoryService.GrantEggWithId(player: Player, eggId: string, eggName: string, eggScale: number)
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if not backpack then
 		return
@@ -120,8 +127,6 @@ function InventoryService.GrantEgg(player: Player, eggName: string, eggScale: nu
 	if not inventoryEggs then
 		return -- profile isn't loaded (yet)
 	end
-
-	local eggId = HttpService:GenerateGUID(false)
 
 	local tool = SpawnsEggsService.CreateEggTool(eggName, eggScale, eggId)
 	if not tool then

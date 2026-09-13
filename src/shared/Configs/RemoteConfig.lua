@@ -129,4 +129,14 @@ return {
 		-- Function (tierIndex) -> boolean success
 		Claim = { Name = "ClaimPlaytimeReward", Type = "Function" },
 	},
+
+	Gifting = {
+		SendGiftRequest = { Name = "SendGiftRequest", Type = "Event" }, -- Client to server ({ TargetPlayer })
+		AcceptGiftRequest = { Name = "AcceptGiftRequest", Type = "Event" }, -- Client to server
+		DeclineGiftRequest = { Name = "DeclineGiftRequest", Type = "Event" }, -- Client to server
+		OnGiftReceived = { Name = "OnGiftReceived", Type = "Event" }, -- Server to client (senderPlayer, itemName)
+		-- Server to client - the pending offer is gone (timed out, sender left,
+		-- sender no longer holds it), so close the accept prompt.
+		OnGiftCancelled = { Name = "OnGiftCancelled", Type = "Event" },
+	},
 }
