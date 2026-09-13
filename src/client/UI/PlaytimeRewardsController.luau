@@ -4,8 +4,8 @@
 	Drives Main.Frames.PlaytimeRewards: fills each tier card from
 	PlaytimeRewardsConfig, counts the session locally from the server's
 	PlaytimeSessionStartedAt, and flips cards between locked / ready / claimed.
-	Opened from a TopBarPlus icon registered with PopupController like
-	DailyRewards; the icon carries a notice while any tier is claimable.
+	Opened from the RightIcons.PlaytimeRewards button registered with
+	PopupController; its Notice badge is visible while any tier is claimable.
 ]]
 
 local Players = game:GetService("Players")
@@ -18,8 +18,6 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
-local TopBarPlusIcon: any = require(ReplicatedStorage.Shared.Packages.topbarplus)
-
 local LocalPlayer = Players.LocalPlayer
 
 local ICON_IMAGE = "rbxassetid://106702715360422"
@@ -45,9 +43,6 @@ local icon: any = nil
 local notificationController
 local cards: { [number]: Frame } = {}
 
--- Same trick as DailyRewards: a signal that never fires keeps the notice
--- under this controller's control instead of clearing on icon deselect.
-local noticeClearSignal = Instance.new("BindableEvent").Event
 local noticeShown = false
 
 local lastStatus
@@ -113,11 +108,7 @@ local function setNotice(anyReady: boolean)
 		return
 	end
 	noticeShown = anyReady
-	if anyReady then
-		icon:notify(noticeClearSignal)
-	else
-		icon:clearNotices()
-	end
+	icon:WaitForChild("Notice").Visible = anyReady
 end
 
 local function applyStatus()
@@ -259,16 +250,9 @@ function PlaytimeRewardsController.Start(Controllers)
 	progressFill = progressBar:WaitForChild("Fill")
 	progressLabel = progressBar:WaitForChild("Label")
 
-	icon = TopBarPlusIcon.new()
-		:setName("PlaytimeRewards")
-		:setCaption("Playtime Rewards")
-		:autoDeselect(false)
-		:setOrder(2)
-		:setImage(ICON_IMAGE, "Selected")
-		:setImage(ICON_IMAGE, "Deselected")
-		:setImageScale(1)
+	icon = mainGui:WaitForChild("RightIcons"):WaitForChild("PlaytimeRewards"):WaitForChild("ImageButton")
 
-	Controllers.PopupController.Register(frame, closeButton, nil, true, icon.toggled)
+	Controllers.PopupController.Register(frame, closeButton, icon)
 
 	collectCards(frame:WaitForChild("Rewards"))
 	for tierIndex, card in cards do

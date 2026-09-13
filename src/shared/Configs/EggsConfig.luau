@@ -222,7 +222,7 @@ EggsConfig.Eggs = {
 	["Kraken Egg"] = {
 		Rarity = "Secret",
 		GrowTime = 200,
-		Image = "rbxassetid://73655970046724"
+		Image = "rbxassetid://111600213105624"
 	}
 }
 
@@ -326,8 +326,8 @@ EggsConfig.EGG_PLACEMENT_PADDING = 0.5
 -- How many times we retry a random anchor/angle before giving up and skipping the egg
 EggsConfig.EGG_PLACEMENT_MAX_ATTEMPTS = 20
 
--- How many nests get destroyed / spawned per frame during a full nest reset
-EggsConfig.NEST_RESET_BATCH_SIZE = 6
+-- How many nests get destroyed / spawned per frame during a full nest reset.
+EggsConfig.NEST_RESET_BATCH_SIZE = 1
 
 -- Highlight put on Secret-rarity map eggs so they can be spotted from far away
 EggsConfig.SECRET_HIGHLIGHT_COLOR = Color3.new(0, 0, 0)

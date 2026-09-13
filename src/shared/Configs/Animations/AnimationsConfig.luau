@@ -6,10 +6,10 @@ return {
 	-- Add one pair per guard species the same way. TODO: replace with real ids.
 	
 	--Guard animals
-	ChickenSleep = "rbxassetid://100807402155680",
-	ChickenRun = "rbxassetid://81361492031369",
-	ChickenWalk = "rbxassetid://81361492031369",
-	ChickenWakeup = "rbxassetid://137656111065541",
+	ChickenSleep = "rbxassetid://123805411962115",
+	ChickenRun = "rbxassetid://127346686508387",
+	ChickenWalk = "rbxassetid://89314794293205",
+	ChickenWakeup = "rbxassetid://98794031033780",
 
 	GooseSleep = "rbxassetid://132507461742914",
 	GooseRun = "rbxassetid://97311932099911",

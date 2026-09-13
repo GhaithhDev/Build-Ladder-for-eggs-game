@@ -107,9 +107,9 @@ return {
 		-- panel - same reasoning as GroupRewards.GetStatus (named
 		-- GetIndexStatus here since "GetStatus" is already taken there).
 		GetStatus = { Name = "GetIndexStatus", Type = "Function" },
-		-- Function (biomeButtonName) -> boolean success, so the client can
+		-- Function (animalName) -> boolean success, so the client can
 		-- await the claim before refreshing the reward button.
-		ClaimBiomeReward = { Name = "ClaimBiomeReward", Type = "Function" },
+		ClaimAnimalReward = { Name = "ClaimAnimalReward", Type = "Function" },
 	},
 
 	Tutorial = {
@@ -125,7 +125,7 @@ return {
 		-- Function so the client can await the state before rendering the cards.
 		GetStatus = { Name = "GetDailyRewardsStatus", Type = "Function" },
 		-- Function (day) -> boolean success, so the client can await the claim
-		-- before refreshing - same reasoning as AnimalIndex.ClaimBiomeReward.
+		-- before refreshing - same reasoning as AnimalIndex.ClaimAnimalReward.
 		Claim = { Name = "ClaimDailyReward", Type = "Function" },
 	},
 

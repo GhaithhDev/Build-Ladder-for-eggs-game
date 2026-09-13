@@ -25,7 +25,7 @@ local Template = {
 	EquippedBat = "",
 
 	DiscoveredAnimals = {},
-	ClaimedIndexRewards = {},
+	ClaimedIndexRewards = {}, -- keyed by animal name, one Cash/Speed claim each
 
 	TutorialCompleted = false,
 

@@ -7,8 +7,9 @@
 	and dimming/renaming ones never discovered (PlayerData.DiscoveredAnimals,
 	fetched via the AnimalIndex.GetStatus remote since it's a table and
 	Manager.SyncToClient never replicates those). Clicking a card mirrors it
-	into AnimalStatAndRewards' matching rarity panel and refreshes the
-	biome's completion reward.
+	into AnimalStatAndRewards' matching rarity panel and shows that animal's
+	own Cash/Speed reward (IndexConfig.GetAnimalReward), claimable once it's
+	discovered. Completing the whole biome is what unlocks its bat.
 
 	Opening/closing the panel itself (ToggleButton/CloseButton) is already
 	fully handled by the generic PopupController - this only reacts to the
@@ -48,7 +49,6 @@ local speedRewardLabel: TextLabel
 local moneyRewardLabel: TextLabel
 local claimButton: TextButton
 local unlockedCounterLabel: TextLabel
-local rewardTextLabel: TextLabel
 local fillFrame: Frame
 local tabProgressFrame: Frame
 local equipBatFrame: Frame
@@ -56,9 +56,10 @@ local equipBatButton: TextButton
 local equipBatLabel: TextLabel
 local equippedBatValue: StringValue
 
-local status = { Discovered = {}, ClaimedBiomes = {} }
+local status = { Discovered = {}, Claimed = {} }
 local contentCards: { Frame } = {}
 local currentBiomeButtonName: string? = nil
+local currentAnimalName: string? = nil
 
 local function RefreshStatus()
 	local result = Net:Invoke(RemoteConfig.AnimalIndex.GetStatus.Name)
@@ -73,11 +74,35 @@ local function ApplyDiscoveredLook(imageLabel: ImageLabel, nameLabel: TextLabel,
 	nameLabel.Text = discovered and animalName or "???"
 end
 
+local function RefreshReward(animalName: string)
+	local reward = IndexConfig.GetAnimalReward(animalName)
+	if not reward then
+		return
+	end
+
+	if moneyRewardLabel then
+		moneyRewardLabel.Text = NumberFormat.Format(reward.Cash)
+	end
+	if speedRewardLabel then
+		speedRewardLabel.Text = NumberFormat.Format(reward.Speed)
+	end
+
+	local discovered = status.Discovered[animalName] == true
+	local claimed = status.Claimed[animalName] == true
+
+	if claimButton then
+		claimButton.Text = if claimed then "Claimed!" elseif discovered then "Claim!" else "Locked"
+	end
+end
+
 local function ShowAnimalStats(animalName: string)
 	local rarity = AnimalsConfig.GetRarity(animalName)
 	if not rarity then
 		return
 	end
+
+	currentAnimalName = animalName
+	RefreshReward(animalName)
 
 	local discovered = status.Discovered[animalName] == true
 	local petConfig = AnimalsConfig.Pets[animalName]
@@ -157,27 +182,6 @@ local function IsComplete(animals: { string }): boolean
 	return #animals > 0 and CountDiscovered(animals) >= #animals
 end
 
-local function RefreshReward(area: string, animals: { string })
-	local reward = IndexConfig.RewardsPerBiome[area]
-	if not reward then
-		return
-	end
-
-	if moneyRewardLabel then
-		moneyRewardLabel.Text = NumberFormat.Format(reward.Cash)
-	end
-	if speedRewardLabel then
-		speedRewardLabel.Text = NumberFormat.Format(reward.Speed)
-	end
-
-	local complete = IsComplete(animals)
-	local claimed = status.ClaimedBiomes[area] == true
-
-	if claimButton then
-		claimButton.Text = if claimed then "Claimed!" elseif complete then "Claim!" else "Locked"
-	end
-end
-
 local function RefreshProgress(area: string, animals: { string })
 	local discoveredCount = CountDiscovered(animals)
 
@@ -203,12 +207,6 @@ local function RefreshProgress(area: string, animals: { string })
 		equipBatImage.Image = batArea.Image or ""
 	else
 		warn(`No ImageLabel found in equipBatFrame for area {area}`)
-	end
-	
-
-	local reward = IndexConfig.RewardsPerBiome[area]
-	if rewardTextLabel and reward then
-		rewardTextLabel.Text = `+{NumberFormat.Format(reward.Cash)} Cash, +{NumberFormat.Format(reward.Speed)} Speed`
 	end
 
 	if fillFrame then
@@ -248,12 +246,14 @@ local function SelectBiome(biomeButtonName: string)
 		CreateCard(animalName)
 	end
 
-	if animals[1] then
-		ShowAnimalStats(animals[1])
+	-- Re-selecting the same biome (status refresh, bat change) keeps the
+	-- animal the player was looking at; a new biome starts on its first one.
+	local selected = if currentAnimalName and table.find(animals, currentAnimalName) then currentAnimalName else animals[1]
+	if selected then
+		ShowAnimalStats(selected)
 	end
 
 	RefreshProgress(area, animals)
-	RefreshReward(area, animals)
 	RefreshBat(area, animals)
 end
 
@@ -264,19 +264,15 @@ local function RefreshCurrentBiome()
 end
 
 local function OnClaimPressed()
-	if not currentBiomeButtonName then
+	local animalName = currentAnimalName
+	if not animalName or status.Claimed[animalName] then
 		return
 	end
 
-	local area = IndexConfig.BiomeButtonToArea[currentBiomeButtonName]
-	if not area or status.ClaimedBiomes[area] then
-		return
-	end
-
-	local success = Net:Invoke(RemoteConfig.AnimalIndex.ClaimBiomeReward.Name, currentBiomeButtonName)
+	local success = Net:Invoke(RemoteConfig.AnimalIndex.ClaimAnimalReward.Name, animalName)
 	if success then
-		status.ClaimedBiomes[area] = true
-		RefreshCurrentBiome()
+		status.Claimed[animalName] = true
+		RefreshReward(animalName)
 	end
 end
 
@@ -331,7 +327,6 @@ local function BuildUI(mainFrames: Instance)
 
 	tabProgressFrame = animalIndexFrame:WaitForChild("TabProgressFrame") :: Frame
 	unlockedCounterLabel = tabProgressFrame:WaitForChild("UnlockedCounter") :: TextLabel
-	rewardTextLabel = tabProgressFrame:WaitForChild("RewardText") :: TextLabel
 	fillFrame = tabProgressFrame:WaitForChild("Fill") :: Frame
 
 	equipBatFrame = animalIndexFrame:WaitForChild("EquipBat") :: Frame

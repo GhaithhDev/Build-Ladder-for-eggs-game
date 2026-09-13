@@ -3,10 +3,12 @@
 
 	Backs the AnimalIndex UI: reports which animals a player has ever
 	discovered (hatched at least once - see InventoryService.GrantAnimal) and
-	which per-biome completion rewards they've claimed, then validates and
-	pays out a claim. IndexConfig.GetAnimalsForArea derives "what animals
-	live in this biome" from EggsConfig's egg pools, so this service never
-	needs its own copy of that list.
+	which per-animal Cash/Speed rewards they've claimed, then validates and
+	pays out a claim. Biome completion (every animal in the biome discovered)
+	is what unlocks that biome's bat - BatsService asks IsBiomeComplete, and
+	IndexConfig.GetAnimalsForArea derives "what animals live in this biome"
+	from EggsConfig's egg pools, so this service never needs its own copy of
+	that list.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,7 +35,7 @@ local function getStatus(player: Player)
 	local data = DataManager.GetData(player)
 	return {
 		Discovered = (data and data.DiscoveredAnimals) or {},
-		ClaimedBiomes = (data and data.ClaimedIndexRewards) or {},
+		Claimed = (data and data.ClaimedIndexRewards) or {},
 	}
 end
 
@@ -52,34 +54,29 @@ function IndexService.IsBiomeComplete(player: Player, area: string): boolean
 	return true
 end
 
-local function claimBiomeReward(player: Player, biomeButtonName: string): boolean
-	local area = biomeButtonName and IndexConfig.BiomeButtonToArea[biomeButtonName]
-	if not area then
-		return false
-	end
-
-	if DataManager.Owns(player, OWNED_CATEGORY, area) then
-		Notify.Send(player, "error", "You've already claimed this reward!")
-		return false
-	end
-
-	if not IndexService.IsBiomeComplete(player, area) then
-		Notify.Send(player, "error", "Discover every animal in this biome first!")
-		return false
-	end
-
-	local reward = IndexConfig.RewardsPerBiome[area]
+local function claimAnimalReward(player: Player, animalName: string): boolean
+	local reward = typeof(animalName) == "string" and IndexConfig.GetAnimalReward(animalName)
 	if not reward then
 		return false
 	end
 
-	DataManager.SetOwned(player, OWNED_CATEGORY, area, true)
+	if DataManager.Owns(player, OWNED_CATEGORY, animalName) then
+		Notify.Send(player, "error", "You've already claimed this reward!")
+		return false
+	end
+
+	if not DataManager.Owns(player, "DiscoveredAnimals", animalName) then
+		Notify.Send(player, "error", "Discover this animal first!")
+		return false
+	end
+
+	DataManager.SetOwned(player, OWNED_CATEGORY, animalName, true)
 
 	CurrencyService.Add(player, reward.Cash)
 	DataManager.Add(player, "Speed", reward.Speed)
 	TreadmillService.ApplySpeed(player)
 
-	Notify.Send(player, "success", `Biome complete! Reward claimed.`)
+	Notify.Send(player, "success", `{animalName} reward claimed!`)
 	return true
 end
 
@@ -88,7 +85,7 @@ function IndexService.Start(Services)
 	CurrencyService = Services.CurrencyService
 
 	Net:Handle(RemoteConfig.AnimalIndex.GetStatus.Name, getStatus)
-	Net:Handle(RemoteConfig.AnimalIndex.ClaimBiomeReward.Name, claimBiomeReward)
+	Net:Handle(RemoteConfig.AnimalIndex.ClaimAnimalReward.Name, claimAnimalReward)
 end
 
 return IndexService

@@ -5,18 +5,23 @@ local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 
 local IndexConfig = {}
 
--- Cash/Speed granted once, the first time every animal that can hatch from
--- this biome's egg pool has been discovered. Keyed by EggsConfig's canonical
--- area names (EggsConfig.AreaOrder), not the GUI's button names.
-IndexConfig.RewardsPerBiome = {
-	GreenFields = { Cash = 10_000, Speed = 50 },
-	WetLands = { Cash = 50_000, Speed = 150 },
-	SandLands = { Cash = 150_000, Speed = 300 },
-	WildWoods = { Cash = 500_000, Speed = 600 },
-	FrozenLands = { Cash = 2_000_000, Speed = 1_000 },
-	LavaLands = { Cash = 10_000_000, Speed = 5_000_000 },
-	OceanDepths = { Cash = 200_000_000, Speed = 5_000_000_000 },
-}
+-- Cash/Speed granted once per animal, claimable after it's been discovered.
+-- Derived from the animal's MoneyPerSecond so a new animal needs no entry
+-- here: Chicken (10/s) pays 10,000 cash / 1,000 speed, Kraken (25,000/s)
+-- pays 25M / 2.5M.
+IndexConfig.CASH_PER_MPS = 1_000
+IndexConfig.SPEED_PER_MPS = 100
+
+function IndexConfig.GetAnimalReward(animalName: string): { Cash: number, Speed: number }?
+	local moneyPerSecond = AnimalsConfig.GetMoneyPerSecond(animalName)
+	if not moneyPerSecond then
+		return nil
+	end
+	return {
+		Cash = moneyPerSecond * IndexConfig.CASH_PER_MPS,
+		Speed = moneyPerSecond * IndexConfig.SPEED_PER_MPS,
+	}
+end
 
 -- AnimalIndex.Biomes.BiomesList's button names don't all match
 -- EggsConfig.AreaOrder's keys casing-for-casing ("Wetlands" button vs

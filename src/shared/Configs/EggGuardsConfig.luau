@@ -46,7 +46,7 @@ EggGuardsConfig.WAKEUP_DURATION = 0.5
 
 -- Seconds after a guard wakes up on a carrier before that player hears the
 -- ChaseStart cue - skipped if the guard isn't still chasing them by then.
-EggGuardsConfig.CHASE_START_SOUND_DELAY = .5
+EggGuardsConfig.CHASE_START_SOUND_DELAY = .01
 
 -- Retrieve: while RetrievingEgg, a guard within this distance (studs) of a
 -- dropped egg in its own area picks it up and carries it home.
