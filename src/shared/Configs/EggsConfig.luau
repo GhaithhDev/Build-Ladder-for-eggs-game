@@ -99,7 +99,7 @@ EggsConfig.Eggs = {
 
 	--WildWoods
 	["Tiger Egg"] = {
-		Rarity = "Mythic",
+		Rarity = "Secret",
 		GrowTime = 100,
 		Image = "rbxassetid://132945451887495"
 	},
@@ -119,12 +119,12 @@ EggsConfig.Eggs = {
 		Image = "rbxassetid://70495401012652"
 	},
 	["Chimpanzini Bananini Egg"] = {
-		Rarity = "Secret",
+		Rarity = "Mythic",
 		GrowTime = 150,
 		Image = "rbxassetid://95661781807689"
 	},
 	["Big Foot Egg"] = {
-		Rarity = "Secret",
+		Rarity = "Mythic",
 		GrowTime = 160,
 		Image = "rbxassetid://139571075082785"
 	},
@@ -288,12 +288,12 @@ EggsConfig.EggsPerArea = {
 	},
 
 	WildWoods = {
-		{ Name = "Tiger Egg", Chance = 1 },
+		{ Name = "Tiger Egg", Chance = .05 },
 		{ Name = "Orangutini Ananasini Egg", Chance = .8 },
 		{ Name = "Udin Din Din Dun Egg", Chance = .6 },
 		{ Name = "Pandaccini Bananini Egg", Chance = .4 },
-		{ Name = "Chimpanzini Bananini Egg", Chance = .3 },
-		{ Name = "Big Foot Egg", Chance = .2 },
+		{ Name = "Chimpanzini Bananini Egg", Chance = .5 },
+		{ Name = "Big Foot Egg", Chance = .4 },
 	},
 
 	FrozenLands = {

@@ -405,6 +405,8 @@ local function ExplodeEgg(eggModel: Model, plotFolder: Instance, player: Player)
 		return
 	end
 
+	Net:RemoteEvent(RemoteConfig.Sounds.PlayLocalSound.Name):FireClient(player, "EggExplosion")
+
 	local boundsCFrame = eggModel:GetBoundingBox()
 	local center = boundsCFrame.Position
 
@@ -573,11 +575,13 @@ local function PlayHatchSequence(eggModel: Model, plotFolder: Instance, player: 
 
 	local parts = UnanchorAndWeldToPrimary(eggModel)
 	local restCFrame = primaryPart.CFrame
+	local playLocalSound = Net:RemoteEvent(RemoteConfig.Sounds.PlayLocalSound.Name)
 
 	local function PlayWiggle(angleDegrees: number, onDone: () -> ())
 		if not primaryPart.Parent then
 			return
 		end
+		playLocalSound:FireClient(player, "EggCracking")
 		primaryPart.CFrame = restCFrame * CFrame.Angles(0, math.rad(angleDegrees), 0)
 		ReplicatedTween.Tween(
 			primaryPart,

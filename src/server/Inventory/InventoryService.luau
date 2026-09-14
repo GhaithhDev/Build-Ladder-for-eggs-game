@@ -23,7 +23,6 @@ local AnimalModels = ReplicatedStorage.Shared.Assets.Animals
 
 local InventoryService = {}
 
-
 local function CreateAnimalTool(animalName: string, scale: number, animalId: string): Tool?
 	local template = AnimalModels:FindFirstChild(animalName)
 	if not template or not template:IsA("Model") then
@@ -40,6 +39,23 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 		return nil
 	end
 
+	--Weld model to itself
+    for _, part in animalModel:GetDescendants() do
+        if not part:IsA("BasePart") then
+            continue
+        end
+        part.Anchored = false
+        part.CanCollide = false
+        part.CanQuery = false
+        part.Massless = true
+        if part ~= primaryPart then
+            local weld = part:FindFirstChildWhichIsA("WeldConstraint") or Instance.new("WeldConstraint")
+            weld.Part0 = primaryPart
+            weld.Part1 = part
+            weld.Parent = part
+        end
+    end
+
 	-- The live-NPC rig template ships with its own Humanoid (+ Animator) -
 	-- a held/backpack Tool is a static prop, not a moving NPC, and equipping
 	-- a Tool reparents it under the player's Character, so a second Humanoid
@@ -51,7 +67,7 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 	if strayHumanoid then
 		strayHumanoid:Destroy()
 	end
-	
+
 	local _, size = animalModel:GetBoundingBox()
 	local weight = WeightConfig.ComputeWeight(size)
 
@@ -65,22 +81,29 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 	tool:SetAttribute("Category", "Pets")
 	tool:SetAttribute(InventoryConfig.RARITY_ATTRIBUTE, AnimalsConfig.GetRarity(animalName))
 
-	animalModel.Parent = tool
 	for _, part in animalModel:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Massless = true
 			part.CanCollide = false
 			part.Anchored = false
+		elseif part:IsA("Motor6D") then 
+			part:Destroy()
 		end
 	end
 	local handle = PartUtils.createToolHandle()
 	handle.Parent = tool
 
+	animalModel:PivotTo(CFrame.new(handle.Position + Vector3.new(0, size.y / 2, -size.z / 2)))
+	for _, part in animalModel:GetChildren() do
+		part.Parent = tool 
+	end
+	animalModel:Destroy()
+	--primaryPart.CFrame = CFrame.new(handle.Position + Vector3.new(0, size.y / 2, -size.z / 2))
 	-- Same Handle -> model join the egg tool builds (SpawnsEggsService.CreateEggTool):
 	-- pivot the model into place relative to the Handle, then WeldConstraint it
 	-- there. Both tool types now hang off their Handle identically, so the
 	-- RightGrip the engine welds on equip carries them the same way.
-	animalModel:PivotTo(CFrame.new(handle.Position + Vector3.new(0, size.y / 2, -size.z / 2)))
+
 	local newWeld = Instance.new("WeldConstraint", handle)
 	newWeld.Part0 = handle
 	newWeld.Part1 = primaryPart
@@ -97,7 +120,6 @@ function InventoryService.SetupPlayer(player: Player)
 	player.CharacterAdded:Connect(function()
 		InventoryService.GiveInventoryTools(player)
 	end)
-	
 end
 
 function InventoryService.SwitchCategory(player: Player, category: string)
