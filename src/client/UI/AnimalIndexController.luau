@@ -40,7 +40,7 @@ local UNDISCOVERED_COLOR = Color3.new(0, 0, 0)
 local AnimalIndexController = {}
 
 local animalIndexFrame: Frame
-local biomesList: Frame
+local biomesList: ScrollingFrame
 local content: ScrollingFrame
 local rarityTemplates: { [string]: Frame } = {}
 local statFrames: { [string]: Frame } = {}
@@ -296,7 +296,7 @@ end
 local function BuildUI(mainFrames: Instance)
 	animalIndexFrame = mainFrames:WaitForChild("AnimalIndex") :: Frame
 
-	biomesList = animalIndexFrame:WaitForChild("Biomes"):WaitForChild("BiomesList") :: Frame
+	biomesList = animalIndexFrame:WaitForChild("Biomes"):WaitForChild("BiomesList"):WaitForChild("ScrollingFrame") :: ScrollingFrame
 	content = animalIndexFrame:WaitForChild("Content") :: ScrollingFrame
 
 	local contentListLayout = content:WaitForChild("UIListLayout")

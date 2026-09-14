@@ -130,10 +130,10 @@ EggsConfig.Eggs = {
 	},
 
 	--FrozenLands
-	["Yeti Egg"] = {
+	["Mammoth Egg"] = {
 		Rarity = "Mythic",
 		GrowTime = 150,
-		Image = "rbxassetid://107918171175208"
+		Image = "rbxassetid://106450106755525"
 	},
 	["Frozen Tiger Egg"] = {
 		Rarity = "Mythic",
@@ -146,19 +146,19 @@ EggsConfig.Eggs = {
 		Image = "rbxassetid://85790162566023"
 	},
 	["Penguin Egg"] = {
-		Rarity = "Secret",
+		Rarity = "Cosmic",
 		GrowTime = 180,
 		Image = "rbxassetid://116299823600031"
 	},
 	["Frozen Scorpion Egg"] = {
-		Rarity = "Secret",
+		Rarity = "Cosmic",
 		GrowTime = 190,
 		Image = "rbxassetid://84092216640394"
 	},
-	["Mammoth Egg"] = {
+	["Yeti Egg"] = {
 		Rarity = "Secret",
 		GrowTime = 190,
-		Image = "rbxassetid://106450106755525"
+		Image = "rbxassetid://107918171175208"
 	},
 
 	--LavaLands
@@ -178,12 +178,12 @@ EggsConfig.Eggs = {
 		Image = "rbxassetid://111746676785378"
 	},
 	["Lava Scorpion Egg"] = {
-		Rarity = "Secret",
+		Rarity = "Cosmic",
 		GrowTime = 160,
 		Image = "rbxassetid://75580298244795"
 	},
 	["Lava Mammoth Egg"] = {
-		Rarity = "Secret",
+		Rarity = "Cosmic",
 		GrowTime = 180,
 		Image = "rbxassetid://80690133528199"
 	},
@@ -215,7 +215,7 @@ EggsConfig.Eggs = {
 		Image = "rbxassetid://117793640958086"
 	},
 	["MantaRay Egg"] = {
-		Rarity = "Secret",
+		Rarity = "Cosmic",
 		GrowTime = 200,
 		Image = "rbxassetid://73655970046724"
 	},
@@ -223,7 +223,39 @@ EggsConfig.Eggs = {
 		Rarity = "Secret",
 		GrowTime = 200,
 		Image = "rbxassetid://111600213105624"
-	}
+	},
+
+	--AncientLands
+	["Dodo Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 150,
+		Image = "rbxassetid://77939202494729"
+	},
+	["Nuclearo Dinossauro Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 150,
+		Image = "rbxassetid://119660452680546"
+	},
+	["Pterodactyl Egg"] = {
+		Rarity = "Mythic",
+		GrowTime = 175,
+		Image = "rbxassetid://127770453201975"
+	},
+	["Stegosaurus Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 175,
+		Image = "rbxassetid://80558211072293"
+	},
+	["Triceratops Egg"] = {
+		Rarity = "Cosmic",
+		GrowTime = 200,
+		Image = "rbxassetid://88578813898597"
+	},
+	["T-Rex Egg"] = {
+		Rarity = "Secret",
+		GrowTime = 200,
+		Image = "rbxassetid://75108051831313"
+	},
 }
 
 EggsConfig.EggsInEachArea = 5
@@ -265,12 +297,12 @@ EggsConfig.EggsPerArea = {
 	},
 
 	FrozenLands = {
-		{ Name = "Yeti Egg", Chance = 1 },
 		{ Name = "Frozen Tiger Egg", Chance = .8 },
 		{ Name = "Polar Bear Egg", Chance = .6},
 		{ Name = "Penguin Egg", Chance = .4},
 		{ Name = "Frozen Scorpion Egg", Chance = .3},
-		{ Name = "Mammoth Egg", Chance = .2 }
+		{ Name = "Mammoth Egg", Chance = .25 },
+		{ Name = "Yeti Egg", Chance = .05 }
 	},
 
 	LavaLands = { 
@@ -279,7 +311,7 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Lava Spider Egg", Chance = .6 },
 		{ Name = "Lava Scorpion Egg", Chance = .4 },
 		{ Name = "Lava Mammoth Egg", Chance = .3 },
-		{ Name = "Lava Turtle Egg", Chance = .2 },
+		{ Name = "Lava Turtle Egg", Chance = .05 },
 	},
 
 	OceanDepths = { 
@@ -288,13 +320,22 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Bananita Dolphinita Egg", Chance = .6 },
 		{ Name = "Tralalero Tralala Egg", Chance = .4 },
 		{ Name = "MantaRay Egg", Chance = .3 },
-		{ Name = "Kraken Egg", Chance = .2 },
+		{ Name = "Kraken Egg", Chance = .05 },
 	},
+
+	AncientLands = {
+		{ Name = "Dodo Egg", Chance = 1 },
+		{ Name = "Nuclearo Dinossauro Egg", Chance = .8 },
+		{ Name = "Pterodactyl Egg", Chance = .6 },
+		{ Name = "Stegosaurus Egg", Chance = .4 },
+		{ Name = "Triceratops Egg", Chance = .3 },
+		{ Name = "T-Rex Egg", Chance = .05 },
+	}
 }
 
 -- Order matters: closest-to-spawn area first. Drives AreaEggsService.GetAreaAtPosition's
 -- boundary walk (workspace.Functional.AreaEndAt) - must mirror the real world layout.
-EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands", "OceanDepths"  }
+EggsConfig.AreaOrder = { "GreenFields", "WetLands", "SandLands", "WildWoods", "FrozenLands", "LavaLands", "OceanDepths", "AncientLands"  }
 
 -- Shared global scale-roll curve every egg's scale is rolled directly on - one
 -- difficulty curve and one luck knob for every egg, no per-egg range to tune.

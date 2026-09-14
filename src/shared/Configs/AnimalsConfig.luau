@@ -232,6 +232,38 @@ AnimalsConfig.Pets = {
 		HatchesFrom = "Kraken Egg",
 		Image = "rbxassetid://136255739772405",
 	},
+
+	--AncientLands
+	["Dodo"] = {
+		MoneyPerSecond = 27_000,
+		HatchesFrom = "Dodo Egg",
+		Image = "rbxassetid://105047309248728",
+	},
+	["Nuclearo Dinossauro"] = {
+		MoneyPerSecond = 30_000,
+		HatchesFrom = "Nuclearo Dinossauro Egg",
+		Image = "rbxassetid://130055527627897",
+	},
+	["Pterodactyl"] = {
+		MoneyPerSecond = 35_000,
+		HatchesFrom = "Pterodactyl Egg",
+		Image = "rbxassetid://73296123570424",
+	},
+	["Stegosaurus"] = {
+		MoneyPerSecond = 40_000,
+		HatchesFrom = "Stegosaurus Egg",
+		Image = "rbxassetid://87355976277581",
+	},
+	["Triceratops"] = {
+		MoneyPerSecond = 45_000,
+		HatchesFrom = "Triceratops Egg",
+		Image = "rbxassetid://111380180638501",
+	},
+	["T-Rex"] = {
+		MoneyPerSecond = 50_000,
+		HatchesFrom = "T-Rex Egg",
+		Image = "rbxassetid://71112767985698",
+	},
 }
 
 -- Reverse lookup built once: which pet a given egg name hatches into.

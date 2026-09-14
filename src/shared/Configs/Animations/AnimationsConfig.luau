@@ -68,7 +68,6 @@ return {
 	["Chimpanzini BananiniWalk"] = "rbxassetid://71865739413780",
 	["Big FootWalk"] = "rbxassetid://103228858799786",
 
-
 	-- FrozenLands
 	["Frozen TigerWalk"] = "rbxassetid://131736577635272",
 	["Polar BearWalk"] = "rbxassetid://102810437137350",
@@ -93,6 +92,17 @@ return {
 	["KrakenRun"] = "rbxassetid://127045765014987",
 	["KrakenSleep"] = "rbxassetid://71472416338574",
 	["KrakenWakeup"] = "rbxassetid://86971885621270",
+
+	--AncientLands
+	["DodoWalk"] = "rbxassetid://80399196900145",
+	["Nuclearo DinossauroWalk"] = "rbxassetid://73541012423259",
+	["PterodactylWalk"] = "rbxassetid://131766478761112",
+	["StegosaurusWalk"] = "rbxassetid://118127086922715",
+	["TriceratopsWalk"] = "rbxassetid://73323356439553",
+	["T-RexWalk"] = "rbxassetid://82810469463644",
+	["T-RexRun"] = "rbxassetid://124848199457737",
+	["T-RexSleep"] = "rbxassetid://135628195496590",
+	["T-RexWakeup"] = "rbxassetid://136460691300675",
 
 	--Other animations
 	PlayerTreadmillRun = "rbxassetid://913376220",
