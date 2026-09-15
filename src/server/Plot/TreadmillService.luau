@@ -30,6 +30,7 @@ local ServerBoostService = require(ServerScriptService.Server.Monetization.Serve
 -- Start has assigned it.
 local TrailsAndAurasService
 local AdminService
+local SpeedBoostService
 --//Configs
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -260,6 +261,7 @@ local function TickSpeedGain()
 		if levelConfig then
 			local amount = levelConfig.SpeedPerSecond
 				* SpeedPassService.GetMultiplierForPlayer(player)
+				* SpeedBoostService.GetMultiplierForPlayer(player)
 				* ServerBoostService.GetMultiplier()
 				* TrailsAndAurasService.GetSpeedMultiplier(player)
 				* AdminService.GetXpMultiplier()
@@ -302,6 +304,7 @@ function TreadmillService.Start(Services)
 	ServerBoostService = Services.ServerBoostService
 	TrailsAndAurasService = Services.TrailsAndAurasService
 	AdminService = Services.AdminService
+	SpeedBoostService = Services.SpeedBoostService
 
 
 	for _, player in Players:GetPlayers() do
