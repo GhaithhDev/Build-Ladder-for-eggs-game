@@ -36,6 +36,11 @@ function ModelUtils.GetModelFront(model: Model)
 	return boundingCFrame.Position + model:GetPivot().LookVector * boundingSize.Z/2
 end
 
+function ModelUtils.GetModelBack(model: Model)
+	local boundingCFrame, boundingSize = model:GetBoundingBox()
+	return boundingCFrame.Position - model:GetPivot().LookVector * boundingSize.Z/2
+end
+
 --Returns the model length (bounding box size on the z)
 function ModelUtils.GetModelLength(model: Model)
 	local _, boundingSize = model:GetBoundingBox()

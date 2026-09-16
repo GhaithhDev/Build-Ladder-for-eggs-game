@@ -1,0 +1,67 @@
+--//Services
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+--//Configs
+local ClimbConfig = require(ReplicatedStorage.Shared.Configs.ClimbConfig)
+local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
+
+--//Cache
+local ClimbMovement = nil
+local localPlayer: Player
+local character: Model?
+local ClimbController = {}
+
+local function OnCharacterAdded(char: Model)
+	ClimbMovement.EndClimb() -- clean up anything tied to the old character
+	character = char
+	humanoid = char:WaitForChild("Humanoid") :: Humanoid
+	rootPart = char:WaitForChild("HumanoidRootPart") :: BasePart
+end
+
+local function CheckHitbox()
+    if not character then return end
+    local parts = workspace:GetPartBoundsInBox(character:GetPivot(), ClimbConfig.ClimbHitbox)
+    
+    local foundClimbPart = false
+    local climbPart = nil
+    for _, part in parts do
+        if CollectionService:HasTag(part, Tags.ClimbPart) then
+            foundClimbPart = true
+            climbPart = part
+            break
+        end
+    end
+    if ClimbMovement.IsClimbing() ~= foundClimbPart then 
+        ClimbMovement.ToggleClimb(climbPart and climbPart.Parent)
+    end
+end
+
+function ClimbController.Start(controllers)
+    ClimbMovement = controllers.ClimbMovement
+    localPlayer = Players.LocalPlayer
+	if not localPlayer then
+		warn("Player isn't found, can't start climbmovement")
+		return
+	end
+
+    if localPlayer.Character then
+		task.spawn(OnCharacterAdded, localPlayer.Character)
+	end
+	localPlayer.CharacterAdded:Connect(OnCharacterAdded)
+
+    RunService.PostSimulation:Connect(CheckHitbox)
+
+    -- Jump (space / mobile button / gamepad A) forces the player off the wall
+    UserInputService.JumpRequest:Connect(function()
+        if ClimbMovement.IsClimbing() then
+            ClimbMovement.EndClimb(true)
+        end
+    end)
+
+end
+
+return ClimbController

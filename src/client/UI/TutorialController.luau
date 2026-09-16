@@ -195,7 +195,7 @@ local function OnSectoinCompleted()
 	end
 end
 
-function TutorialController.Start(controllers)
+function TutorialController.Starte(controllers)
 	localPlayer = Players.LocalPlayer
 	
 	tutorialFrame = localPlayer:WaitForChild("PlayerGui")
