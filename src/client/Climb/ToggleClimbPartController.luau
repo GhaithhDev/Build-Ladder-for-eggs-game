@@ -12,9 +12,11 @@
 	transparency, which is remembered in an OriginalTransparency attribute the
 	first time the tile is seen (same trick as ClimbMovement's OriginalCollide).
 
-	Pure state - no animation lives here. ClimbGenerationController calls
+	Pure state - no animation lives here, only the BuildLadderConfig.Sounds.Build
+	cue on the unbuilt -> built flip (throttled by BuildMinInterval, since one
+	proximity scan can build a whole column). ClimbGenerationController calls
 	SetClimbable(tile, false) as it places each tile, BuildLadderController plays
-	its fly-in and then calls SetClimbable(tile, true). The hitbox -> tile registry
+	its fly-in and calls SetClimbable(tile, true). The hitbox -> tile registry
 	exists because those two callers hold different ends of the tile: generation
 	has the Model, the proximity scan only ever gets the hitbox back from a
 	spatial query.
@@ -22,17 +24,40 @@
 
 --//Services
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
 
 --//Configs
 local BuildLadderConfig = require(ReplicatedStorage.Shared.Configs.BuildLadderConfig)
 local ClimbConfig = require(ReplicatedStorage.Shared.Configs.ClimbConfig)
 
+--//Controllers
+local SoundController = require(script.Parent.Parent.Sound.SoundController)
+
 local ORIGINAL_TRANSPARENCY_ATTRIBUTE = "OriginalTransparency"
 
 --//Cache
 local tiles: { [BasePart]: Model } = {} -- hitbox -> the tile Model it belongs to
+local lastBuildSound = 0
 
 local ToggleClimbPartController = {}
+
+local function PlayBuildSound()
+	local name = BuildLadderConfig.Sounds.Build
+	if typeof(name) ~= "string" or name == "" then
+		return
+	end
+	local now = os.clock()
+	if now - lastBuildSound < BuildLadderConfig.Sounds.BuildMinInterval then
+		return
+	end
+	lastBuildSound = now
+
+	local sfx = SoundService:FindFirstChild("SFX")
+	local sound = sfx and sfx:FindFirstChild(name)
+	if sound and sound:IsA("Sound") then
+		SoundController.PlayLocalSound(sound)
+	end
+end
 
 -- The transparency `part` was authored with, stamped as an attribute the first
 -- time the part is seen (before anything here has changed it), so "built"
@@ -67,12 +92,18 @@ function ToggleClimbPartController.SetClimbable(tile: Model, climbable: boolean)
 		return
 	end
 
+	local wasClimbable = hitbox:GetAttribute(ClimbConfig.ClimbableAttribute) == true
 	hitbox:SetAttribute(ClimbConfig.ClimbableAttribute, climbable)
+	if climbable and not wasClimbable then
+		PlayBuildSound() -- only the actual unbuilt -> built flip, not a re-assert
+	end
 
 	for _, part in ToggleClimbPartController.GetVisibleParts(tile) do
 		part.Transparency = if climbable
 			then ToggleClimbPartController.GetOriginalTransparency(part)
 			else BuildLadderConfig.GhostTransparency
+
+		part.CanCollide = climbable
 	end
 
 	if not tiles[hitbox] then

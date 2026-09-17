@@ -130,10 +130,12 @@ TreesConfig.Shake = {
 	Break = "RockBreak", -- the hit that chopped it all the way down
 }
 
+-- All played as local, non-positional cues through SoundController.PlayLocalSound (like
+-- the UI sounds): full volume wherever the camera is, scaled by the Settings SFX slider.
+-- Only your own chopping is heard - other players' swings are silent on your device.
 TreesConfig.Sounds = {
 	Enabled = true,
 	Volume = 1, -- every tree sound at once (the TreeSounds SoundGroup in SoundService)
-	HearingDistance = 90, -- studs: other players' chopping is heard up to this far away
 	PitchVariation = 0.06, -- each hit and swing sounds a little higher or lower than the last
 
 	-- Id can be "rbxassetid://123" or just the number. Ids = { ... } picks one at random.

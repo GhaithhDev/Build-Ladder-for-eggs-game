@@ -2,7 +2,12 @@ local BigNumber = require(game.ReplicatedStorage.Shared.Modules.BigNumber)
 
 local Template = {
 	Cash = BigNumber.New( 0),
-	Wood = 0, -- plain number: granted by TreesService per chopped tree, shown in leaderstats
+	Wood = 0, -- plain number: granted by TreesService per chopped tree, spent by BuildLadderService per climb tile, shown in leaderstats
+	-- Ceiling on Wood: TreesService clamps each tree's grant so Wood never
+	-- exceeds it; raised +1 at a time by WoodCapacityService (Cash purchase).
+	-- Plain number so it replicates to Player.PlayerData.WoodCapacity. Must
+	-- match WoodCapacityConfig.BaseCapacity.
+	WoodCapacity = 10,
 
 	InventoryEggs = {},
 	GrowingEggs = {},

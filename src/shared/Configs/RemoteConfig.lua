@@ -146,6 +146,24 @@ return {
 		TreeBroken = { Name = "TreeBroken", Type = "Event" },
 	},
 
+	Wood = {
+		-- Client to server (no args): buy the next +1 WoodCapacity for Cash.
+		-- Cost comes from WoodCapacityConfig.UpgradeCost on both sides.
+		RequestCapacityUpgrade = { Name = "RequestWoodCapacityUpgrade", Type = "Event" },
+	},
+
+	Climb = {
+		-- Client to server (tileCount): "I built this many tiles, take the Wood."
+		-- An Event, not a Function, so the build never waits on the round-trip -
+		-- BuildLadderController predicts affordability locally and settles on the
+		-- ack below.
+		BuildTiles = { Name = "BuildClimbTiles", Type = "Event" },
+		-- Server to client (requestedCost, newWood): the authoritative balance
+		-- after a BuildTiles request was processed, so the client's prediction
+		-- can drop that request from its in-flight total.
+		BuildTilesAck = { Name = "BuildClimbTilesAck", Type = "Event" },
+	},
+
 	Gifting = {
 		SendGiftRequest = { Name = "SendGiftRequest", Type = "Event" }, -- Client to server ({ TargetPlayer })
 		AcceptGiftRequest = { Name = "AcceptGiftRequest", Type = "Event" }, -- Client to server

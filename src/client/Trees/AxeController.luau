@@ -133,7 +133,7 @@ local function Swing(tool: Tool, character: Model)
 	end
 	lastSwing = now
 	AxeSwing.Play(character, true)
-	TreeSounds.PlayOn("Swing", root)
+	TreeSounds.Play("Swing")
 	TreeSwingRelayController.SendSwing()
 
 	local tree, part = targetTree, targetPart
@@ -154,7 +154,7 @@ local function Swing(tool: Tool, character: Model)
 		end
 		-- the hit that breaks it gets its own sound (TreeController plays it) instead of the normal one
 		if outcome ~= "break" then
-			TreeSounds.PlayAt("Hit", point)
+			TreeSounds.Play("Hit")
 		end
 		if TreesConfig.Shake.Enabled then
 			local preset = if outcome == "break"
@@ -166,19 +166,10 @@ local function Swing(tool: Tool, character: Model)
 	end)
 end
 
-local function RootOf(character: Model): BasePart?
-	local root = character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") then root else nil
-end
-
--- playSoundOn: the character to play the put-away sound on (nil when it's just cleanup, like
--- respawning, where nothing was really put away)
-local function Unequip(playSoundOn: Model?)
-	if equipped and playSoundOn then
-		local root = RootOf(playSoundOn)
-		if root then
-			TreeSounds.PlayOn("Unequip", root)
-		end
+-- playSound: false when it's just cleanup, like respawning, where nothing was really put away
+local function Unequip(playSound: boolean)
+	if equipped and playSound then
+		TreeSounds.Play("Unequip")
 	end
 	equippedTrove:Clean()
 	equipped = nil
@@ -188,12 +179,9 @@ local function Unequip(playSoundOn: Model?)
 end
 
 local function Equip(tool: Tool, character: Model)
-	Unequip(nil)
+	Unequip(false)
 	equipped = tool
-	local root = RootOf(character)
-	if root then
-		TreeSounds.PlayOn("Equip", root)
-	end
+	TreeSounds.Play("Equip")
 
 	equippedTrove:Connect(tool.Activated, function()
 		holding = TreesConfig.Axe.HoldToSwing
@@ -222,7 +210,7 @@ end
 
 local function OnCharacterAdded(character: Model)
 	characterTrove:Clean()
-	Unequip(nil)
+	Unequip(false)
 
 	local function Refresh()
 		local tool = FindEquipped(character)
@@ -232,7 +220,7 @@ local function OnCharacterAdded(character: Model)
 		if tool then
 			Equip(tool, character)
 		else
-			Unequip(character)
+			Unequip(true)
 		end
 	end
 
@@ -257,7 +245,7 @@ function AxeController.Start()
 	localPlayer.CharacterAdded:Connect(OnCharacterAdded)
 	localPlayer.CharacterRemoving:Connect(function()
 		characterTrove:Clean()
-		Unequip(nil)
+		Unequip(false)
 	end)
 end
 

@@ -47,6 +47,7 @@ local TreeSounds = require(script.Parent.TreeSounds)
 local ASSET_WAIT_TIMEOUT = 10
 local REMOVE_SLACK = 0.25 -- extra seconds after the break animation before the model goes, so it always finishes
 local LEVEL_ATTRIBUTE = "TreeLevel"
+local LAST_BREAK_MAX_AGE = 3 -- seconds a break stays "recent" for LastBreakPosition (covers the server round trip with slack)
 
 export type HitOutcome = "hit" | "swap" | "break"
 
@@ -68,6 +69,11 @@ local modelToState: { [Model]: TreeState } = {}
 local templatesByLevel: { [string]: { Model } } = {}
 local treesFolder: Folder? = nil
 
+-- Where the most recent tree broke and when, so the Wood grant that follows can
+-- burst out of it on screen (UIEffects/WoodCollect).
+local lastBreakPosition: Vector3? = nil
+local lastBreakAt = 0
+
 local TreeController = {}
 
 -- Stage models sorted by their numeric name so [1] is the last stump and [#] is pristine.
@@ -86,10 +92,6 @@ local function LoadTemplates(levelFolder: Instance): { Model }
 		return numberA < numberB
 	end)
 	return templates
-end
-
-local function ModelPosition(model: Model): Vector3
-	return model:GetBoundingBox().Position
 end
 
 local function DestroyModel(state: TreeState)
@@ -171,10 +173,9 @@ local function Respawn(state: TreeState)
 	TreePoof.Appear(model, gather) -- first, while it's still full size
 	TreeBounce.Appear(model, gather)
 
-	local position = ModelPosition(model)
 	task.delay(gather, function()
 		if state.model == model and model:IsDescendantOf(Workspace) then
-			TreeSounds.PlayAt("Respawn", position)
+			TreeSounds.Play("Respawn")
 		end
 	end)
 end
@@ -185,9 +186,8 @@ local function Break(state: TreeState, direction: Vector3)
 	local model = state.model :: Model
 	state.breaking = true
 
-	local position = ModelPosition(model)
 	local removeAfter = 0.1
-	TreeSounds.PlayAt("LastHit", position) -- instead of the normal hit sound
+	TreeSounds.Play("LastHit") -- instead of the normal hit sound
 
 	if TreesConfig.Break.Enabled then
 		TreeBounce.Break(model)
@@ -195,18 +195,20 @@ local function Break(state: TreeState, direction: Vector3)
 		local chargeEnd, _, duration = TreesConfig.BreakTimes()
 		task.delay(chargeEnd, function()
 			if state.model == model then
-				TreeSounds.PlayAt("Break", position) -- the pop: it bursts
+				TreeSounds.Play("Break") -- the pop: it bursts
 			end
 		end)
 		removeAfter = duration + REMOVE_SLACK
 	else
-		TreeSounds.PlayAt("Break", position)
+		TreeSounds.Play("Break")
 	end
 
 	state.trove:Add(task.delay(removeAfter, function()
 		if state.model ~= model then
 			return
 		end
+		lastBreakPosition = model:GetBoundingBox().Position
+		lastBreakAt = os.clock()
 		DestroyModel(state)
 		Net:RemoteEvent(RemoteConfig.Trees.TreeBroken.Name):FireServer(state.levelName)
 
@@ -221,7 +223,7 @@ end
 local function Swap(state: TreeState, newStage: number, direction: Vector3)
 	local oldModel = state.model :: Model
 	TreeChips.Burst(oldModel, direction)
-	TreeSounds.PlayAt("StageSwap", ModelPosition(oldModel))
+	TreeSounds.Play("StageSwap")
 
 	state.stage = newStage
 	SpawnModel(state)
@@ -259,6 +261,15 @@ function TreeController.Hit(model: Model, direction: Vector3): HitOutcome?
 	TreeBounce.Hit(model, direction)
 	TreeHighlighter.Flash(model)
 	return "hit"
+end
+
+-- World position of the tree that broke in the last LAST_BREAK_MAX_AGE seconds, or nil
+-- if none did - a Wood grant arriving later than that didn't come from a tree we saw.
+function TreeController.LastBreakPosition(): Vector3?
+	if lastBreakPosition and os.clock() - lastBreakAt <= LAST_BREAK_MAX_AGE then
+		return lastBreakPosition
+	end
+	return nil
 end
 
 -- Whether the axe can aim at this tree right now (it's ours, not breaking, and not

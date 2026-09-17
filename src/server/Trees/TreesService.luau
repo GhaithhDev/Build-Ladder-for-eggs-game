@@ -20,8 +20,10 @@
 	     server-side to check that against, so accepted swings are banked per player
 	     and a break costs TreesConfig.HitsToBreak(level) of them - wood is capped by
 	     the swing rate the server actually observed, which is the best a
-	     client-authoritative tree can get. Granted through DataManager.Add, which
-	     syncs PlayerData.Wood and the Wood leaderstat.
+	     client-authoritative tree can get. The grant is then clamped so Wood never
+	     goes above PlayerData.WoodCapacity (see WoodCapacityConfig) - a full player
+	     gets nothing, a nearly-full one gets the remainder. Granted through
+	     DataManager.Add, which syncs PlayerData.Wood and the Wood leaderstat.
 ]]
 
 --//Services
@@ -34,6 +36,7 @@ local StarterPack = game:GetService("StarterPack")
 --//Configs
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TreesConfig = require(ReplicatedStorage.Shared.Configs.TreesConfig)
+local WoodCapacityConfig = require(ReplicatedStorage.Shared.Configs.WoodCapacityConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
@@ -234,10 +237,24 @@ local function OnTreeBroken(player: Player, levelName: any)
 	end
 	swingBank[player] = banked - required
 
-	if not DataManager.Add(player, "Wood", level.Wood) then
+	local wood = DataManager.Get(player, "Wood")
+	if wood == nil then
 		return -- profile not loaded (or already released)
 	end
-	Notify.Send(player, "success", `+{level.Wood} Wood`)
+	local capacity = DataManager.Get(player, "WoodCapacity") or WoodCapacityConfig.BaseCapacity
+
+	-- Only the part that fits under the capacity is granted. The swings were
+	-- still spent above: the tree really was chopped, it just had nowhere to go.
+	local granted = math.clamp(level.Wood, 0, math.max(capacity - wood, 0))
+	if granted <= 0 then
+		Notify.Send(player, "error", "Wood is full! Upgrade your capacity")
+		return
+	end
+
+	if not DataManager.Add(player, "Wood", granted) then
+		return
+	end
+	Notify.Send(player, "success", if granted < level.Wood then `+{granted} Wood (Full)` else `+{granted} Wood`)
 end
 
 ------------------------------------------------------------------------

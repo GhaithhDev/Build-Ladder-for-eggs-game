@@ -7,8 +7,9 @@
 	module over the project's Net RemoteEvents.
 
 	Trees are client-only, so there is no tree to bounce on the receiving end - only the
-	arm swing and its sound. Your own swings never wait on this: AxeController plays
-	them straight away.
+	arm swing. No sound either: TreeSounds plays everything as a non-positional local
+	cue, which would make a swing 300 studs away as loud as your own. Your own swings
+	never wait on this: AxeController plays them straight away.
 ]]
 
 --//Services
@@ -23,7 +24,6 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Controllers
 local AxeSwing = require(script.Parent.AxeSwing)
-local TreeSounds = require(script.Parent.TreeSounds)
 
 --//Cache
 local swingEvent: RemoteEvent? = nil
@@ -44,10 +44,6 @@ local function OnOtherSwing(swingerUserId: any)
 		return
 	end
 	AxeSwing.Play(character, false)
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		TreeSounds.PlayOn("Swing", root)
-	end
 end
 
 function TreeSwingRelayController.SendSwing()

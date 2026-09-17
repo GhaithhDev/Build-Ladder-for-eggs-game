@@ -6,6 +6,22 @@
 	BuildLadderConfig.CheckInterval picks up any tagged hitbox still marked not
 	climbable; each such tile gets a plank fly-in and is then flipped to built.
 
+	Every tile costs BuildLadderConfig.WoodCostPerTile Wood, and the build never
+	waits on the server for it. Affordability is predicted here as
+	serverWood - pending: serverWood is the last authoritative balance we've seen
+	(PlayerData.Wood replicating, or BuildLadderService's ack) and pending is
+	what we've already spent that the server hasn't acked yet. A scan builds the
+	nearest tiles it can afford at once, adds their cost to pending and fires
+	BuildClimbTiles; the ack settles it (pending drops, serverWood is refreshed).
+	Tracking pending separately, rather than just overwriting a cached balance
+	on every server update, is what keeps a tree chop that replicates while a
+	spend is still in flight from reading as spare Wood.
+
+	This is a prediction for honest clients, not an anti-exploit boundary: tiles
+	only exist in this Instance tree, so nothing client-side can stop an executor
+	from climbing for free. The server settles every request against the real
+	balance, so the most a spoofed request can do is burn the sender's own Wood.
+
 	The fly-in never moves the real tile. Its ghosted parts stay put as a preview
 	of where the planks land, while a solid clone of each visible part spawns
 	around the player and flies to the part's real CFrame along a quadratic
@@ -31,15 +47,19 @@ local Workspace = game:GetService("Workspace")
 
 --//Configs
 local BuildLadderConfig = require(ReplicatedStorage.Shared.Configs.BuildLadderConfig)
+local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
 
 --//Packages
+local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Controllers
 local ToggleClimbPartController = require(script.Parent.ToggleClimbPartController)
+local NotificationController = nil -- resolved in Start from the controllers table
 
 local EFFECTS_FOLDER_NAME = "ClientBuildEffects"
+local NOT_ENOUGH_WOOD_MESSAGE = "Not enough Wood"
 
 --//Cache
 type Plank = {
@@ -61,7 +81,31 @@ local localPlayer: Player
 local effectsFolder: Folder
 local activeBuilds: { [Model]: Build } = {}
 
+-- Wood prediction (see the header). serverWood only ever takes values the
+-- server wrote; pending only ever moves by what this controller sent.
+local serverWood = 0
+local pending = 0
+local lastNotEnoughWoodAt = -math.huge
+
 local BuildLadderController = {}
+
+local function PredictedWood(): number
+	return serverWood - pending
+end
+
+-- Throttled like Notify.Throttled on the server: the scan runs every
+-- CheckInterval, so a player parked next to tiles they can't afford would
+-- otherwise get a toast ten times a second.
+local function NotEnoughWood()
+	local now = os.clock()
+	if now - lastNotEnoughWoodAt < BuildLadderConfig.NotEnoughWoodCooldown then
+		return
+	end
+	lastNotEnoughWoodAt = now
+	if NotificationController then
+		NotificationController.Show("error", NOT_ENOUGH_WOOD_MESSAGE)
+	end
+end
 
 local function RandomOffset(spread: number, includeY: boolean): Vector3
 	return Vector3.new(
@@ -220,23 +264,68 @@ local function ScanForBuilds()
 		table.insert(candidates, { tile = tile, distance = (part.Position - origin).Magnitude })
 	end
 
+	if #candidates == 0 then
+		return
+	end
+
 	-- Nearest first, so the tiles the player is about to reach are the ones that
-	-- land first when a whole batch triggers at once.
+	-- land first when a whole batch triggers at once - and, now that a batch can
+	-- be cut short by Wood, the ones that get built at all.
 	table.sort(candidates, function(a, b)
 		return a.distance < b.distance
 	end)
 
-	for index, candidate in candidates do
-		StartBuild(candidate.tile, origin, (index - 1) * BuildLadderConfig.TileStagger)
+	local cost = math.max(BuildLadderConfig.WoodCostPerTile, 0)
+	local affordable = if cost == 0 then #candidates else math.floor(PredictedWood() / cost)
+	local count = math.min(#candidates, affordable)
+	if count <= 0 then
+		NotEnoughWood()
+		return
+	end
+
+	for index = 1, count do
+		StartBuild(candidates[index].tile, origin, (index - 1) * BuildLadderConfig.TileStagger)
+	end
+
+	-- Spent locally the moment the tiles go up; the ack brings pending back down.
+	-- Fired after the builds so a slow remote can never delay the fly-in.
+	pending += count * cost
+	Net:RemoteEvent(RemoteConfig.Climb.BuildTiles.Name):FireServer(count)
+
+	if count < #candidates then
+		NotEnoughWood() -- ran out partway through the batch
 	end
 end
 
-function BuildLadderController.Start()
+local function OnBuildTilesAck(requestedCost: any, newWood: any)
+	if typeof(requestedCost) == "number" then
+		pending = math.max(pending - requestedCost, 0)
+	end
+	if typeof(newWood) == "number" then
+		serverWood = newWood
+	end
+end
+
+function BuildLadderController.Start(controllers)
 	localPlayer = Players.LocalPlayer
 	if not localPlayer then
 		warn("Player isn't found, can't start BuildLadderController")
 		return
 	end
+	NotificationController = controllers and controllers.NotificationController
+
+	-- WaitForDataController has already blocked the whole client on PlayerData
+	-- existing, and Wood is in the profile template, so this is just a lookup.
+	local woodValue = localPlayer:WaitForChild("PlayerData"):WaitForChild("Wood", 10)
+	if not (woodValue and woodValue:IsA("NumberValue")) then
+		warn("[BuildLadder] PlayerData.Wood not found - climb tiles can't be paid for")
+		return
+	end
+	serverWood = woodValue.Value
+	woodValue:GetPropertyChangedSignal("Value"):Connect(function()
+		serverWood = woodValue.Value -- chops, admin commands, and our own spends landing
+	end)
+	Net:Connect(RemoteConfig.Climb.BuildTilesAck.Name, OnBuildTilesAck)
 
 	effectsFolder = Instance.new("Folder")
 	effectsFolder.Name = EFFECTS_FOLDER_NAME

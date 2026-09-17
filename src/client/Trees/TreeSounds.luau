@@ -2,15 +2,17 @@
 --[[
 	TreeSounds
 
-	Chopping sounds on this device. Port of the mining system's Sounds module.
+	Chopping sounds on this device. Port of the mining system's Sounds module, minus
+	the positional half: every sound is a plain local cue through
+	SoundController.PlayLocalSound (same path as the UI sounds), so it plays at full
+	volume wherever the camera is, obeys the Settings SFX slider, and nothing is
+	distance-gated. Only the local player's own chopping makes sound - other players'
+	relayed swings show the arm animation only (TreeSwingRelayController).
 
 	TreeSounds.Start() makes one template Sound per id in TreesConfig.Sounds inside a
-	TreeSounds SoundGroup in SoundService (so the whole lot has one volume). Playing clones
-	a template, so the same sound can overlap itself, and each clone cleans up when it
-	finishes.
-
-	PlayAt plays in the world at a point (a tree); PlayOn follows a part (a character).
-	Sounds further than TreesConfig.Sounds.HearingDistance from the camera aren't made at all.
+	TreeSounds SoundGroup in SoundService (so the whole lot has one volume). Playing
+	hands a template to PlayLocalSound, which clones it so the same sound can overlap
+	itself and cleans the clone up when it finishes.
 ]]
 
 --//Services
@@ -19,6 +21,9 @@ local SoundService = game:GetService("SoundService")
 
 --//Configs
 local TreesConfig = require(ReplicatedStorage.Shared.Configs.TreesConfig)
+
+--//Controllers
+local SoundController = require(script.Parent.Parent.Sound.SoundController)
 
 export type SoundName = "Swing" | "Hit" | "StageSwap" | "LastHit" | "Break" | "Respawn" | "Equip" | "Unequip"
 
@@ -53,9 +58,6 @@ local function makeTemplate(name: string, settings: { [string]: any }, contentId
 	sound.SoundId = contentId
 	sound.Volume = if typeof(settings.Volume) == "number" then settings.Volume else 0.5
 	sound.PlaybackSpeed = if typeof(settings.Speed) == "number" then settings.Speed else 1
-	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	sound.RollOffMinDistance = 10
-	sound.RollOffMaxDistance = math.max(TreesConfig.Sounds.HearingDistance, 10)
 	sound.SoundGroup = into
 	if settings.Muffle then
 		local muffle = Instance.new("EqualizerSoundEffect") -- duller, like it's being tucked away
@@ -106,66 +108,41 @@ function TreeSounds.Templates(): { [Sound]: string }
 	return all
 end
 
-local function canHear(position: Vector3): boolean
-	local camera = workspace.CurrentCamera
-	return camera ~= nil and (camera.CFrame.Position - position).Magnitude <= TreesConfig.Sounds.HearingDistance
+local function varies(name: SoundName): boolean
+	return name == "Hit" or name == "Swing" or name == "StageSwap"
 end
 
-local function play(name: SoundName, parent: Instance, varyPitch: boolean, cleanup: Instance)
+-- Play a sound locally (no position, no distance gate).
+function TreeSounds.Play(name: SoundName)
+	if not TreesConfig.Sounds.Enabled or not group then
+		return
+	end
 	local list = templates[name]
 	if not list or #list == 0 then
 		return
 	end
 	local template = list[random:NextInteger(1, #list)]
-	local sound = template:Clone()
-	if varyPitch then
+
+	-- PlayLocalSound clones whatever it's handed, so a pitch-varied play goes through
+	-- a throwaway copy of the template rather than nudging the template itself.
+	local source = template
+	if varies(name) then
 		local variation = math.max(TreesConfig.Sounds.PitchVariation, 0)
-		sound.PlaybackSpeed = template.PlaybackSpeed * (1 + random:NextNumber(-variation, variation))
+		source = template:Clone()
+		source.PlaybackSpeed = template.PlaybackSpeed * (1 + random:NextNumber(-variation, variation))
 	end
-	sound.Parent = parent
-	sound:Play()
 
-	local done = false
-	local function finish()
-		if not done then
-			done = true
-			cleanup:Destroy()
-		end
+	local playing = SoundController.PlayLocalSound(source)
+	if source ~= template then
+		source:Destroy()
 	end
-	sound.Ended:Once(finish)
-	task.delay(CLEANUP_AFTER, finish)
-end
-
-local function varies(name: SoundName): boolean
-	return name == "Hit" or name == "Swing" or name == "StageSwap"
-end
-
-local function hasSound(name: SoundName): boolean
-	local list = templates[name]
-	return list ~= nil and #list > 0
-end
-
--- Play a sound in the world at a point.
-function TreeSounds.PlayAt(name: SoundName, position: Vector3)
-	if not TreesConfig.Sounds.Enabled or not group or not hasSound(name) or not canHear(position) then
-		return
+	if playing then
+		task.delay(CLEANUP_AFTER, function()
+			if playing.Parent then
+				playing:Destroy()
+			end
+		end)
 	end
-	local holder = Instance.new("Attachment")
-	holder.Name = "TreeSound"
-	holder.Position = position -- Terrain sits at the origin, so this is the world position
-	holder.Parent = workspace.Terrain
-	play(name, holder, varies(name), holder)
-end
-
--- Play a sound that follows a part (a character's root).
-function TreeSounds.PlayOn(name: SoundName, part: BasePart)
-	if not TreesConfig.Sounds.Enabled or not group or not hasSound(name) or not part.Parent or not canHear(part.Position) then
-		return
-	end
-	local holder = Instance.new("Attachment")
-	holder.Name = "TreeSound"
-	holder.Parent = part
-	play(name, holder, varies(name), holder)
 end
 
 return TreeSounds
