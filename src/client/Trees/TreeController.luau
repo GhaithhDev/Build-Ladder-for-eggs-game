@@ -1,0 +1,375 @@
+--!strict
+--[[
+	TreeController
+
+	Spawns and tracks trees purely on this client. One tree per BasePart under
+	Workspace.Functional.TreeSpawnLocations.Level{N}; its model is a clone of one of
+	the stage Models under Shared.Assets.Trees.Level{N} ("4" pristine .. "1" last
+	stump), bottom-aligned on the spawn part's position. These Instances only ever
+	exist in the local player's Instance tree - other players have their own trees.
+
+	"In render" is Roblox streaming: the spawn parts stream in and out on their own
+	(StreamingEnabled), and a tree exists exactly while its spawn part does. The
+	level folder's ChildAdded/ChildRemoved is the whole lifecycle - a part streaming
+	out drops the tree, its health, and any pending respawn; streaming back in
+	spawns a fresh pristine tree.
+
+	Health: every landed axe swing (AxeController -> Hit) takes TreesConfig.Axe.Damage
+	off the level's Health. TreesConfig.StageFor picks the stage model for the health
+	left, so the model swaps 4 -> 3 -> 2 -> 1 at 75% / 50% / 25%, and at 0 the stump
+	plays the break and is destroyed. The final break tells the server (TreeBroken),
+	which grants the level's Wood, and starts the RespawnTime timer. Everything
+	visual (wobble, chips, poofs, sounds) is the mining system's effect modules.
+]]
+
+--//Services
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+--//Configs
+local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
+local TreesConfig = require(ReplicatedStorage.Shared.Configs.TreesConfig)
+
+--//Packages
+local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
+
+--//Controllers
+local TreeBounce = require(script.Parent.TreeBounce)
+local TreeChips = require(script.Parent.TreeChips)
+local TreeHighlighter = require(script.Parent.TreeHighlighter)
+local TreePoof = require(script.Parent.TreePoof)
+local TreeSounds = require(script.Parent.TreeSounds)
+
+local ASSET_WAIT_TIMEOUT = 10
+local REMOVE_SLACK = 0.25 -- extra seconds after the break animation before the model goes, so it always finishes
+local LEVEL_ATTRIBUTE = "TreeLevel"
+
+export type HitOutcome = "hit" | "swap" | "break"
+
+--//Cache
+type TreeState = {
+	spawnPart: BasePart,
+	levelName: string, -- "Level1"
+	stats: { Health: number, Wood: number },
+	templates: { Model }, -- Assets.Trees[levelName] children by stage: [1] = "1" (last stump) .. [#] = pristine
+	health: number,
+	stage: number, -- index into templates
+	model: Model?,
+	breaking: boolean, -- the break is playing or the tree is gone and waiting to respawn
+	trove: any, -- respawn thread; destroyed when the spawn part streams out
+}
+
+local states: { [BasePart]: TreeState } = {}
+local modelToState: { [Model]: TreeState } = {}
+local templatesByLevel: { [string]: { Model } } = {}
+local treesFolder: Folder? = nil
+
+local TreeController = {}
+
+-- Stage models sorted by their numeric name so [1] is the last stump and [#] is pristine.
+local function LoadTemplates(levelFolder: Instance): { Model }
+	local templates: { Model } = {}
+	for _, child in levelFolder:GetChildren() do
+		if child:IsA("Model") and tonumber(child.Name) then
+			table.insert(templates, child)
+		else
+			warn(`[Trees] {child:GetFullName()} isn't a Model with a numeric name - skipped as a tree stage`)
+		end
+	end
+	table.sort(templates, function(a, b)
+		local numberA = tonumber(a.Name) :: number
+		local numberB = tonumber(b.Name) :: number
+		return numberA < numberB
+	end)
+	return templates
+end
+
+local function ModelPosition(model: Model): Vector3
+	return model:GetBoundingBox().Position
+end
+
+local function DestroyModel(state: TreeState)
+	local model = state.model
+	if not model then
+		return
+	end
+	state.model = nil
+	modelToState[model] = nil
+	model:Destroy()
+end
+
+-- Half of a part's world-space height, whatever way it's rotated.
+local function WorldHalfHeight(part: BasePart): number
+	local cf, size = part.CFrame, part.Size
+	return (math.abs(cf.XVector.Y) * size.X + math.abs(cf.YVector.Y) * size.Y + math.abs(cf.ZVector.Y) * size.Z) / 2
+end
+
+-- The part that reaches lowest - the trunk in every stage model.
+local function TrunkOf(model: Model): BasePart?
+	local trunk: BasePart? = nil
+	local lowest = math.huge
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local bottom = part.Position.Y - WorldHalfHeight(part)
+			if bottom < lowest then
+				trunk, lowest = part, bottom
+			end
+		end
+	end
+	return trunk
+end
+
+-- Moves `model` so the bottom centre of its trunk sits on `spawnPosition`. The stage
+-- models share one trunk footprint but their canopies hang off it differently, so
+-- aligning the bounding box (whose centre wanders with each canopy) would shift the
+-- trunk sideways on every swap; the trunk is the thing that has to stay put.
+local function PlaceOnSpawn(model: Model, spawnPosition: Vector3)
+	local trunk = TrunkOf(model)
+	if not trunk then
+		ModelUtils.AlignModelBottom(model, spawnPosition) -- nothing to anchor on; best effort
+		return
+	end
+	local trunkBottom = Vector3.new(trunk.Position.X, trunk.Position.Y - WorldHalfHeight(trunk), trunk.Position.Z)
+	model:PivotTo(model:GetPivot() + (spawnPosition - trunkBottom))
+end
+
+-- Clones the current stage's template onto the spawn part, trunk-aligned so every
+-- stage (and the respawn) stands in exactly the same spot.
+local function SpawnModel(state: TreeState)
+	DestroyModel(state)
+
+	local clone = state.templates[state.stage]:Clone()
+	ModelUtils.AnchorModel(clone)
+	CollectionService:AddTag(clone, Tags.Tree)
+	clone:SetAttribute(LEVEL_ATTRIBUTE, state.levelName)
+	PlaceOnSpawn(clone, state.spawnPart.Position)
+	clone.Parent = treesFolder
+
+	state.model = clone
+	modelToState[clone] = state
+end
+
+local function Respawn(state: TreeState)
+	if states[state.spawnPart] ~= state then
+		return -- streamed out meanwhile; the trove should have cancelled us, but be safe
+	end
+	state.health = state.stats.Health
+	state.stage = #state.templates
+	state.breaking = false
+	SpawnModel(state)
+
+	local model = state.model :: Model
+	if not TreesConfig.Respawn.Enabled then
+		return -- it just reappears
+	end
+	-- no puffs to gather: no reason to keep it hidden, it pops straight up
+	local gather = if TreesConfig.Respawn.Puffs > 0 then math.max(TreesConfig.Respawn.Gather, 0) else 0
+	TreePoof.Appear(model, gather) -- first, while it's still full size
+	TreeBounce.Appear(model, gather)
+
+	local position = ModelPosition(model)
+	task.delay(gather, function()
+		if state.model == model and model:IsDescendantOf(Workspace) then
+			TreeSounds.PlayAt("Respawn", position)
+		end
+	end)
+end
+
+-- The last stump was hit: play the break, then remove the model, credit the wood and
+-- start the respawn timer.
+local function Break(state: TreeState, direction: Vector3)
+	local model = state.model :: Model
+	state.breaking = true
+
+	local position = ModelPosition(model)
+	local removeAfter = 0.1
+	TreeSounds.PlayAt("LastHit", position) -- instead of the normal hit sound
+
+	if TreesConfig.Break.Enabled then
+		TreeBounce.Break(model)
+		TreePoof.Play(model, direction)
+		local chargeEnd, _, duration = TreesConfig.BreakTimes()
+		task.delay(chargeEnd, function()
+			if state.model == model then
+				TreeSounds.PlayAt("Break", position) -- the pop: it bursts
+			end
+		end)
+		removeAfter = duration + REMOVE_SLACK
+	else
+		TreeSounds.PlayAt("Break", position)
+	end
+
+	state.trove:Add(task.delay(removeAfter, function()
+		if state.model ~= model then
+			return
+		end
+		DestroyModel(state)
+		Net:RemoteEvent(RemoteConfig.Trees.TreeBroken.Name):FireServer(state.levelName)
+
+		if TreesConfig.RespawnTime > 0 then
+			state.trove:Add(task.delay(TreesConfig.RespawnTime, Respawn, state))
+		end
+	end))
+end
+
+-- Health crossed a stage boundary: chips fly off the old model and the next smaller
+-- one pops up in its place.
+local function Swap(state: TreeState, newStage: number, direction: Vector3)
+	local oldModel = state.model :: Model
+	TreeChips.Burst(oldModel, direction)
+	TreeSounds.PlayAt("StageSwap", ModelPosition(oldModel))
+
+	state.stage = newStage
+	SpawnModel(state)
+
+	local newModel = state.model :: Model
+	if TreesConfig.StageSwap.Enabled then
+		TreeBounce.Appear(newModel, 0)
+	else
+		TreeBounce.Hit(newModel, direction)
+	end
+end
+
+-- A swing landed on `model`. direction points from the swinger to the tree. Returns
+-- what happened so the axe can pick its sound and camera shake, or nil if the model
+-- isn't a live tree (unknown, already breaking).
+function TreeController.Hit(model: Model, direction: Vector3): HitOutcome?
+	local state = modelToState[model]
+	if not state or state.breaking or state.model ~= model then
+		return nil
+	end
+
+	state.health -= TreesConfig.Axe.Damage
+
+	if state.health <= 0 then
+		Break(state, direction)
+		return "break"
+	end
+
+	local newStage = TreesConfig.StageFor(state.health, state.stats.Health, #state.templates)
+	if newStage ~= state.stage then
+		Swap(state, newStage, direction)
+		return "swap"
+	end
+
+	TreeBounce.Hit(model, direction)
+	TreeHighlighter.Flash(model)
+	return "hit"
+end
+
+-- Whether the axe can aim at this tree right now (it's ours, not breaking, and not
+-- still growing in).
+function TreeController.IsChoppable(model: Model): boolean
+	local state = modelToState[model]
+	return state ~= nil and not state.breaking and state.model == model and not TreeBounce.IsHidden(model)
+end
+
+local function OnSpawnPartAdded(part: Instance, levelName: string)
+	if not part:IsA("BasePart") then
+		warn(`[Trees] {part:GetFullName()} is a {part.ClassName}, not a BasePart - no tree spawned for it`)
+		return
+	end
+	if states[part] then
+		return
+	end
+
+	local stats = TreesConfig.Levels[levelName]
+	local templates = templatesByLevel[levelName]
+	local state: TreeState = {
+		spawnPart = part,
+		levelName = levelName,
+		stats = stats,
+		templates = templates,
+		health = stats.Health,
+		stage = #templates,
+		model = nil,
+		breaking = false,
+		trove = Trove.new(),
+	}
+	states[part] = state
+
+	if TreesConfig.HideSpawnParts then
+		part.Transparency = 1
+		part.CanQuery = false
+		part.CanCollide = false
+	end
+
+	SpawnModel(state)
+end
+
+local function OnSpawnPartRemoved(part: Instance)
+	local state = states[part :: any]
+	if not state then
+		return
+	end
+	states[part :: any] = nil
+	state.trove:Destroy() -- cancels a pending respawn / removal thread
+	DestroyModel(state)
+end
+
+local function WatchLevelFolder(levelFolder: Instance)
+	local levelName = levelFolder.Name
+	if not TreesConfig.Levels[levelName] then
+		warn(`[Trees] {levelFolder:GetFullName()} has no entry in TreesConfig.Levels - no trees spawned for it`)
+		return
+	end
+	if not templatesByLevel[levelName] then
+		warn(`[Trees] {levelFolder:GetFullName()} has no stage models under Shared.Assets.Trees.{levelName} - no trees spawned for it`)
+		return
+	end
+
+	for _, part in levelFolder:GetChildren() do
+		OnSpawnPartAdded(part, levelName)
+	end
+	levelFolder.ChildAdded:Connect(function(part)
+		OnSpawnPartAdded(part, levelName)
+	end)
+	levelFolder.ChildRemoved:Connect(OnSpawnPartRemoved)
+end
+
+-- Walks `segments` down from `root` with WaitForChild, warning with the full dotted
+-- path if a segment never shows up.
+local function ResolvePath(root: Instance, segments: { string }, label: string): Instance?
+	local instance = root
+	for _, segment in segments do
+		local child = instance:WaitForChild(segment, ASSET_WAIT_TIMEOUT)
+		if not child then
+			warn(`[Trees] {label}.{table.concat(segments, ".")} not found - no trees will spawn`)
+			return nil
+		end
+		instance = child
+	end
+	return instance
+end
+
+function TreeController.Start()
+	local assets = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")
+	local assetsFolder = ResolvePath(assets, TreesConfig.AssetsPath, "Shared.Assets")
+	local spawnFolder = ResolvePath(Workspace, TreesConfig.SpawnLocationsPath, "Workspace")
+	if not (assetsFolder and spawnFolder) then
+		return
+	end
+
+	for _, levelFolder in assetsFolder:GetChildren() do
+		local templates = LoadTemplates(levelFolder)
+		if #templates > 0 then
+			templatesByLevel[levelFolder.Name] = templates
+		end
+	end
+
+	local folder = Instance.new("Folder")
+	folder.Name = TreesConfig.ClientFolderName
+	folder.Parent = Workspace
+	treesFolder = folder
+
+	for _, levelFolder in spawnFolder:GetChildren() do
+		WatchLevelFolder(levelFolder)
+	end
+	spawnFolder.ChildAdded:Connect(WatchLevelFolder)
+end
+
+return TreeController

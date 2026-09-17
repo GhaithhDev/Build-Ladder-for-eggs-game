@@ -26,6 +26,7 @@ local climbTrack: AnimationTrack?
 local wallFrame: CFrame = CFrame.identity
 local targetCFrame: CFrame = CFrame.identity
 local startedClimbAt = 0
+local climbContainerBottom = nil
 
 local MAX_FORCE = 1e7
 local RESPONSIVENESS = 20
@@ -80,6 +81,10 @@ local function ToggleCharaterCollisions(state)
 	end
 end
 
+local function GetClimbPartsContainerAncesstor(climbPart: Model)
+	return climbPart.Parent.Parent.Parent
+end
+
 local function ClimbLoop(dt: number)
 	if not (humanoid and rootPart and rootPart.Parent and humanoid.Health > 0) then
 		ClimbMovement.EndClimb()
@@ -103,7 +108,7 @@ local function ClimbLoop(dt: number)
 	local isMovingRight
 	local isMovingUp = upAngle > 0.1
 	local isMovingDown = upAngle < -.05
-	if isMovingDown and ModelUtils.GetModelBottom(character) < (WorldConfig.GroundHeight + 1) then
+	if isMovingDown and ModelUtils.GetModelBottom(character) < climbContainerBottom then
 		ClimbMovement.EndClimb(false,true)
 		return
 	end
@@ -139,6 +144,7 @@ local function ClimbLoop(dt: number)
 end
 
 function ClimbMovement.StartClimb(wallTarget: Model)
+	print("starting to climb")
 	if isClimbing then
 		return
 	end
@@ -153,6 +159,12 @@ function ClimbMovement.StartClimb(wallTarget: Model)
 	isClimbing = true
 
 	ToggleCharaterCollisions(false)
+
+	local container = GetClimbPartsContainerAncesstor(wallTarget)
+	climbContainerBottom = container.Position.Y + 2 - container.Size.Y / 2
+	if climbContainerBottom < WorldConfig.GroundHeight + 1 then
+		climbContainerBottom = WorldConfig.GroundHeight + 1 
+	end
 
 	wallFrame = wallTarget:GetPivot() * CFrame.Angles(0, math.pi, 0)
 	targetCFrame = CFrame.new(
@@ -209,6 +221,7 @@ function ClimbMovement.EndClimb(pushOff: boolean?, skipJump: boolean?)
 	if not isClimbing then
 		return
 	end
+	print("ending climb")
 	isClimbing = false
 	ToggleCharaterCollisions(true)
 	if climbConnection then

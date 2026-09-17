@@ -135,6 +135,17 @@ return {
 		Claim = { Name = "ClaimPlaytimeReward", Type = "Function" },
 	},
 
+	Trees = {
+		-- Client to server (no args): "I swung my axe". Server to nearby clients
+		-- (swingerUserId) so they play the arm swing too - joints moved from code
+		-- don't replicate.
+		Swing = { Name = "TreeSwing", Type = "Event" },
+		-- Client to server (levelName): a client-side tree was chopped all the
+		-- way down; TreesService checks it against the swings it has seen and
+		-- grants that level's Wood.
+		TreeBroken = { Name = "TreeBroken", Type = "Event" },
+	},
+
 	Gifting = {
 		SendGiftRequest = { Name = "SendGiftRequest", Type = "Event" }, -- Client to server ({ TargetPlayer })
 		AcceptGiftRequest = { Name = "AcceptGiftRequest", Type = "Event" }, -- Client to server

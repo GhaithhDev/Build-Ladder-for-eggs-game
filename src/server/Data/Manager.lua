@@ -79,6 +79,12 @@ function Manager.SetupLeaderstats(Player)
 	Cash.Name = "Cash"
 	Cash.Value = "0"
 	Cash.Parent = Leaderstats
+
+	-- Plain number, so SyncToClient keeps it in step with PlayerData.Wood on its own.
+	local Wood = Instance.new("IntValue")
+	Wood.Name = "Wood"
+	Wood.Value = 0
+	Wood.Parent = Leaderstats
 end
 
 function Manager.YieldUntilLoadedOrReleased(Player: Player)

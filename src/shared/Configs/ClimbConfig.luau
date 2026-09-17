@@ -7,4 +7,9 @@ ClimbConfig.ClimbHitbox = Vector3.new(2,4,4)
 ClimbConfig.ToggleClimbCooldown = 1
 ClimbConfig.JumpOffVelocity = Vector3.new(0, 35, 25) -- Y = upward boost, Z = push away from the wall when jumping off
 
+-- Boolean attribute on each climb hitbox (the part tagged Tags.ClimbPart). Generated
+-- tiles start with it false (an unbuilt ghost) and BuildLadderController flips it true;
+-- ClimbController only ever climbs a hitbox whose attribute is exactly true.
+ClimbConfig.ClimbableAttribute = "Climbable"
+
 return ClimbConfig

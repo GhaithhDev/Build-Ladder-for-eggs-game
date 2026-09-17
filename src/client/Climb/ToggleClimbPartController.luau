@@ -1,0 +1,96 @@
+--[[
+	ToggleClimbPartController
+
+	The single place that flips a generated climb tile between "unbuilt" and
+	"built". A tile is one whole ClimbPart clone (see ClimbGenerationController);
+	its PrimaryPart is the climb hitbox tagged Tags.ClimbPart.
+
+	Unbuilt: the hitbox carries ClimbConfig.ClimbableAttribute = false, so
+	ClimbController.CheckHitbox ignores it, and every authored-visible part sits at
+	BuildLadderConfig.GhostTransparency.
+	Built: attribute = true and every visible part is back at its authored
+	transparency, which is remembered in an OriginalTransparency attribute the
+	first time the tile is seen (same trick as ClimbMovement's OriginalCollide).
+
+	Pure state - no animation lives here. ClimbGenerationController calls
+	SetClimbable(tile, false) as it places each tile, BuildLadderController plays
+	its fly-in and then calls SetClimbable(tile, true). The hitbox -> tile registry
+	exists because those two callers hold different ends of the tile: generation
+	has the Model, the proximity scan only ever gets the hitbox back from a
+	spatial query.
+]]
+
+--//Services
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+--//Configs
+local BuildLadderConfig = require(ReplicatedStorage.Shared.Configs.BuildLadderConfig)
+local ClimbConfig = require(ReplicatedStorage.Shared.Configs.ClimbConfig)
+
+local ORIGINAL_TRANSPARENCY_ATTRIBUTE = "OriginalTransparency"
+
+--//Cache
+local tiles: { [BasePart]: Model } = {} -- hitbox -> the tile Model it belongs to
+
+local ToggleClimbPartController = {}
+
+-- The transparency `part` was authored with, stamped as an attribute the first
+-- time the part is seen (before anything here has changed it), so "built"
+-- restores to what was built rather than assuming 0.
+function ToggleClimbPartController.GetOriginalTransparency(part: BasePart): number
+	local original = part:GetAttribute(ORIGINAL_TRANSPARENCY_ATTRIBUTE)
+	if original == nil then
+		original = part.Transparency
+		part:SetAttribute(ORIGINAL_TRANSPARENCY_ATTRIBUTE, original)
+	end
+	return original
+end
+
+-- Every BasePart of `tile` that was authored visible (Transparency < 1), which is
+-- the set both the ghost look and the fly-in effect apply to. Fully invisible
+-- parts (the hitbox, any helper volumes) are excluded so they never get ghosted
+-- into view.
+function ToggleClimbPartController.GetVisibleParts(tile: Model): { BasePart }
+	local visibleParts = {}
+	for _, part in tile:GetDescendants() do
+		if part:IsA("BasePart") and ToggleClimbPartController.GetOriginalTransparency(part) < 1 then
+			table.insert(visibleParts, part)
+		end
+	end
+	return visibleParts
+end
+
+function ToggleClimbPartController.SetClimbable(tile: Model, climbable: boolean)
+	local hitbox = tile.PrimaryPart
+	if not hitbox then
+		warn(`[ToggleClimbPart] {tile:GetFullName()} has no PrimaryPart to mark climbable - skipped`)
+		return
+	end
+
+	hitbox:SetAttribute(ClimbConfig.ClimbableAttribute, climbable)
+
+	for _, part in ToggleClimbPartController.GetVisibleParts(tile) do
+		part.Transparency = if climbable
+			then ToggleClimbPartController.GetOriginalTransparency(part)
+			else BuildLadderConfig.GhostTransparency
+	end
+
+	if not tiles[hitbox] then
+		tiles[hitbox] = tile
+		-- Generation's trove destroys the whole grid on refill, which fires this
+		-- for every tile, so the registry never outlives the Instances.
+		tile.Destroying:Once(function()
+			tiles[hitbox] = nil
+		end)
+	end
+end
+
+function ToggleClimbPartController.GetTile(hitbox: BasePart): Model?
+	return tiles[hitbox]
+end
+
+function ToggleClimbPartController.IsClimbable(hitbox: BasePart): boolean
+	return hitbox:GetAttribute(ClimbConfig.ClimbableAttribute) == true
+end
+
+return ToggleClimbPartController

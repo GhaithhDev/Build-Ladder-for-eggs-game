@@ -16,6 +16,10 @@
 	Every tile is a whole ClimbPart clone, so ClimbController.CheckHitbox finds
 	its tagged PrimaryPart and hands `.Parent` (the TestClimbHitbox sub-model,
 	which carries a PrimaryPart of its own) to ClimbMovement.StartClimb.
+
+	Tiles are placed unbuilt - ToggleClimbPartController.SetClimbable(tile, false)
+	ghosts them and marks the hitbox not climbable - and BuildLadderController
+	builds them as the player gets close.
 ]]
 
 --//Services
@@ -29,6 +33,9 @@ local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
 --//Packages
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
+
+--//Controllers
+local ToggleClimbPartController = require(script.Parent.ToggleClimbPartController)
 
 local ASSET_WAIT_TIMEOUT = 10
 
@@ -66,6 +73,9 @@ local function PlaceTile(container: Folder, cellCFrame: CFrame)
 			part.CanQuery = false
 		end
 	end
+
+	-- Ghosted before parenting so a tile never renders solid for a frame.
+	ToggleClimbPartController.SetClimbable(clone, false)
 
 	clone:PivotTo(cellCFrame)
 	clone.Parent = container

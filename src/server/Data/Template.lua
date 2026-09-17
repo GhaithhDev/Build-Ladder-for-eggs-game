@@ -2,6 +2,7 @@ local BigNumber = require(game.ReplicatedStorage.Shared.Modules.BigNumber)
 
 local Template = {
 	Cash = BigNumber.New( 0),
+	Wood = 0, -- plain number: granted by TreesService per chopped tree, shown in leaderstats
 
 	InventoryEggs = {},
 	GrowingEggs = {},

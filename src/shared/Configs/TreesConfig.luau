@@ -1,0 +1,206 @@
+--[[
+	TreesConfig
+
+	Everything about trees and the axe that chops them. Trees are spawned and
+	tracked purely on each client (TreeController): one tree per TreePosition part
+	under Workspace.Functional.TreeSpawnLocations.Level{N}, built from the stage
+	models under ReplicatedStorage.Shared.Assets.Trees.Level{N}["1".."4"]. A tree
+	exists exactly while its TreePosition part is streamed in on that client - it
+	streams out, the tree and its state are dropped; it streams back in, a fresh
+	full-health tree spawns.
+
+	The axe half (AxeController + the Tree* effect modules) is a port of the
+	"mining system" place, so the Swing / Highlight / Bounce / StageSwap / Break /
+	Respawn / Shake / Sounds sections below are that system's Config with rocks
+	swapped for trees. Every number is safe to tweak while testing.
+
+	The helper functions at the bottom are the numbers the client and the server
+	(TreesService, which validates swings and grants wood) have to agree on.
+]]
+
+local TreesConfig = {}
+
+-- Path under Workspace to the folder holding one Level{N} folder per tree level;
+-- every BasePart child of a level folder is a spawn point.
+TreesConfig.SpawnLocationsPath = { "Functional", "TreeSpawnLocations" }
+
+-- Path under ReplicatedStorage.Shared.Assets to the folder holding one Level{N}
+-- folder per tree level, each with stage Models named "1", "2", ... The highest
+-- number is the pristine tree; "1" is the last stump before it breaks.
+TreesConfig.AssetsPath = { "Trees" }
+
+-- Name of the client-only Workspace folder the local tree clones live in.
+TreesConfig.ClientFolderName = "ClientTrees"
+
+-- Blank the TreePosition marker parts locally once trees exist. They stay
+-- visible in Studio's edit view for authoring - this only ever runs on the client.
+TreesConfig.HideSpawnParts = true
+
+-- Per level: total Health (one axe hit takes Axe.Damage off it) and the Wood the
+-- server grants when it's chopped all the way down. Keys are the level folder
+-- names, shared by the spawn-location folders and the asset folders.
+TreesConfig.Levels = {
+	Level1 = { Health = 100, Wood = 5 },
+	Level2 = { Health = 200, Wood = 12 },
+	Level3 = { Health = 350, Wood = 25 },
+}
+
+-- Seconds a fully broken tree stays gone before it grows back (only while its
+-- spawn part is still streamed in - streaming out throws the timer away).
+TreesConfig.RespawnTime = 60
+
+TreesConfig.Axe = {
+	ToolName = "Axe", -- the Tool in StarterPack
+	Damage = 10, -- health taken off a tree per landed swing
+	Range = 6, -- studs from your character to the tree's surface (at most 60)
+	Cooldown = 0.5, -- seconds between swings; keep it at least as long as the whole swing below
+	HoldToSwing = true, -- keep swinging while the click / tap / trigger is held down
+}
+
+TreesConfig.Swing = {
+	Enabled = true,
+	-- The built-in swing moves only the right arm (never the head or torso) and needs no upload.
+	WindUp = 0.15, -- seconds lifting the axe back over the shoulder
+	Strike = 0.08, -- seconds chopping down; the tree is hit when this ends
+	Recover = 0.25, -- seconds bouncing off the tree and settling back
+
+	-- Or use your own uploaded animation instead. Uploaded animations only play in games
+	-- owned by whoever uploaded them.
+	AnimationId = "",
+	Speed = 1, -- playback speed of AnimationId
+	HitDelay = 0.2, -- with AnimationId: seconds from click to the tree being hit
+}
+
+TreesConfig.Highlight = {
+	Enabled = true,
+	Color = Color3.fromRGB(255, 255, 255),
+	InRange = 0.35, -- outline transparency while you're close enough to hit (1 = only show it on hits)
+	FadeTime = 0.18, -- seconds to fade the outline in and out
+	HitFill = 0.55, -- white flash on hit (0 = solid white, 1 = no flash)
+	HitTime = 0.3, -- seconds the flash takes to fade
+}
+
+TreesConfig.Bounce = {
+	Enabled = true,
+	Squash = 0.14, -- how much it squishes down (0.14 = 14% shorter), then springs back up
+	Tilt = 6, -- degrees it leans away from you
+	Frequency = 3.4, -- wobbles per second
+	Damping = 0.3, -- 0..1, lower = jigglier and longer
+}
+
+-- A stage swap: the old model is replaced by the next smaller one (4 -> 3 -> 2 -> 1).
+TreesConfig.StageSwap = {
+	Enabled = true, -- false = the models still swap, just without the pop-in animation
+	Puff = 0.14, -- unused by trees (kept so TreeBounce.Shrink still works if it's ever wanted)
+	PuffTime = 0.09,
+	SettleTime = 0.5,
+	Twist = 18, -- degrees the new model twists as it pops in, then wobbles back
+	Flash = 0.2, -- white flash (0 = solid white, 1 = none); brighter than a normal hit
+	Chips = 7, -- little wood chips that pop off the old model (0 = none)
+	ChipSize = 0.07, -- chip size, as a fraction of the tree's width
+}
+
+TreesConfig.Break = {
+	Enabled = true, -- false = the last stump just vanishes
+	-- squish and shiver, pop up big and white, then spin down into nothing
+	Duration = 0.55, -- seconds from the last hit landing until it's gone
+	Spin = 160, -- degrees it spins while it poofs away
+	Puffs = 10, -- soft little puffs that swirl out around its base, then melt away (0 = none)
+	PuffSize = 0.16, -- puff size, as a fraction of the tree's width (growing back uses this too)
+	PuffTransparency = 0.4, -- 0 = solid white, 1 = invisible (growing back uses this too)
+	Chips = 12, -- wood chips (0 = none)
+}
+
+TreesConfig.Respawn = {
+	Enabled = true, -- false = it just reappears
+	-- Puffs above 0: little puffs spiral in to where the tree was, then it pops up where they meet
+	Gather = 0.3, -- seconds the puffs spiral in before the tree pops up (skipped when Puffs is 0)
+	Puffs = 0, -- puffs that spiral in (0 = none)
+	PopPuffs = 0, -- tiny puffs that pop out as it appears (0 = none)
+	GrowTime = 0.6, -- seconds growing back up from nothing, with a springy overshoot
+	Twist = 14, -- degrees it twists as it pops up, then wobbles back
+	Glow = 0.45, -- soft white glow as it appears, fading away (0 = solid white, 1 = none)
+}
+
+TreesConfig.Shake = {
+	Enabled = true,
+	-- Preset names from Shared.Packages.CameraShakePresets, keyed by what the hit did.
+	Hit = "PickaxeHit", -- a normal swing landing
+	StageSwap = "HardHit", -- the hit that knocked the tree down a stage
+	Break = "RockBreak", -- the hit that chopped it all the way down
+}
+
+TreesConfig.Sounds = {
+	Enabled = true,
+	Volume = 1, -- every tree sound at once (the TreeSounds SoundGroup in SoundService)
+	HearingDistance = 90, -- studs: other players' chopping is heard up to this far away
+	PitchVariation = 0.06, -- each hit and swing sounds a little higher or lower than the last
+
+	-- Id can be "rbxassetid://123" or just the number. Ids = { ... } picks one at random.
+	-- These are the mining system's ids; audio only plays in games its owner allows it
+	-- in (Creator Dashboard > audio > permissions), so swap any that stay silent here.
+	Swing = { Id = "138283030240531", Volume = 0.5 }, -- swinging the axe
+	Hit = { Ids = {"9113502506", "86043432719999" }, Volume = 0.7 }, -- the axe landing on wood
+	StageSwap = { Id = "9120826936", Volume = 0.7 }, -- chips popping off as the tree drops a stage
+	LastHit = { Id = "9125407239", Volume = 0.8 }, -- the hit that breaks it (plays instead of Hit)
+	Break = { Id = "9125640290", Volume = 0.8 }, -- the tree bursting
+	Respawn = { Id = "", Volume = 0.6 }, -- the tree growing back
+	-- Speed above 1 plays a sound faster (and a little higher), below 1 slower and deeper
+	Equip = { Id = "112761559587899", Volume = 0.35, Speed = 1.2 }, -- taking the axe out
+	-- putting it away: the same sound, a touch slower than Equip, softer and a little muffled
+	Unequip = { Id = "112761559587899", Volume = 0.28, Speed = 1.05, Muffle = true },
+}
+
+TreesConfig.Server = {
+	RelayDistance = 400, -- studs; players further from the swinger than this don't see the swing
+}
+
+------------------------------------------------------------------------
+-- Numbers the client and the server have to agree on (mining's Rules)
+------------------------------------------------------------------------
+
+-- Seconds from the click until the axe lands on the tree.
+function TreesConfig.ImpactTime(): number
+	local cfg = TreesConfig.Swing
+	if cfg.Enabled and cfg.AnimationId == "" then
+		return math.max(cfg.WindUp, 0.01) + math.max(cfg.Strike, 0.01)
+	end
+	return cfg.HitDelay
+end
+
+local MAX_RANGE = 60 -- studs; a bigger reach would mean a huge area search every frame
+
+-- How far the axe reaches, from the character to a tree's surface.
+function TreesConfig.Range(): number
+	return math.clamp(TreesConfig.Axe.Range, 0, MAX_RANGE)
+end
+
+-- Seconds between swings (never less than a sliver, so rate limits stay sane).
+function TreesConfig.Cooldown(): number
+	return math.max(TreesConfig.Axe.Cooldown, 0.05)
+end
+
+-- When the break animation reaches each beat, in seconds from its start:
+-- charge (squish and shiver) ends, pop (stretch up big and white) ends, poof (spin away) ends.
+function TreesConfig.BreakTimes(): (number, number, number)
+	local duration = math.max(TreesConfig.Break.Duration, 0.2)
+	return duration * 0.22, duration * 0.44, duration
+end
+
+-- Landed swings it takes to chop a tree of this level all the way down.
+function TreesConfig.HitsToBreak(levelName: string): number
+	local level = TreesConfig.Levels[levelName]
+	if not level then
+		return math.huge
+	end
+	return math.max(math.ceil(level.Health / math.max(TreesConfig.Axe.Damage, 1)), 1)
+end
+
+-- Which stage model (1 = last stump .. stages = pristine) a tree with this much
+-- health left shows. With 4 stages: 100%..>75% -> 4, 75%..>50% -> 3, 50%..>25% -> 2,
+-- 25%..>0 -> 1. At 0 or below the tree is broken, not staged - callers check that first.
+function TreesConfig.StageFor(health: number, maxHealth: number, stages: number): number
+	return math.clamp(math.ceil(health / maxHealth * stages), 1, stages)
+end
+
+return TreesConfig

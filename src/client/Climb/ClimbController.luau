@@ -29,7 +29,10 @@ local function CheckHitbox()
     local foundClimbPart = false
     local climbPart = nil
     for _, part in parts do
-        if CollectionService:HasTag(part, Tags.ClimbPart) then
+        -- Unbuilt tiles carry the tag too but sit at Climbable = false until
+        -- BuildLadderController builds them, so the attribute is the real gate.
+        if CollectionService:HasTag(part, Tags.ClimbPart)
+            and part:GetAttribute(ClimbConfig.ClimbableAttribute) == true then
             foundClimbPart = true
             climbPart = part
             break
