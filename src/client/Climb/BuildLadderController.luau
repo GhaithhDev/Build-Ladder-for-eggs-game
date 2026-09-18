@@ -35,6 +35,15 @@
 	Keeping the real hitbox stationary means CheckHitbox's and this scan's
 	spatial queries always see the tile where it actually is, and a tile
 	destroyed mid-flight (Studio regeneration) just drops its clones.
+
+	A built ladder lives for one trip. The walls are all on the Animals side of
+	the border (ZoneController), and crossing back into Bases resets every tile
+	to unbuilt (ToggleClimbPartController.ResetAll) and drops any fly-in still
+	in the air, so the next run starts from a bare wall. The scan itself only
+	runs while the player is in Animals: the first wall is a few studs past the
+	border and BuildRadius reaches 15 studs in Z, so without that gate a player
+	pacing the border would build, reset and rebuild the same tiles, paying Wood
+	each time.
 ]]
 
 --//Services
@@ -49,6 +58,7 @@ local Workspace = game:GetService("Workspace")
 local BuildLadderConfig = require(ReplicatedStorage.Shared.Configs.BuildLadderConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
+local ZoneConfig = require(ReplicatedStorage.Shared.Configs.ZoneConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
@@ -56,6 +66,7 @@ local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Controllers
 local ToggleClimbPartController = require(script.Parent.ToggleClimbPartController)
+local ZoneController = require(script.Parent.Parent.Zones.ZoneController)
 local NotificationController = nil -- resolved in Start from the controllers table
 
 local EFFECTS_FOLDER_NAME = "ClientBuildEffects"
@@ -238,10 +249,32 @@ local function StepBuilds()
 	end
 end
 
+-- Drops every fly-in still in the air. The real tiles are untouched here -
+-- StartBuild already flipped them built, so the caller decides what they become.
+local function CancelBuilds()
+	for _, build in activeBuilds do
+		build.trove:Destroy()
+	end
+	table.clear(activeBuilds)
+end
+
+-- The player crossed back into Bases: the whole ladder goes back to unbuilt.
+-- Wood already spent on a tile stays spent (the server settled it), so
+-- serverWood / pending are left alone.
+local function ResetTiles()
+	CancelBuilds()
+	ToggleClimbPartController.ResetAll()
+end
+
 local function ScanForBuilds()
 	local character = localPlayer.Character
 	local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not rootPart then
+		return
+	end
+	-- Only ever build from inside Animals (see the header). nil - no border or
+	-- character resolved yet - counts as "not there", there's nothing to build against.
+	if ZoneController.GetZone() ~= ZoneConfig.Zones.Animals then
 		return
 	end
 
@@ -326,6 +359,12 @@ function BuildLadderController.Start(controllers)
 		serverWood = woodValue.Value -- chops, admin commands, and our own spends landing
 	end)
 	Net:Connect(RemoteConfig.Climb.BuildTilesAck.Name, OnBuildTilesAck)
+
+	ZoneController.ZoneChanged:Connect(function(newZone: string)
+		if newZone == ZoneConfig.Zones.Bases then
+			ResetTiles()
+		end
+	end)
 
 	effectsFolder = Instance.new("Folder")
 	effectsFolder.Name = EFFECTS_FOLDER_NAME

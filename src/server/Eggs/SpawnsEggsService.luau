@@ -139,8 +139,9 @@ function SpawnsEggsService.SpawnEgg(eggName: string, eggScale: number, spawnPosi
     eggModel:SetAttribute("EggName", eggName)
     eggModel:SetAttribute("EggScale", eggScale)
     eggModel:SetAttribute("Area", area)
-    local yPosition = workspace.Functional.EggsAreas[area].Position.Y
-    ModelUtils.AlignModelBottom(eggModel, Vector3.new(spawnPosition.X, yPosition,spawnPosition.Z))
+    -- spawnPosition.Y is the ground the caller wants the egg's bottom on (a
+    -- SpawnEggFloors top, a nest slot, or a raycast hit for a dropped egg)
+    ModelUtils.AlignModelBottom(eggModel, spawnPosition)
     -- Non-queryable: a map egg is only ever taken via its ProximityPrompt, and
     -- staying out of raycasts keeps it from blocking the ones aimed AT it - an
     -- egg guard's line-of-sight ray ends at the egg's center, so a queryable

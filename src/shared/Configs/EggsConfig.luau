@@ -258,7 +258,6 @@ EggsConfig.Eggs = {
 	},
 }
 
-EggsConfig.EggsInEachArea = 5
 EggsConfig.EggsPerArea = {
 	GreenFields = {
 		{ Name = "Chicken Egg", Chance = 1 },
@@ -360,12 +359,20 @@ EggsConfig.NEST_SCALE_MULTIPLIER = 1.25
 -- GrowingEggsConfig).
 EggsConfig.BABY_SCALE_FRACTION = 0.4
 
--- Gap (studs) left between two touching nests' footprints - every egg is placed
--- touching another egg by this much, so the group always reads as one cluster
+-- Minimum gap (studs) a nest's footprint keeps from any neighbouring nest, prop
+-- or the edge of its floor - a spot that can't honour this is skipped
 EggsConfig.EGG_PLACEMENT_PADDING = 0.5
 
--- How many times we retry a random anchor/angle before giving up and skipping the egg
-EggsConfig.EGG_PLACEMENT_MAX_ATTEMPTS = 20
+-- Centre-to-centre distance (studs) between egg spots on a SpawnEggFloors part.
+-- A floor part can override this with an "EggSpacing" number attribute.
+EggsConfig.EGG_GRID_SPACING = 30
+
+-- Max random offset applied to each spot, as a fraction of EGG_GRID_SPACING (0 = exact grid)
+EggsConfig.EGG_GRID_JITTER = 0.25
+
+-- Map.Areas parts that rise less than this above the floor top (dirt/sand/water
+-- patches, the ground itself) are walkable ground, not props - they never block an egg.
+EggsConfig.EGG_BLOCKING_PROP_MIN_HEIGHT = 1.5
 
 -- How many nests get destroyed / spawned per frame during a full nest reset.
 EggsConfig.NEST_RESET_BATCH_SIZE = 1

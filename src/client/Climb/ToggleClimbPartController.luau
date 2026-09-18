@@ -16,10 +16,12 @@
 	cue on the unbuilt -> built flip (throttled by BuildMinInterval, since one
 	proximity scan can build a whole column). ClimbGenerationController calls
 	SetClimbable(tile, false) as it places each tile, BuildLadderController plays
-	its fly-in and calls SetClimbable(tile, true). The hitbox -> tile registry
-	exists because those two callers hold different ends of the tile: generation
-	has the Model, the proximity scan only ever gets the hitbox back from a
-	spatial query.
+	its fly-in and calls SetClimbable(tile, true), and calls ResetAll when the
+	player crosses back into the Bases zone so the next trip starts from a bare
+	wall. The hitbox -> tile registry exists because those callers hold
+	different ends of the tile: generation has the Model, the proximity scan
+	only ever gets the hitbox back from a spatial query, and the reset needs
+	every tile at once.
 ]]
 
 --//Services
@@ -118,6 +120,17 @@ end
 
 function ToggleClimbPartController.GetTile(hitbox: BasePart): Model?
 	return tiles[hitbox]
+end
+
+-- Every registered tile back to unbuilt. SetClimbable(false) never plays the
+-- build cue, so a whole wall resets silently, and the Climbable attribute
+-- flipping is enough for ClimbController.CheckHitbox to end any climb on it.
+function ToggleClimbPartController.ResetAll()
+	for _, tile in tiles do
+		if tile.Parent then
+			ToggleClimbPartController.SetClimbable(tile, false)
+		end
+	end
 end
 
 function ToggleClimbPartController.IsClimbable(hitbox: BasePart): boolean

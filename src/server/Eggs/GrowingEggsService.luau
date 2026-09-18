@@ -160,8 +160,7 @@ local function GetRig(player: Player): Model?
 end
 
 -- Clones an egg template straight into the world at `position` (bottom
--- aligned there, not the fixed wild-area GroundHeight SpawnsEggsService uses -
--- plots sit at their own elevation) with no nest and no CarryPrompt: a
+-- aligned there) with no nest and no CarryPrompt: a
 -- growing egg in a player's own base isn't meant to be stealable. Spawns at
 -- `eggScale * scaleFraction` - the growth-scale system re-scales it upward
 -- from there over time (see SpawnGrowingEgg).

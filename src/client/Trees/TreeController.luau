@@ -20,6 +20,11 @@
 	plays the break and is destroyed. The final break tells the server (TreeBroken),
 	which grants the level's Wood, and starts the RespawnTime timer. Everything
 	visual (wobble, chips, poofs, sounds) is the mining system's effect modules.
+
+	Crossing into the Animals zone (ZoneController) resets every tree to pristine
+	- health, stage and model, any respawn timer dropped - so the base is fully
+	regrown for the return trip. Done silently: the trees are on the far side of
+	the border, so none of the respawn effects would be seen anyway.
 ]]
 
 --//Services
@@ -31,6 +36,7 @@ local Workspace = game:GetService("Workspace")
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
 local TreesConfig = require(ReplicatedStorage.Shared.Configs.TreesConfig)
+local ZoneConfig = require(ReplicatedStorage.Shared.Configs.ZoneConfig)
 
 --//Packages
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
@@ -43,6 +49,7 @@ local TreeChips = require(script.Parent.TreeChips)
 local TreeHighlighter = require(script.Parent.TreeHighlighter)
 local TreePoof = require(script.Parent.TreePoof)
 local TreeSounds = require(script.Parent.TreeSounds)
+local ZoneController = require(script.Parent.Parent.Zones.ZoneController)
 
 local ASSET_WAIT_TIMEOUT = 10
 local REMOVE_SLACK = 0.25 -- extra seconds after the break animation before the model goes, so it always finishes
@@ -279,6 +286,31 @@ function TreeController.IsChoppable(model: Model): boolean
 	return state ~= nil and not state.breaking and state.model == model and not TreeBounce.IsHidden(model)
 end
 
+-- Every tree back to pristine, instantly and without the respawn effects (see the
+-- header). Not Respawn(): that would play a pop-in and the Respawn sound for
+-- every tree at once. A fresh SpawnModel clone has no TreeBounce state, so it's
+-- choppable straight away.
+function TreeController.ResetAll()
+	for _, state in states do
+		if state.model and not state.breaking and state.health >= state.stats.Health then
+			continue -- already pristine
+		end
+
+		-- Mid-break: the model's still playing its break and the delayed thread
+		-- that reports it hasn't run. The tree really was chopped, so report it
+		-- now rather than let the trove clean below swallow the Wood.
+		if state.breaking and state.model then
+			Net:RemoteEvent(RemoteConfig.Trees.TreeBroken.Name):FireServer(state.levelName)
+		end
+
+		state.trove:Clean() -- pending respawn / break-removal thread
+		state.health = state.stats.Health
+		state.stage = #state.templates
+		state.breaking = false
+		SpawnModel(state)
+	end
+end
+
 local function OnSpawnPartAdded(part: Instance, levelName: string)
 	if not part:IsA("BasePart") then
 		warn(`[Trees] {part:GetFullName()} is a {part.ClassName}, not a BasePart - no tree spawned for it`)
@@ -381,6 +413,12 @@ function TreeController.Start()
 		WatchLevelFolder(levelFolder)
 	end
 	spawnFolder.ChildAdded:Connect(WatchLevelFolder)
+
+	ZoneController.ZoneChanged:Connect(function(newZone: string)
+		if newZone == ZoneConfig.Zones.Animals then
+			TreeController.ResetAll()
+		end
+	end)
 end
 
 return TreeController
