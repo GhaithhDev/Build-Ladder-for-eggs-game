@@ -871,6 +871,10 @@ function AnimalsService.EquipBestAnimals(player: Player)
 		local petConfig = AnimalsConfig.Pets[data.AnimalName]
 		table.insert(candidates, { Id = animalId, MoneyPerSecond = petConfig and petConfig.MoneyPerSecond or 0 })
 	end
+	if #candidates == 0 then
+		Notify.Send(player, "error", "You don't have any pets to equip!")
+		return
+	end
 	table.sort(candidates, function(a, b)
 		return a.MoneyPerSecond > b.MoneyPerSecond
 	end)
@@ -881,6 +885,9 @@ function AnimalsService.EquipBestAnimals(player: Player)
 		end
 		AnimalsService.EquipAnimalFromInventory(player, candidate.Id)
 	end
+
+	local equipped = CountBaseAnimals(baseAnimals)
+	Notify.Send(player, "success", `Equipped your {equipped} best pet{equipped == 1 and "" or "s"}!`)
 end
 
 function AnimalsService.Start(Services)
@@ -901,7 +908,19 @@ function AnimalsService.Start(Services)
 	end)
 
 	Net:Connect(RemoteConfig.Animals.EquipBestAnimals.Name, AnimalsService.EquipBestAnimals)
-	Net:Connect(RemoteConfig.Animals.UnequipAllAnimals.Name, AnimalsService.UnequipAllBaseAnimals)
+
+	-- Toast here, not in UnequipAllBaseAnimals: EquipBestAnimals calls that
+	-- too and reports its own result, so a toast inside it would fire twice.
+	Net:Connect(RemoteConfig.Animals.UnequipAllAnimals.Name, function(player: Player)
+		local baseAnimals = DataManager.Get(player, "BaseAnimals")
+		local count = if baseAnimals then CountBaseAnimals(baseAnimals) else 0
+		if count == 0 then
+			Notify.Send(player, "error", "No pets in your base to unequip!")
+			return
+		end
+		AnimalsService.UnequipAllBaseAnimals(player)
+		Notify.Send(player, "success", `Unequipped {count} pet{count == 1 and "" or "s"}!`)
+	end)
 
 	MonetizationService.RegisterPassGrantedHandler("Boosts", BoostPassesConfig.Money2x.PassId, AnimalsService.RefreshMoneyPerSecond)
 end

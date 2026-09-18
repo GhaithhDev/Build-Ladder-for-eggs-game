@@ -259,6 +259,7 @@ function EventsService.StopEvent(id: string)
 	end
 
 	ResolveLighting()
+	Notify.All("info", `{eventData.Config.Name} has ended!`)
 end
 
 local function Tick()

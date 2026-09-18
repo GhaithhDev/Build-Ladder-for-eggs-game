@@ -39,6 +39,7 @@ local WalkSpeedConfig = require(ReplicatedStorage.Shared.Configs.WalkSpeedConfig
 
 --//Modules
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
@@ -292,9 +293,11 @@ local function OnRequestUpgrade(player: Player)
 	end
 
 	if not CurrencyService.TrySpend(player, BigNumber.New(levelConfig.UpgradeCost)) then
+		Notify.Send(player, "error", "Not Enough Money")
 		return
 	end
 
+	Notify.Send(player, "success", "Successfully upgraded your treadmill!")
 	DataManager.Set(player, "TreadmillLevel", nextLevel)
 end
 

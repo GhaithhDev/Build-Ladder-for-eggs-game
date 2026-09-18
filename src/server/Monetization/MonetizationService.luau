@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 
@@ -110,6 +111,11 @@ local function grantPassAndConfirmSave(player: Player, category: string, passId:
 
 	if saved then
 		firePassGranted(player, category, passId)
+		-- Consumables each toast from their own RegisterConsumable handler, but a
+		-- pass grant has no per-category hook, so this is the one place a
+		-- successful Robux pass purchase can be acknowledged. Category-qualified
+		-- because bare ids collide across categories (Trails.Green / Auras.Green).
+		Notify.Send(player, "success", `Purchased {passId} ({category})!`)
 	end
 
 	return saved

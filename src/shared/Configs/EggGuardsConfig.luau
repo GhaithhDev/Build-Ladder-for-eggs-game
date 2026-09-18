@@ -34,6 +34,22 @@ EggGuardsConfig.CHASE_TELEPORT_DISTANCE = 30 -- a single-frame jump this big is 
 -- instead of ever actually settling.
 EggGuardsConfig.LEAVE_SPAWN_DISTANCE = 3
 
+-- Territory: a guard only ever chases someone standing on its own area's floor
+-- (workspace.Functional.SpawnEggFloors.<Area>) - step off it and the chase
+-- ends. Same hysteresis idea as LEAVE_SPAWN_DISTANCE above: stepping onto the
+-- floor is judged against its exact edge, but a target already being chased
+-- has to get this many studs clear of that edge before the guard gives up.
+-- Without the gap, someone jogging along the border would start and stop a
+-- chase every think tick.
+EggGuardsConfig.AREA_EXIT_PADDING = 6
+
+-- How far (studs) above the floor's top surface a player still counts as
+-- standing on it. Comfortably clears a jump (~7) and standing on a nest (~3),
+-- but cuts loose someone climbing the wall up to the next area - the climb
+-- walls sit just inside the lower floor's XZ box, and without this cap a guard
+-- would stand under the wall and knock climbers off it from below.
+EggGuardsConfig.AREA_MAX_HEIGHT = 15
+
 -- How long (seconds) an Idle guard takes to tween back to its spawn point's
 -- original facing.
 EggGuardsConfig.RETURN_FACING_TWEEN_TIME = 0.6
@@ -53,10 +69,20 @@ EggGuardsConfig.CHASE_START_SOUND_DELAY = .01
 EggGuardsConfig.RETRIEVE_DISTANCE = 3
 
 -- Catch: while Chasing, a guard within this distance (studs) of its target
--- force-drops the egg and ragdolls/knocks the player back.
+-- ragdolls/knocks the player back and force-drops whatever egg they're
+-- carrying - trespassing is the offence, so an empty-handed intruder gets
+-- knocked back just the same.
 EggGuardsConfig.CATCH_DISTANCE = 4
 EggGuardsConfig.STUN_DURATION = .5
 EggGuardsConfig.KNOCKBACK_FORCE = 145
 EggGuardsConfig.KNOCKBACK_UPWARD_FORCE = 15
+
+-- Seconds a guard ignores the player it just caught. Presence alone starts a
+-- chase, so without this the victim - still standing in the area, still a
+-- valid target the frame they hit the ground - would be re-acquired and
+-- re-ragdolled forever. Long enough to shake off the stun (STUN_DURATION) and
+-- run for the border. Per guard, not global: another area's guard is
+-- unaffected.
+EggGuardsConfig.CATCH_COOLDOWN = 4
 
 return EggGuardsConfig

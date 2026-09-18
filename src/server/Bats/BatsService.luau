@@ -241,6 +241,13 @@ local function onEquipBat(player: Player, batId: string): boolean
 		return false
 	end
 	giveBat(player)
+
+	-- Same "Equipped X!" toast TrailsAndAurasService gives its equips; "" maps
+	-- to the default bat via the same Resolve giveBat uses.
+	local item = BatsConfig.Items[BatsConfig.Resolve(batId)]
+	if item then
+		Notify.Send(player, "success", `Equipped {item.Name}!`)
+	end
 	return true
 end
 

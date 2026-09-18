@@ -12,6 +12,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local Vector3Utils = require(ReplicatedStorage.Shared.Packages.Vector3Utils)
 
 --//Cache
 local AreaEggsService = {}
@@ -29,6 +30,14 @@ type PlacedEgg = { eggModel: Model?, nestModel: Model, position: Vector3, radius
 type Blocker = { minX: number, maxX: number, minZ: number, maxZ: number, minY: number }
 
 local AreaEndAtFolder: Folder
+
+-- [areaName] = its workspace.Functional.SpawnEggFloors part. Filled lazily by
+-- GetAreaFloor rather than in Start: services start in no particular order
+-- (init.server.luau task.spawns each Start), and EggGuardsService runs its
+-- first think() the moment a guard spawns, which can land before this
+-- service's Start. Hits are re-validated against floor.Parent so a floor
+-- replaced in Studio doesn't leave a dead reference behind.
+local areaFloors: { [string]: BasePart } = {}
 
 -- Eggs spawned since the last yield - SpawnEggsInAllAreas resets it, Place
 -- bumps it and yields a frame every NEST_RESET_BATCH_SIZE so a full reset's
@@ -228,6 +237,9 @@ end
 -- whose boundary the position is still short of. Independent of any egg's
 -- own "Area" attribute (that tracks origin, not current location).
 function AreaEggsService.GetAreaAtPosition(position: Vector3): string?
+    if not AreaEndAtFolder then
+        return nil -- called before Start (see areaFloors for the start-order story)
+    end
     for _, areaName in EggsConfig.AreaOrder do
         local boundary = AreaEndAtFolder:FindFirstChild(areaName)
         if boundary and position.Z > boundary.Position.Z then
@@ -235,6 +247,50 @@ function AreaEggsService.GetAreaAtPosition(position: Vector3): string?
         end
     end
     return nil
+end
+
+-- The SpawnEggFloors part named after `area` - the same part SpawnEggsInAllAreas
+-- seeds eggs across, so "the area" means exactly the ground the eggs sit on.
+-- nil for an area with no floor part yet (LavaLands/OceanDepths/AncientLands).
+function AreaEggsService.GetAreaFloor(area: string): BasePart?
+    local cached = areaFloors[area]
+    if cached and cached.Parent then
+        return cached
+    end
+
+    local floorsFolder = workspace.Functional:FindFirstChild("SpawnEggFloors")
+    local floor = floorsFolder and floorsFolder:FindFirstChild(area)
+    if not (floor and floor:IsA("BasePart")) then
+        areaFloors[area] = nil
+        return nil
+    end
+
+    areaFloors[area] = floor
+    return floor
+end
+
+-- Whether a world position is standing on `area`'s floor: over it in XZ (with
+-- `padding` studs of slack past the edge) and no more than `maxHeight` studs
+-- above its top surface. Y is otherwise ignored - players jump, stand on
+-- nests, and the floors never overlap in XZ - and there's no lower bound
+-- either, since dropping off a terrace edge means leaving the XZ box anyway.
+-- Both tests run in the floor's own axes so a rotated floor still works.
+-- Always false for an area with no floor part.
+function AreaEggsService.IsPositionInArea(position: Vector3, area: string, padding: number?, maxHeight: number?): boolean
+    local floor = AreaEggsService.GetAreaFloor(area)
+    if not floor then
+        return false
+    end
+    if not Vector3Utils.isInsideBoxXZ(position, floor, padding) then
+        return false
+    end
+    if maxHeight then
+        local localY = floor.CFrame:PointToObjectSpace(position).Y
+        if localY > floor.Size.Y / 2 + maxHeight then
+            return false
+        end
+    end
+    return true
 end
 
 -- Places a fresh egg back into the nest slot it originally came from (see

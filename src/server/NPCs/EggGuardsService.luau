@@ -5,36 +5,48 @@
 	runs a simple 5-state behavior on top of PathfindingAgent:
 
 	  Idle             -> arrived back at the spawn position; sleeping.
-	  WakingUp         -> just spotted a carrier/dropped egg from Idle; stands
-	                      still playing a one-shot wake-up animation before it
-	                      actually starts moving.
-	  Chasing          -> some player is carrying an egg tagged with this
-	                      guard's Area (anywhere on the map - no detection
-	                      range); chase the closest such carrier.
-	  RetrievingEgg    -> no carrier, but a dropped egg is currently sitting
+	  WakingUp         -> just spotted an intruder/dropped egg from Idle;
+	                      stands still playing a one-shot wake-up animation
+	                      before it actually starts moving.
+	  Chasing          -> some alive player is standing inside this guard's
+	                      territory - carrying an egg or not; chase the closest
+	                      one, and drop the chase the instant they step out
+	                      (the leash in moveChasingGuard).
+	  RetrievingEgg    -> no intruder, but a dropped egg is currently sitting
 	                      inside this guard's own territory (judged by live
-	                      position via AreaEggsService.GetAreaAtPosition, not
-	                      the egg's origin Area attribute); walk to it and
-	                      pick it up.
+	                      position against the same floor part, not the egg's
+	                      origin Area attribute); walk to it and pick it up.
 	  ReturningToSpawn -> nothing to chase or retrieve (or already carrying a
 	                      retrieved egg home); walk back to the spawn position.
+
+	"Territory" is a real place, not a label: the workspace.Functional
+	.SpawnEggFloors part named after the guard's Area attribute - the same
+	part AreaEggsService seeds that area's eggs across - judged in XZ with a
+	height cap (AreaEggsService.IsPositionInArea). A guard whose area has no
+	floor part warns once at spawn and simply never wakes up. Membership has
+	hysteresis: stepping onto the floor is judged against its exact edge, but
+	a target already being chased only counts as escaped once they're
+	AREA_EXIT_PADDING clear of it, so jogging along the border doesn't flip
+	the chase on and off every tick.
 
 	Each mode has its own animation (state.animations, built per-guard at
 	spawn as "<GuardName>Sleep"/"Wakeup"/"Run"/"Walk" - RetrievingEgg reuses
 	the Walk clip); setMode swaps between them on every transition. A guard
 	only passes through WakingUp coming from Idle - one already moving
-	(ReturningToSpawn) that re-spots a carrier or a retrievable egg jumps
+	(ReturningToSpawn) that re-spots an intruder or a retrievable egg jumps
 	straight to Chasing/RetrievingEgg since it's already awake.
 
-	Catching a carrier force-drops their egg (CarryEggsService.ForceDropEgg)
-	and briefly stuns/knocks them back. Once the egg is gone - dropped here,
-	or banked into inventory by ZoneTrackerService when the player escapes
-	with it - AreaEggsService.CarriedEggs[rig] goes nil on its own, so the
-	next think() naturally ends the chase; no extra state to unwind either way.
-	Any egg (voluntarily dropped or force-dropped by a catch) that lands back
-	inside the guard's own territory gets picked up on a later think() and
-	carried home - restocked into the exact nest slot it originally came from
-	via a "NestSlotIndex" attribute threaded through every carry/drop hop (see
+	Catching an intruder force-drops whatever egg they're carrying, wherever
+	it came from (CarryEggsService.ForceDropEgg), briefly stuns/knocks them
+	back, and puts them on this guard's CATCH_COOLDOWN so they aren't
+	re-acquired the frame they hit the ground. The chase itself ends because
+	the territory bounds it, not because an egg went away - a carrier who
+	makes it to the Bases border (where ZoneTrackerService banks the egg)
+	left the floor several studs earlier. Any egg (voluntarily dropped or
+	force-dropped by a catch) that lands back inside the guard's own
+	territory gets picked up on a later think() and carried home - restocked
+	into the exact nest slot it originally came from via a "NestSlotIndex"
+	attribute threaded through every carry/drop hop (see
 	AreaEggsService.RestockNest).
 
 	Chasing is the one mode that doesn't use PathfindingAgent at all: a guard
@@ -42,7 +54,9 @@
 	stepChase, one shared Heartbeat loop over every Chasing guard, at that
 	guard's own WalkSpeed. The aim point is predicted from a few frames of
 	tracked target positions plus the player's ping, because the position the
-	server reads for a client-owned character is always a little stale.
+	server reads for a client-owned character is always a little stale. The
+	same per-frame loop runs the territory leash, so leaving the floor ends a
+	chase within one Heartbeat rather than one think.
 	RetrievingEgg/ReturningToSpawn still steer through PathfindingAgent, so
 	spawn/despawn/loop plumbing (shared with any future pathfinding NPC
 	service) still lives there; everything below is egg-guard-specific.
@@ -83,6 +97,63 @@ local eggGuardsFolder: Folder?
 -- each other.
 local function horizontalDistance(a: Vector3, b: Vector3): number
 	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
+end
+
+------------------------------------------------------------------------
+-- TERRITORY + CATCH COOLDOWN
+------------------------------------------------------------------------
+
+-- Is `position` inside this guard's territory (its area's SpawnEggFloors
+-- part). The hysteresis lives in the padding: a target already being chased
+-- (isCurrentTarget) gets AREA_EXIT_PADDING of slack past the floor edge,
+-- anyone else is judged against the exact edge.
+local function isInGuardArea(state, position: Vector3, isCurrentTarget: boolean?): boolean
+	local padding = if isCurrentTarget then EggGuardsConfig.AREA_EXIT_PADDING else 0
+	return AreaEggsService.IsPositionInArea(position, state.area, padding, EggGuardsConfig.AREA_MAX_HEIGHT)
+end
+
+-- state.catchCooldowns: [rig Model] = os.clock() at which this guard may
+-- target it again. Lives on the guard's state rather than service-wide, so it
+-- dies with the guard and another area's guard is never affected. Pruned on
+-- every read - an entry outlives its expiry by at most one think, and one
+-- whose rig was destroyed (respawn/leave) goes on the first sweep after;
+-- nothing to hook on PlayerRemoving because the keys are characters, not
+-- players.
+local function pruneCatchCooldowns(state, now: number)
+	for rig, expiresAt in state.catchCooldowns do
+		if now >= expiresAt or not rig.Parent then
+			state.catchCooldowns[rig] = nil -- nil-ing the current key mid-traversal is fine in Luau
+		end
+	end
+end
+
+local function isOnCatchCooldown(state, rig: Model, now: number): boolean
+	local expiresAt = state.catchCooldowns[rig]
+	return expiresAt ~= nil and now < expiresAt
+end
+
+local function startCatchCooldown(state, rig: Model)
+	state.catchCooldowns[rig] = os.clock() + EggGuardsConfig.CATCH_COOLDOWN
+end
+
+-- The one definition of "someone this guard should be after", shared by
+-- think() (acquire / keep) and the per-frame leash in moveChasingGuard so the
+-- two can never disagree about a target: alive, not just caught by this
+-- guard, and standing in its territory (with exit slack if it's the current
+-- target).
+local function isValidTarget(state, root: BasePart, isCurrentTarget: boolean, now: number): boolean
+	local rig = root.Parent
+	if not rig then
+		return false
+	end
+	local humanoid = rig:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return false
+	end
+	if isOnCatchCooldown(state, rig, now) then
+		return false
+	end
+	return isInGuardArea(state, root.Position, isCurrentTarget)
 end
 
 ------------------------------------------------------------------------
@@ -160,8 +231,9 @@ end
 
 -- Where the target is heading, not where it was: the measured window velocity
 -- carried forward by the prediction time plus the player's ping, which is how
--- stale the position we just read already is. Guards can also chase an NPC
--- carrier (see catchTarget), where there's no player and no ping term.
+-- stale the position we just read already is. `player` is optional purely
+-- defensively (a character mid-removal can briefly have no player) - with no
+-- player there's no ping term.
 local function getPredictedPosition(part: BasePart, player: Player?, fromPosition: Vector3): Vector3
 	local entry = targetHistory[part]
 	if not entry then
@@ -255,19 +327,24 @@ local function setMode(state, newMode: string)
 	end
 end
 
--- Every alive player currently carrying an egg tagged with this guard's Area.
-local function getCarriersInArea(state): { { player: Player, root: BasePart } }
+-- Every alive player currently standing in this guard's territory, minus
+-- anyone it caught within the last CATCH_COOLDOWN. Carrying an egg has
+-- nothing to do with it - a guard defends its ground, not its eggs. The
+-- current target is judged with exit slack (root == state.target) so think()
+-- keeps hold of someone standing in the padding band that the per-frame
+-- leash is still allowing.
+local function getIntrudersInArea(state): { { player: Player, root: BasePart } }
+	local now = os.clock()
+	pruneCatchCooldowns(state, now)
+
 	local result = {}
 	for _, plr in Players:GetPlayers() do
 		local character = plr.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if not (humanoid and root) or humanoid.Health <= 0 then
+		if not root then
 			continue
 		end
-
-		local egg = AreaEggsService.CarriedEggs[character]
-		if not egg or egg:GetAttribute("Area") ~= state.area then
+		if not isValidTarget(state, root, root == state.target, now) then
 			continue
 		end
 
@@ -276,13 +353,13 @@ local function getCarriersInArea(state): { { player: Player, root: BasePart } }
 	return result
 end
 
--- Closest alive matching-area carrier - no detection range, this guard will
--- path toward a carrier from anywhere on the map.
-local function getClosestCarrierRoot(state): BasePart?
+-- Closest intruder - no detection *range*, but hard-bounded by the territory
+-- itself: this guard can only ever see someone standing on its own floor.
+local function getClosestIntruderRoot(state): BasePart?
 	local bestRoot: BasePart? = nil
 	local bestDist = math.huge
 
-	for _, entry in getCarriersInArea(state) do
+	for _, entry in getIntrudersInArea(state) do
 		local dist = horizontalDistance(entry.root.Position, state.root.Position)
 		if dist < bestDist then
 			bestDist = dist
@@ -293,25 +370,26 @@ local function getClosestCarrierRoot(state): BasePart?
 	return bestRoot
 end
 
--- Closest dropped egg that's currently sitting inside this guard's own area
--- AND originally belongs to this guard's area - both have to hold: a Lake
--- egg dropped in the Forest fails the position check (it's not physically
--- home), and a Forest egg that gets dropped deep in Lake territory (e.g. the
--- Forest guard chased and caught its carrier all the way into Lake) fails
--- the origin check (its nest isn't this guard's to restock into) - either
--- way it's left alone for a player to pick up instead.
+-- Closest dropped egg that's currently sitting inside this guard's own
+-- territory (isInGuardArea - the floor part, no exit slack since an egg
+-- doesn't move) AND originally belongs to this guard's area - both have to
+-- hold: a Lake egg dropped in the Forest fails the position check (it's not
+-- physically home), and a Forest egg that gets dropped in Lake territory
+-- (e.g. a Lake carrier caught while hauling it through) fails the origin
+-- check (its nest isn't this guard's to restock into) - either way it's left
+-- alone for a player to pick up instead.
 local function getClosestDroppedEggInArea(state): Model?
 	local bestEgg: Model? = nil
 	local bestDist = math.huge
 
 	for egg in AreaEggsService.DroppedEggs do
-		if not egg.Parent then
+		if not (egg.Parent and egg.PrimaryPart) then
 			continue
 		end
 		if egg:GetAttribute("Area") ~= state.area then
 			continue
 		end
-		if AreaEggsService.GetAreaAtPosition(egg.PrimaryPart.Position) ~= state.area then
+		if not isInGuardArea(state, egg.PrimaryPart.Position) then
 			continue
 		end
 
@@ -335,23 +413,27 @@ local function playWakeUpCues(state, target: BasePart)
 	playLocalSound:FireClient(player, "Alert")
 
 	task.delay(EggGuardsConfig.CHASE_START_SOUND_DELAY, function()
-		if state.target == target and player.Parent and (state.mode == "Chase" or state.mode == "WakingUp") then
+		if state.target == target and player.Parent and (state.mode == "Chasing" or state.mode == "WakingUp") then
 			playLocalSound:FireClient(player, "ChaseStart")
 		end
 	end)
 end
 
--- Force-drops the egg, ragdolls/knocks the target back, and sends the guard
--- straight home - called once a Chasing guard gets within CATCH_DISTANCE.
+-- Ragdolls/knocks the target back, force-drops whatever egg they're carrying,
+-- puts them on this guard's catch cooldown and sends the guard straight home
+-- - called once a Chasing guard gets within CATCH_DISTANCE. Trespassing is
+-- the offence, not theft: an empty-handed intruder takes the same hit, and a
+-- carrier drops their egg wherever it came from (ForceDropEgg is a no-op on
+-- an empty rig). A foreign-area egg then just lies there for a player to pick
+-- back up - getClosestDroppedEggInArea's origin check means this guard never
+-- tries to restock it into a nest that isn't its own.
 local function catchTarget(state, target: BasePart)
 	local rig = target.Parent :: Model
-	local egg = AreaEggsService.CarriedEggs[rig]
-	if not egg or egg:GetAttribute("Area") ~= state.area then return end
 
 	CarryEggsService.ForceDropEgg(rig)
 
-	-- A guard can catch another NPC carrier too, hence the player lookup -
-	-- only a real player has anyone to tell.
+	-- A character mid-removal can briefly have no player - only a real player
+	-- has anyone to tell.
 	local victim = Players:GetPlayerFromCharacter(rig)
 	if victim then
 		Notify.Send(victim, "error", "A guard caught you!")
@@ -366,6 +448,10 @@ local function catchTarget(state, target: BasePart)
 		EggGuardsConfig.STUN_DURATION
 	)
 
+	-- Registered before the mode change so the very next think() already
+	-- skips this rig - otherwise a guard could re-lock onto the victim it's
+	-- still standing on top of.
+	startCatchCooldown(state, rig)
 	state.target = nil
 	setMode(state, "ReturningToSpawn")
 end
@@ -425,6 +511,20 @@ local function moveChasingGuard(state, deltaTime: number)
 		return -- target gone; hold still until the next think() re-decides the mode
 	end
 
+	-- The leash: the chase is bounded by the territory, not by distance. The
+	-- moment the target stops being valid - off the floor past
+	-- AREA_EXIT_PADDING, above AREA_MAX_HEIGHT, dead - the guard drops it
+	-- *this frame* instead of waiting up to THINK_INTERVAL_MAX for think():
+	-- at chase speed that's several studs of "why is it still coming?" past
+	-- the border. Through setMode, never chasingGuards[state] = nil directly,
+	-- to keep the registry invariant; clearing the current key while
+	-- stepChase iterates is fine and is exactly what catchTarget does below.
+	if not isValidTarget(state, target, true, os.clock()) then
+		state.target = nil
+		setMode(state, "ReturningToSpawn")
+		return
+	end
+
 	local position = model:GetPivot().Position
 
 	-- Contact is judged on the target's real position - the prediction exists
@@ -457,17 +557,18 @@ local function moveChasingGuard(state, deltaTime: number)
 	else
 		chaseMulti = math.max(flatDistance / EggGuardsConfig.INCREASE_SPEED_EVERY,1)
 	end
-	
-	print(chaseMulti)
 
 	speed += chaseMulti
 	-- Clamped to the remaining distance: stepping past the aim point every
 	-- frame is what would make a guard jitter back and forth on top of it.
 	local step = math.min(speed * deltaTime, flatDistance)
 
+	-- yPosition is only recorded RECORD_Y_AFTER seconds after spawn; a chase
+	-- inside that window (someone already on the floor at server start) holds
+	-- the current height until then.
 	local newPosition = Vector3.new(
 		position.X + direction.X * step,
-		state.yPosition,
+		state.yPosition or position.Y,
 		position.Z + direction.Z * step
 	)
 
@@ -490,7 +591,7 @@ local function moveChasingGuard(state, deltaTime: number)
 end
 
 -- One Heartbeat connection for the whole service (RenderStepped is client-only),
--- iterating a set that's empty whenever nobody's carrying a guarded egg.
+-- iterating a set that's empty whenever nobody's standing in a guarded area.
 local function stepChase(deltaTime: number)
 	if next(chasingGuards) == nil then
 		-- Nobody's chasing, so nothing below would ever prune these - and each
@@ -546,7 +647,8 @@ local function think(state)
 	end
 
 	-- A guard mid-delivery finishes the trip home before reacting to anything
-	-- else - no dropping a carried egg to go chase someone.
+	-- else - no dropping a carried egg to go chase someone, even an intruder
+	-- walking right past it.
 	if state.carriedEgg then
 		if not state.carriedEgg.Parent then
 			state.carriedEgg = nil -- taken or destroyed out from under us
@@ -560,7 +662,7 @@ local function think(state)
 		end
 	end
 
-	local target = getClosestCarrierRoot(state)
+	local target = getClosestIntruderRoot(state)
 	if target then
 		state.target = target
 		state.retrieveEgg = nil
@@ -695,10 +797,19 @@ local function spawnEggGuardAt(part: BasePart)
 	state.target = nil
 	state.retrieveEgg = nil
 	state.carriedEgg = nil
+	state.catchCooldowns = {}
 	state.spawnPosition = part.Position
 	state.spawnCFrame = part.CFrame
 	state.area = area
-	
+
+	-- Territory is the area's floor part; without one there's nothing for
+	-- anyone to stand in, so this guard will sleep forever. Spawned anyway so
+	-- the map isn't missing a body - it starts working the moment the floor
+	-- is authored, no code change needed.
+	if not AreaEggsService.GetAreaFloor(area) then
+		warn(`EggGuardsService: "{part.Name}" guards {area}, which has no workspace.Functional.SpawnEggFloors.{area} part - it will never chase`)
+	end
+
 	task.delay(EggGuardsConfig.RECORD_Y_AFTER,function()
 		if state and state.model then 
 			state.yPosition = state.model:GetPivot().Position.Y
