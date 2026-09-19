@@ -9,5 +9,6 @@ Tags.Tree = "Tree" -- stamped on every client-side tree clone (TreeController); 
 Tags.Floaty = "Floaty"
 Tags.Shiny = "Shiny"
 Tags.RayBackground = "RayBackground"
+Tags.Wiggle = "Wiggle"
 
 return Tags

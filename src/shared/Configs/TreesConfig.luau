@@ -136,6 +136,25 @@ TreesConfig.Shake = {
 	Break = "RockBreak", -- the hit that chopped it all the way down
 }
 
+-- Particle burst where the axe head meets the trunk (ReplicatedStorage.Shared.Assets.VFX.AxeHit,
+-- an Attachment of ParticleEmitters; each emits its EmitCount attribute after EmitDelay
+-- seconds). Only your own hits play it - other players' swings are animation-only.
+TreesConfig.HitVFX = {
+	Enabled = true,
+	-- EmitCount multipliers keyed by what the hit did (like Shake's presets)
+	Scale = {
+		Hit = 1, -- a normal swing landing
+		StageSwap = 1.6, -- the hit that knocked the tree down a stage
+		Break = 2.2, -- the hit that chopped it all the way down
+	},
+	Jitter = 0.2, -- each hit's counts vary by up to this fraction, so holding the button doesn't loop
+	-- Colour by the held axe: the Assets.Gradients[<AxesConfig Rarity>] gradient's first
+	-- colour, drifting Fade of the way to its second over each particle's life (0 = flat).
+	-- Common's white leaves the artist's colours alone. An emitter with a NoTint attribute
+	-- keeps its own colour.
+	Tint = { Enabled = true, Fade = 0.35 },
+}
+
 -- All played as local, non-positional cues through SoundController.PlayLocalSound (like
 -- the UI sounds): full volume wherever the camera is, scaled by the Settings SFX slider.
 -- Only your own chopping is heard - other players' swings are silent on your device.

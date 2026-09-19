@@ -32,8 +32,9 @@ function TreeTargeting.FromPart(part: Instance): Model?
 	return nil
 end
 
--- Studs from a point to the surface of a part's box (0 when the point is inside it).
-function TreeTargeting.DistanceToPart(part: BasePart, point: Vector3): number
+-- The point on a part's box nearest to `point`: on its surface, or `point` itself when
+-- that's already inside the box.
+function TreeTargeting.ClosestPointOnPart(part: BasePart, point: Vector3): Vector3
 	local half = part.Size / 2
 	local p = part.CFrame:PointToObjectSpace(point)
 	local clamped = Vector3.new(
@@ -41,7 +42,63 @@ function TreeTargeting.DistanceToPart(part: BasePart, point: Vector3): number
 		math.clamp(p.Y, -half.Y, half.Y),
 		math.clamp(p.Z, -half.Z, half.Z)
 	)
-	return (p - clamped).Magnitude
+	return part.CFrame:PointToWorldSpace(clamped)
+end
+
+-- Studs from a point to the surface of a part's box (0 when the point is inside it).
+function TreeTargeting.DistanceToPart(part: BasePart, point: Vector3): number
+	return (point - TreeTargeting.ClosestPointOnPart(part, point)).Magnitude
+end
+
+-- The visible part of a tree whose box is nearest to a point, or nil if it has none.
+function TreeTargeting.NearestPartOf(tree: Instance, point: Vector3): BasePart?
+	local nearest: BasePart? = nil
+	local nearestDistance = math.huge
+	for _, part in tree:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			local distance = TreeTargeting.DistanceToPart(part, point)
+			if distance < nearestDistance then
+				nearest, nearestDistance = part, distance
+			end
+		end
+	end
+	return nearest
+end
+
+-- The point on the face of a part's box that faces `from`, straight under `point`, and
+-- that face's outward normal. The face is the one `from` is furthest outside of (the
+-- nearest one when `from` is inside the box); `point` is clamped to the face's edges, so
+-- it lands on the face even when it's inside the box or off to one side.
+function TreeTargeting.ProjectOntoFacingFace(part: BasePart, from: Vector3, point: Vector3): (Vector3, Vector3)
+	local cf = part.CFrame
+	local size = part.Size
+	local half = { size.X / 2, size.Y / 2, size.Z / 2 }
+	local o = cf:PointToObjectSpace(from)
+	local outside = { o.X, o.Y, o.Z }
+
+	-- the axis `from` sticks out along the most, as a fraction of the box
+	local axis, best = 1, -1
+	for i = 1, 3 do
+		local ratio = if half[i] > 0 then math.abs(outside[i]) / half[i] else 0
+		if ratio > best then
+			axis, best = i, ratio
+		end
+	end
+	local sign = if outside[axis] < 0 then -1 else 1
+
+	local p = cf:PointToObjectSpace(point)
+	local onFace = { p.X, p.Y, p.Z }
+	local normal = { 0, 0, 0 }
+	for i = 1, 3 do
+		if i == axis then
+			onFace[i] = sign * half[i]
+			normal[i] = sign
+		else
+			onFace[i] = math.clamp(onFace[i], -half[i], half[i])
+		end
+	end
+	return cf:PointToWorldSpace(Vector3.new(onFace[1], onFace[2], onFace[3])),
+		cf:VectorToWorldSpace(Vector3.new(normal[1], normal[2], normal[3]))
 end
 
 -- The closest tree within range of a point, and the part of it that is closest. accept
