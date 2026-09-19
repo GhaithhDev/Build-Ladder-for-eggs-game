@@ -9,7 +9,13 @@
 	Manager.SyncToClient never replicates those). Clicking a card mirrors it
 	into AnimalStatAndRewards' matching rarity panel and shows that animal's
 	own Cash/Speed reward (IndexConfig.GetAnimalReward), claimable once it's
-	discovered. Completing the whole biome is what unlocks its bat.
+	discovered; Header.ClaimAll takes every unclaimed reward across all biomes
+	in one press. Completing the whole biome is what unlocks its bat.
+
+	Since the discovered/claimed tables never replicate, IndexService pushes a
+	PlayerData.UnclaimedIndexRewards count instead - that's what drives the
+	LeftIcons Index badge while the panel is closed, and what tells this to
+	re-pull status if a hatch or claim lands while it's open.
 
 	Opening/closing the panel itself (ToggleButton/CloseButton) is already
 	fully handled by the generic PopupController - this only reacts to the
@@ -48,6 +54,9 @@ local rewardFrame: Frame
 local speedRewardLabel: TextLabel
 local moneyRewardLabel: TextLabel
 local claimButton: TextButton
+local claimAllButton: TextButton
+local noticeImage: ImageLabel
+local unclaimedValue: NumberValue
 local unlockedCounterLabel: TextLabel
 local fillFrame: Frame
 local tabProgressFrame: Frame
@@ -60,6 +69,7 @@ local status = { Discovered = {}, Claimed = {} }
 local contentCards: { Frame } = {}
 local currentBiomeButtonName: string? = nil
 local currentAnimalName: string? = nil
+local claimingAll = false
 
 local function RefreshStatus()
 	local result = Net:Invoke(RemoteConfig.AnimalIndex.GetStatus.Name)
@@ -276,6 +286,35 @@ local function OnClaimPressed()
 	end
 end
 
+-- The server owns the "which ones" decision and sends the success / nothing-
+-- to-claim toast itself, so this only has to re-pull status once it's done.
+local function OnClaimAllPressed()
+	if claimingAll then
+		return
+	end
+	claimingAll = true
+	local claimedCount = Net:Invoke(RemoteConfig.AnimalIndex.ClaimAllAnimalRewards.Name)
+	claimingAll = false
+
+	if claimedCount and claimedCount > 0 then
+		RefreshStatus()
+		RefreshCurrentBiome()
+	end
+end
+
+-- Badge follows the server's pushed count so it's right while the panel is
+-- closed; if the panel is open when the count moves (a hatch, a claim), the
+-- cards and claim button are re-pulled too, since Visible won't fire again.
+local function OnUnclaimedChanged()
+	if noticeImage then
+		noticeImage.Visible = unclaimedValue.Value > 0
+	end
+	if animalIndexFrame.Visible then
+		RefreshStatus()
+		RefreshCurrentBiome()
+	end
+end
+
 -- Pressing the button on the bat you're already holding takes it off again -
 -- the Normal Bat is what you hold when no biome bat is equipped, so "" is how
 -- you get back to it.
@@ -293,8 +332,14 @@ local function OnEquipBatPressed()
 	Net:Invoke(RemoteConfig.Bats.EquipBat.Name, if equipped then "" else area)
 end
 
-local function BuildUI(mainFrames: Instance)
+local function BuildUI(mainGui: Instance)
+	local mainFrames = mainGui:WaitForChild("Frames")
 	animalIndexFrame = mainFrames:WaitForChild("AnimalIndex") :: Frame
+
+	claimAllButton = animalIndexFrame:WaitForChild("Header"):WaitForChild("ClaimAll"):WaitForChild("TextButton") :: TextButton
+	claimAllButton.Activated:Connect(OnClaimAllPressed)
+
+	noticeImage = mainGui:WaitForChild("LeftIcons"):WaitForChild("LeftIconsFrame"):WaitForChild("Index"):WaitForChild("Notice") :: ImageLabel
 
 	biomesList = animalIndexFrame:WaitForChild("Biomes"):WaitForChild("BiomesList"):WaitForChild("ScrollingFrame") :: ScrollingFrame
 	content = animalIndexFrame:WaitForChild("Content") :: ScrollingFrame
@@ -336,8 +381,14 @@ local function BuildUI(mainFrames: Instance)
 
 	-- The server is the only writer, so the label follows PlayerData rather than
 	-- an optimistic local guess about whether the equip took.
-	equippedBatValue = localPlayer:WaitForChild("PlayerData"):WaitForChild("EquippedBat") :: StringValue
+	local playerData = localPlayer:WaitForChild("PlayerData")
+	equippedBatValue = playerData:WaitForChild("EquippedBat") :: StringValue
 	equippedBatValue.Changed:Connect(RefreshCurrentBiome)
+
+	-- Pushed by IndexService once the profile loads (not part of the saved
+	-- template), so waiting on it also guarantees GetStatus won't return nil.
+	unclaimedValue = playerData:WaitForChild("UnclaimedIndexRewards") :: NumberValue
+	unclaimedValue.Changed:Connect(OnUnclaimedChanged)
 
 	for _, biomeFrame in biomesList:GetChildren() do
 		if not biomeFrame:IsA("Frame") then
@@ -361,10 +412,10 @@ end
 
 function AnimalIndexController.Start()
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	local mainFrames = playerGui:WaitForChild("Main"):WaitForChild("Frames")
-	BuildUI(mainFrames)
+	BuildUI(playerGui:WaitForChild("Main"))
 
 	RefreshStatus()
+	OnUnclaimedChanged()
 
 	local defaultBiomeName = "GreenFields"
 	if not biomesList:FindFirstChild(defaultBiomeName) then

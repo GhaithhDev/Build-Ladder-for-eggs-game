@@ -6,11 +6,13 @@
 	each player spawns, chops and respawns their own, so the server never sees a
 	tree. It owns three things:
 
-	  1. Axe setup: the StarterPack Axe is authored with Anchored parts and no welds,
-	     which would freeze the character on equip. Port of the mining system's
-	     ToolSetup: every part gets welded to the Handle, unanchored and made
-	     massless. Fixing the StarterPack copy fixes every player's copy; players'
-	     Backpacks and characters are watched too for good measure.
+	  1. Axe setup: the axe Tools (ReplicatedStorage.Shared.Assets.Axes, handed out
+	     by AxesService) are authored with Anchored parts and no welds, which would
+	     freeze the character on equip. Port of the mining system's ToolSetup: every
+	     part gets welded to the Handle, unanchored and made massless. AxesService
+	     calls PrepareAxe on each clone it hands out; StarterPack and players'
+	     Backpacks and characters are watched too, so an axe dropped straight into
+	     StarterPack while testing still works.
 	  2. Swing relay: joints moved from code don't replicate, so the client tells us
 	     about each swing and we pass the swinger's UserId on to everyone within
 	     TreesConfig.Server.RelayDistance. A swing only counts if the player is alive,
@@ -18,9 +20,10 @@
 	     (with one swing of slack for lag, as mining's Hits.takeSwing).
 	  3. Wood: when a client's tree breaks it sends the level name. There is nothing
 	     server-side to check that against, so accepted swings are banked per player
-	     and a break costs TreesConfig.HitsToBreak(level) of them - wood is capped by
-	     the swing rate the server actually observed, which is the best a
-	     client-authoritative tree can get. The grant is then clamped so Wood never
+	     and a break costs TreesConfig.HitsToBreak(level, damage) of them, with
+	     damage from the axe the player has equipped (PlayerData.EquippedAxe via
+	     AxesConfig) - wood is capped by the swing rate the server actually observed,
+	     which is the best a client-authoritative tree can get. The grant is then clamped so Wood never
 	     goes above PlayerData.WoodCapacity (see WoodCapacityConfig) - a full player
 	     gets nothing, a nearly-full one gets the remainder. Granted through
 	     DataManager.Add, which syncs PlayerData.Wood and the Wood leaderstat.
@@ -34,6 +37,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local StarterPack = game:GetService("StarterPack")
 
 --//Configs
+local AxesConfig = require(ReplicatedStorage.Shared.Configs.AxesConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TreesConfig = require(ReplicatedStorage.Shared.Configs.TreesConfig)
 local WoodCapacityConfig = require(ReplicatedStorage.Shared.Configs.WoodCapacityConfig)
@@ -46,6 +50,7 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local SAVED_SWINGS = 2 -- a lag spike can bunch two honest swings together; allow one to be saved up
 
@@ -100,7 +105,9 @@ local function ConnectedToHandle(tool: Tool, handle: BasePart): { [BasePart]: bo
 end
 
 -- Makes an Axe holdable. Tools that are already set up properly are left alone.
-local function PrepareAxe(tool: Tool)
+-- Public so AxesService can fix each clone before it reaches the Backpack, rather
+-- than relying on the container watchers below catching it first.
+function TreesService.PrepareAxe(tool: Tool)
 	local handle = tool:FindFirstChild("Handle")
 	if not (handle and handle:IsA("BasePart")) then
 		warn(`[Trees] {tool:GetFullName()} has no Handle part - it can't be held`)
@@ -140,7 +147,7 @@ end
 local function WatchContainer(container: Instance)
 	local function Check(child: Instance)
 		if IsAxe(child) then
-			PrepareAxe(child :: Tool)
+			TreesService.PrepareAxe(child :: Tool)
 		end
 	end
 	for _, child in container:GetChildren() do
@@ -162,7 +169,9 @@ local function MaxBank(): number
 end
 
 -- One swing per cooldown on average, with one swing that can be saved up, so network jitter
--- never drops an honest swing but nobody can swing faster over time.
+-- never drops an honest swing but nobody can swing faster over time. The cooldown is the
+-- equipped axe's, read from the profile like the damage in OnTreeBroken - the client's
+-- AxeController times itself by the same AxesConfig number, so honest swings always fit.
 local function TakeSwing(player: Player): boolean
 	local now = os.clock()
 	local allowance = allowances[player]
@@ -170,7 +179,8 @@ local function TakeSwing(player: Player): boolean
 		allowance = { Swings = SAVED_SWINGS, Time = now }
 		allowances[player] = allowance
 	end
-	allowance.Swings = math.min(allowance.Swings + (now - allowance.Time) / TreesConfig.Cooldown(), SAVED_SWINGS)
+	local cooldown = TreesConfig.Cooldown(AxesConfig.CooldownFor(DataManager.Get(player, "EquippedAxe")))
+	allowance.Swings = math.min(allowance.Swings + (now - allowance.Time) / cooldown, SAVED_SWINGS)
 	allowance.Time = now
 	if allowance.Swings < 1 then
 		return false
@@ -227,7 +237,10 @@ local function OnTreeBroken(player: Player, levelName: any)
 		return
 	end
 
-	local required = TreesConfig.HitsToBreak(levelName)
+	-- The equipped axe from the profile, not the held Tool's AxeId: the profile is
+	-- what AxesService cloned the Tool from, and it can't be edited by the client.
+	local damage = AxesConfig.DamageFor(DataManager.Get(player, "EquippedAxe"))
+	local required = TreesConfig.HitsToBreak(levelName, damage)
 	local banked = swingBank[player] or 0
 	if banked < required then
 		if RunService:IsStudio() then
@@ -236,6 +249,8 @@ local function OnTreeBroken(player: Player, levelName: any)
 		return
 	end
 	swingBank[player] = banked - required
+	-- The tree really was chopped, whatever happens to the wood below.
+	TutorialService.CompleteSection(player, "ChopTrees")
 
 	local wood = DataManager.Get(player, "Wood")
 	if wood == nil then

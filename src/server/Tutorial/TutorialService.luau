@@ -5,16 +5,16 @@ local Manager = require(ServerScriptService.Server.Data.Manager)
 
 --//Configs
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local TutorialConfig = require(ReplicatedStorage.Shared.Configs.TutorialConfig)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
-local tutorialSectionsTemplate = {
-	Steal = false,
-	Escape = false,
-	PlaceEgg = false,
-	WaitEgg = false,
-	HatchEgg = false,
-	PlacePet = false,
-}
+
+-- One false per section in TutorialConfig.Sections, so the server and the client's
+-- order can't drift apart.
+local tutorialSectionsTemplate = {}
+for _, sectionName in TutorialConfig.Sections do
+	tutorialSectionsTemplate[sectionName] = false
+end
 
 local PlayersTutorialProgress = {}
 local TutorialService = {}
@@ -62,11 +62,14 @@ function TutorialService.CompleteSection(player, sectionName)
 	end
 
     local tutorialProgress = GetPlayerTutorialProgress(player)
-    if tutorialProgress[sectionName] == true then 
-        return 
+    if tutorialProgress[sectionName] == nil then
+        warn(`TutorialService: "{tostring(sectionName)}" is not in TutorialConfig.Sections - ignored`)
+        return
+    end
+    if tutorialProgress[sectionName] == true then
+        return
     end
     tutorialProgress[sectionName] = true
-    print(tutorialProgress)
     if IsAllCompleted(tutorialProgress) then
         Manager.Set(player, "TutorialCompleted", true)
         ClearPlayerTutorialProgress(player)

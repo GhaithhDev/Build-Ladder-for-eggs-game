@@ -50,10 +50,16 @@ TreesConfig.Levels = {
 TreesConfig.RespawnTime = 60
 
 TreesConfig.Axe = {
-	ToolName = "Axe", -- the Tool in StarterPack
+	-- Name every axe Tool is handed out under. The models live in
+	-- ReplicatedStorage.Shared.Assets.Axes (one per AxesConfig.Items id) and
+	-- AxesService clones the equipped one into the player's Backpack, renamed to
+	-- this and tagged with an "AxeId" attribute.
+	ToolName = "Axe",
+	-- Fallbacks for when the held axe can't be read (no AxeId on the Tool). Normally
+	-- AxesConfig.Items[<AxeId>].Damage / .Cooldown win.
 	Damage = 10, -- health taken off a tree per landed swing
+	Cooldown = 0.5, -- seconds between swings
 	Range = 6, -- studs from your character to the tree's surface (at most 60)
-	Cooldown = 0.5, -- seconds between swings; keep it at least as long as the whole swing below
 	HoldToSwing = true, -- keep swinging while the click / tap / trigger is held down
 }
 
@@ -177,9 +183,10 @@ function TreesConfig.Range(): number
 	return math.clamp(TreesConfig.Axe.Range, 0, MAX_RANGE)
 end
 
--- Seconds between swings (never less than a sliver, so rate limits stay sane).
-function TreesConfig.Cooldown(): number
-	return math.max(TreesConfig.Axe.Cooldown, 0.05)
+-- Seconds between swings for an axe with this cooldown (TreesConfig.Axe.Cooldown
+-- when not given), never less than a sliver so rate limits stay sane.
+function TreesConfig.Cooldown(cooldown: number?): number
+	return math.max(cooldown or TreesConfig.Axe.Cooldown, 0.05)
 end
 
 -- When the break animation reaches each beat, in seconds from its start:
@@ -189,13 +196,14 @@ function TreesConfig.BreakTimes(): (number, number, number)
 	return duration * 0.22, duration * 0.44, duration
 end
 
--- Landed swings it takes to chop a tree of this level all the way down.
-function TreesConfig.HitsToBreak(levelName: string): number
+-- Landed swings it takes to chop a tree of this level all the way down with an
+-- axe that does `damage` per swing (TreesConfig.Axe.Damage when not given).
+function TreesConfig.HitsToBreak(levelName: string, damage: number?): number
 	local level = TreesConfig.Levels[levelName]
 	if not level then
 		return math.huge
 	end
-	return math.max(math.ceil(level.Health / math.max(TreesConfig.Axe.Damage, 1)), 1)
+	return math.max(math.ceil(level.Health / math.max(damage or TreesConfig.Axe.Damage, 1)), 1)
 end
 
 -- Which stage model (1 = last stump .. stages = pristine) a tree with this much

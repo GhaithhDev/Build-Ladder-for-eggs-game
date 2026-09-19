@@ -110,6 +110,9 @@ return {
 		-- Function (animalName) -> boolean success, so the client can
 		-- await the claim before refreshing the reward button.
 		ClaimAnimalReward = { Name = "ClaimAnimalReward", Type = "Function" },
+		-- Function () -> number claimed, so the client can await the payout
+		-- before refreshing - same reasoning as ClaimAnimalReward.
+		ClaimAllAnimalRewards = { Name = "ClaimAllAnimalRewards", Type = "Function" },
 	},
 
 	Tutorial = {
@@ -150,6 +153,17 @@ return {
 		-- Client to server (no args): buy the next +1 WoodCapacity for Cash.
 		-- Cost comes from WoodCapacityConfig.UpgradeCost on both sides.
 		RequestCapacityUpgrade = { Name = "RequestWoodCapacityUpgrade", Type = "Event" },
+	},
+
+	Axes = {
+		-- Its own set rather than the Inventory ones: Net:Handle allows one
+		-- handler per name and TrailsAndAurasService already owns those.
+		-- Functions so the shop can await the outcome before refreshing -
+		-- same reasoning as Inventory.BuyWithCash.
+		GetStatus = { Name = "GetAxesStatus", Type = "Function" },
+		BuyWithCash = { Name = "BuyAxeWithCash", Type = "Function" }, -- (axeId) -> boolean
+		RequestRobuxPurchase = { Name = "RequestAxeRobuxPurchase", Type = "Event" }, -- (axeId)
+		Equip = { Name = "EquipAxe", Type = "Function" }, -- (axeId) -> boolean
 	},
 
 	Climb = {

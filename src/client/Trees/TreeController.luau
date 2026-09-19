@@ -14,8 +14,8 @@
 	out drops the tree, its health, and any pending respawn; streaming back in
 	spawns a fresh pristine tree.
 
-	Health: every landed axe swing (AxeController -> Hit) takes TreesConfig.Axe.Damage
-	off the level's Health. TreesConfig.StageFor picks the stage model for the health
+	Health: every landed axe swing (AxeController -> Hit) takes the held axe's damage
+	(AxesConfig, falling back to TreesConfig.Axe.Damage) off the level's Health. TreesConfig.StageFor picks the stage model for the health
 	left, so the model swaps 4 -> 3 -> 2 -> 1 at 75% / 50% / 25%, and at 0 the stump
 	plays the break and is destroyed. The final break tells the server (TreeBroken),
 	which grants the level's Wood, and starts the RespawnTime timer. Everything
@@ -243,16 +243,17 @@ local function Swap(state: TreeState, newStage: number, direction: Vector3)
 	end
 end
 
--- A swing landed on `model`. direction points from the swinger to the tree. Returns
+-- A swing landed on `model`. direction points from the swinger to the tree; damage is
+-- what the held axe takes off per swing (TreesConfig.Axe.Damage when not given). Returns
 -- what happened so the axe can pick its sound and camera shake, or nil if the model
 -- isn't a live tree (unknown, already breaking).
-function TreeController.Hit(model: Model, direction: Vector3): HitOutcome?
+function TreeController.Hit(model: Model, direction: Vector3, damage: number?): HitOutcome?
 	local state = modelToState[model]
 	if not state or state.breaking or state.model ~= model then
 		return nil
 	end
 
-	state.health -= TreesConfig.Axe.Damage
+	state.health -= damage or TreesConfig.Axe.Damage
 
 	if state.health <= 0 then
 		Break(state, direction)

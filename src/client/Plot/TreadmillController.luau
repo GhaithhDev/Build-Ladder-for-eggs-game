@@ -163,6 +163,12 @@ local function SpawnTreadmillSetup(plotFolder: Instance)
 	RefreshSignText(level)
 end
 
+-- The local player's treadmill model as currently spawned (nil while none is placed or
+-- mid level-swap) - exposed so TutorialController can point at it.
+function TreadmillController.GetTreadmillModel(): Model?
+	return treadmillModel
+end
+
 local function SetupPlot(plotFolder: Instance)
 	local isOwner = plotFolder:GetAttribute(PlotConfig.OWNER_ATTRIBUTE) == localPlayer.UserId
 	if not isOwner then

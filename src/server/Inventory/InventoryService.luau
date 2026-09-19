@@ -18,6 +18,11 @@ local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
+-- Injected in Start() from Services rather than require()d here - IndexService
+-- pulls in CurrencyService -> AnimalsService -> this module, so a require
+-- would cycle. Only read from GrantAnimal, which can't run before a profile
+-- has loaded, well after every Start has assigned it.
+local IndexService
 
 local AnimalModels = ReplicatedStorage.Shared.Assets.Animals
 
@@ -195,7 +200,7 @@ end
 -- profile under InventoryAnimals keyed by a fresh id, and handed over as an
 -- equivalent Tool sharing that same id - same shape as GrantEgg.
 function InventoryService.GrantAnimal(player: Player, animalName: string, scale: number)
-	DataManager.SetOwned(player, "DiscoveredAnimals", animalName, true)
+	IndexService.MarkDiscovered(player, animalName)
 	InventoryService.GrantAnimalWithId(player, HttpService:GenerateGUID(false), animalName, scale)
 	TutorialService.CompleteSection(player, "HatchEgg")
 end
@@ -298,6 +303,8 @@ function InventoryService.GiveInventoryTools(player: Player)
 end
 
 function InventoryService.Start(Services)
+	IndexService = Services.IndexService
+
 	for _, player in Players:GetPlayers() do
 		InventoryService.SetupPlayer(player)
 	end

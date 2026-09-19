@@ -24,6 +24,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 --//Configs
+local AxesConfig = require(ReplicatedStorage.Shared.Configs.AxesConfig)
 local TreesConfig = require(ReplicatedStorage.Shared.Configs.TreesConfig)
 
 --//Packages
@@ -57,6 +58,26 @@ local AxeController = {}
 
 local function IsAxe(instance: Instance): boolean
 	return instance:IsA("Tool") and instance.Name == TreesConfig.Axe.ToolName
+end
+
+-- AxesService tags every axe it hands out with the AxesConfig id it was cloned from.
+-- An untagged Tool (an axe dropped straight into StarterPack while testing) has no id
+-- and swings with the TreesConfig.Axe fallbacks.
+local function AxeIdOf(tool: Tool): string?
+	local axeId = tool:GetAttribute("AxeId")
+	return if typeof(axeId) == "string" then axeId else nil
+end
+
+-- Damage this axe does per landed swing.
+local function DamageOf(tool: Tool): number
+	local axeId = AxeIdOf(tool)
+	return if axeId then AxesConfig.DamageFor(axeId) else TreesConfig.Axe.Damage
+end
+
+-- Seconds this axe waits between swings.
+local function CooldownOf(tool: Tool): number
+	local axeId = AxeIdOf(tool)
+	return TreesConfig.Cooldown(if axeId then AxesConfig.CooldownFor(axeId) else nil)
 end
 
 -- The axe this character is holding right now (an equipped Tool lives inside the character).
@@ -123,7 +144,7 @@ end
 
 local function Swing(tool: Tool, character: Model)
 	local now = os.clock()
-	if now - lastSwing < TreesConfig.Cooldown() then
+	if now - lastSwing < CooldownOf(tool) then
 		return
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -143,12 +164,13 @@ local function Swing(tool: Tool, character: Model)
 
 	local point = TreeBounce.RestPosition(part)
 	local direction = point - root.Position
+	local damage = DamageOf(tool)
 
 	task.delay(TreesConfig.ImpactTime(), function()
 		if tool.Parent ~= character or not tree:IsDescendantOf(workspace) then
 			return
 		end
-		local outcome = TreeController.Hit(tree, direction)
+		local outcome = TreeController.Hit(tree, direction, damage)
 		if not outcome then
 			return
 		end
@@ -202,7 +224,7 @@ local function Equip(tool: Tool, character: Model)
 		TreeHighlighter.SetTarget(targetTree)
 
 		-- held down: swing again as soon as the cooldown allows, at whatever is in reach now
-		if holding and os.clock() - lastSwing >= TreesConfig.Cooldown() then
+		if holding and os.clock() - lastSwing >= CooldownOf(tool) then
 			Swing(tool, character)
 		end
 	end)

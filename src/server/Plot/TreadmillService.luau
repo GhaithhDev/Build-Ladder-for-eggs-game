@@ -49,6 +49,7 @@ local AnimationService = require(ServerScriptService.Server.Animation.AnimationS
 local CurrencyService = require(ServerScriptService.Server.Currency.CurrencyService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local PlotBaseSpawner = require(ServerScriptService.Server.Plot.PlotBaseSpawner)
+local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local plotSpawns = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):WaitForChild("Plots")
 local baseItemsSpawnCFrames = Workspace:WaitForChild("Functional"):WaitForChild("BaseItemsSpawnCFrames")
@@ -180,6 +181,7 @@ local function LockPlayer(player: Player, marker: BasePart)
 	local anchorCFrame = marker.CFrame * CFrame.new(0, TreadmillConfig.STAND_HEIGHT_OFFSET, 0) * CFrame.Angles(0, math.rad(180), 0)
 	character:PivotTo(anchorCFrame)
 	lockedPlayers[player] = { anchorCFrame = anchorCFrame }
+	TutorialService.CompleteSection(player, "Treadmill")
 
 	local level = DataManager.Get(player, "TreadmillLevel") or 1
 	local animationSpeed = (TreadmillConfig.Levels[level] and TreadmillConfig.Levels[level].AnimationSpeed) or 1
@@ -296,7 +298,7 @@ local function OnRequestUpgrade(player: Player)
 		Notify.Send(player, "error", "Not Enough Money")
 		return
 	end
-
+	
 	Notify.Send(player, "success", "Successfully upgraded your treadmill!")
 	DataManager.Set(player, "TreadmillLevel", nextLevel)
 end

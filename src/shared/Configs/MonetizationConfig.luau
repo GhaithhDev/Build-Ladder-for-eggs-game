@@ -38,6 +38,16 @@ return {
 			Green = 3712827395,
 			Blue = 3712827428,
 		},
+
+		-- Robux price for each axe in the Axe Shop (Main.Frames.AxesFrame). Keys must
+		-- stay in sync with AxesConfig.Items; the default (free) axe has no entry.
+		-- AxesController hides a card's Robux button while its id is still 0.
+		Axes = {
+			Stone = 0,
+			Iron = 0,
+			Gold = 0,
+			Diamond = 0,
+		},
 	},
 
 	DevProducts = {

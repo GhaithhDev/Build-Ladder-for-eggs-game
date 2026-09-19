@@ -20,7 +20,6 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 --//Services
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
-local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local ZoneTrackerService = {}
 
@@ -56,7 +55,6 @@ local function ClaimCarriedEggIfAny(player: Player, rig: Model)
 	Notify.Send(player, "success", `Secured a {eggName}!`)
 	Net:RemoteEvent(RemoteConfig.UIEffects.FlashScreen.Name):FireClient(player, "Green")
 	Net:RemoteEvent(RemoteConfig.Notifications.Confetti.Name):FireClient(player)
-	TutorialService.CompleteSection(player, "Escape")
 end
 
 -- Snapshot of every player currently tracked as being in `zoneName` - used by

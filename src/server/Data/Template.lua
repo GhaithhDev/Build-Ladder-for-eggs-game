@@ -30,6 +30,11 @@ local Template = {
 	-- so a player with nothing equipped is holding the Normal Bat.
 	EquippedBat = "",
 
+	-- Same again: AxesConfig.Resolve turns "" into AxesConfig.DEFAULT_AXE (the
+	-- free Wooden Axe). Ownership of the paid ones lives in OwnedPasses under
+	-- the "Axes" category, like Trails/Auras.
+	EquippedAxe = "",
+
 	DiscoveredAnimals = {},
 	ClaimedIndexRewards = {}, -- keyed by animal name, one Cash/Speed claim each
 
