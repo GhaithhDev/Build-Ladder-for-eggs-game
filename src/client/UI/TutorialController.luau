@@ -33,6 +33,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Controllers
 local GrowingEggGuiController = require(script.Parent.Parent.Eggs.GrowingEggGuiController)
+local HideHUDController = require(script.Parent.HideHUDController)
 local ObjectiveIndicatorController = require(script.Parent.ObjectiveIndicatorController)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
 local TreadmillController = require(script.Parent.Parent.Plot.TreadmillController)
@@ -348,6 +349,10 @@ local function OnSectionCompleted()
 	end
 
 	ClearTarget()
+
+	-- The HUD stays out of the way for the whole tutorial (and Tab can't bring it
+	-- back); it comes back with the last section.
+	HideHUDController.SetForcedHidden(activeTutorial ~= nil)
 
 	if not activeTutorial then
 		tutorialFrame.Visible = false
