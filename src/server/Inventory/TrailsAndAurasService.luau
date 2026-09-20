@@ -9,6 +9,12 @@
 
 	Each equipped item also multiplies Speed gained on the treadmill; see
 	GetSpeedMultiplier, consumed by TreadmillService.TickSpeedGain.
+
+	Also registers the cheapest unowned trail and aura with
+	AffordabilityService (keys "Trail"/"Aura"), which fires the "You can now
+	buy a new trail/aura!" toasts and drives the "!" over the Hub's Aura &
+	Trail Shop sign; every grant (Cash or Robux) refreshes it through
+	MonetizationService.RegisterPassGrantedHandler.
 ]]
 
 local Players = game:GetService("Players")
@@ -23,6 +29,7 @@ local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.Monetization
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
+local AffordabilityService = require(ServerScriptService.Server.Currency.AffordabilityService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 
@@ -58,6 +65,22 @@ end
 -- MonetizationConfig.GamePasses key names used for ownership tracking.
 local function getGamePassCategory(category: string): string
 	return category == "Trail" and "Trails" or "Auras"
+end
+
+-- The cheapest item in a category the player doesn't own yet, for the "You
+-- can now buy a new trail/aura!" cue - nil once they own them all. Ties break
+-- on id so the target is stable.
+local function getCheapestUnowned(player: Player, config, gamePassCategory: string): (string?, number?)
+	local bestId: string?, bestCost: number?
+	for id, item in config.Items do
+		if MonetizationService.OwnsPass(player, gamePassCategory, id) then
+			continue
+		end
+		if not bestCost or item.CashCost < bestCost or (item.CashCost == bestCost and id < bestId) then
+			bestId, bestCost = id, item.CashCost
+		end
+	end
+	return bestId, bestCost
 end
 
 local function getStatus(player: Player)
@@ -257,6 +280,22 @@ function TrailsAndAurasService.Start(Services)
 	Net:Handle(RemoteConfig.Inventory.BuyWithCash.Name, onBuyWithCash)
 	Net:Connect(RemoteConfig.Inventory.RequestRobuxPurchase.Name, onRequestRobuxPurchase)
 	Net:Handle(RemoteConfig.Inventory.EquipItem.Name, onEquipItem)
+
+	-- One hook per item covers both onBuyWithCash's GrantPass and a Robux
+	-- grant out of ProcessReceipt, so the "!" moves on to the next item either way.
+	for _, entry in {
+		{ Key = "Trail", Message = "You can now buy a new trail!", Config = TrailsConfig, GamePassCategory = "Trails" },
+		{ Key = "Aura", Message = "You can now buy a new aura!", Config = AurasConfig, GamePassCategory = "Auras" },
+	} do
+		AffordabilityService.Register(entry.Key, entry.Message, function(player)
+			return getCheapestUnowned(player, entry.Config, entry.GamePassCategory)
+		end)
+		for id in entry.Config.Items do
+			MonetizationService.RegisterPassGrantedHandler(entry.GamePassCategory, id, function(player)
+				AffordabilityService.Refresh(player, entry.Key)
+			end)
+		end
+	end
 
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)

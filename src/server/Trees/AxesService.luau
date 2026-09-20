@@ -24,6 +24,11 @@
 	What an axe changes is its Damage and Cooldown (AxesConfig): TreeController
 	and AxeController apply them per swing, TreesService validates swings and
 	breaks against them.
+
+	Also registers the cheapest unowned axe with AffordabilityService, which
+	fires the "You can now buy a new axe!" toast and drives the "!" over the
+	Hub's AxesShop sign; every grant (Cash or Robux) refreshes it through
+	MonetizationService.RegisterPassGrantedHandler.
 ]]
 
 --//Services
@@ -46,6 +51,7 @@ local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Services
+local AffordabilityService = require(ServerScriptService.Server.Currency.AffordabilityService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 local TreesService = require(ServerScriptService.Server.Trees.TreesService)
@@ -85,6 +91,22 @@ local function getStatus(player: Player)
 		Owned = owned,
 		Equipped = getEquipped(player),
 	}
+end
+
+-- The cheapest axe the player doesn't own yet, for the "You can now buy a new
+-- axe!" cue - nil once they own them all. The free default is always owned so
+-- it can never be the answer. Ties break on id so the target is stable.
+local function getCheapestUnowned(player: Player): (string?, number?)
+	local bestId: string?, bestCost: number?
+	for id, item in AxesConfig.Items do
+		if isOwned(player, id) then
+			continue
+		end
+		if not bestCost or item.CashCost < bestCost or (item.CashCost == bestCost and id < bestId) then
+			bestId, bestCost = id, item.CashCost
+		end
+	end
+	return bestId, bestCost
 end
 
 ------------------------------------------------------------------------
@@ -239,6 +261,15 @@ function AxesService.Start(Services)
 	Net:Handle(RemoteConfig.Axes.BuyWithCash.Name, onBuyWithCash)
 	Net:Connect(RemoteConfig.Axes.RequestRobuxPurchase.Name, onRequestRobuxPurchase)
 	Net:Handle(RemoteConfig.Axes.Equip.Name, onEquip)
+
+	AffordabilityService.Register("Axe", "You can now buy a new axe!", getCheapestUnowned)
+	-- One hook per axe covers both onBuyWithCash's GrantPass and a Robux grant
+	-- out of ProcessReceipt, so the "!" moves on to the next axe either way.
+	for id in AxesConfig.Items do
+		MonetizationService.RegisterPassGrantedHandler(OWNED_CATEGORY, id, function(player)
+			AffordabilityService.Refresh(player, "Axe")
+		end)
+	end
 
 	for _, player in Players:GetPlayers() do
 		task.spawn(setupPlayer, player)

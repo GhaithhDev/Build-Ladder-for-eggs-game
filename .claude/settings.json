@@ -8,7 +8,12 @@
       "PowerShell($dir = \"C:\\\\Users\\\\GHAITH~1\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\c--Users-GhaithMain-RobloxDev-Build-Ladder-to-steal-an-egg\\\\fc05d8fb-443e-45bb-aa00-9712067619c6\\\\scratchpad\"; python \"C:\\\\Users\\\\GhaithMain\\\\RobloxDev\\\\Build-Ladder-to-steal-an-egg\\\\tools\\\\focus_mask.py\" \"$dir\\\\focus_mask_1024.png\"; \\(Get-Item \"$dir\\\\focus_mask_1024.png\"\\).Length; $p = Start-Process -FilePath python -ArgumentList \"-m\",\"http.server\",\"8765\",\"--bind\",\"127.0.0.1\",\"--directory\",\"`\"$dir`\"\" -PassThru -WindowStyle Hidden; Start-Sleep -Seconds 2; \"server pid $\\($p.Id\\)\"; \\(Invoke-WebRequest -Uri \"http://127.0.0.1:8765/focus_mask_1024.png\" -UseBasicParsing\\).RawContentLength)",
       "PowerShell(Stop-Process -Id 16276 -Force -Confirm:$false)",
       "PowerShell(Get-NetTCPConnection -LocalPort 34872 -ErrorAction SilentlyContinue)",
-      "mcp__Roblox_Studio__character_navigation"
+      "mcp__Roblox_Studio__character_navigation",
+      "PowerShell(Get-Process | Where-Object { $_.ProcessName -match 'rojo' } | Select-Object Id, ProcessName, StartTime)",
+      "PowerShell(Get-CimInstance Win32_Process -Filter \"Name = 'rojo.exe'\")",
+      "PowerShell(try { \\(Invoke-WebRequest -Uri \"http://localhost:34872/api/rojo\" -UseBasicParsing -TimeoutSec 3\\).Content } catch { \"no server on 34872: $\\($_.Exception.Message\\)\" })",
+      "PowerShell($name = \\(Get-Content default.project.json -Raw | ConvertFrom-Json\\).name; \"project name: $name\"; foreach \\($port in 34872..34876\\) { try { $b = \\(Invoke-WebRequest -Uri \"http://localhost:$port/api/rojo\" -UseBasicParsing -TimeoutSec 2\\).Content; $s = [System.Text.Encoding]::ASCII.GetString\\($b\\) -replace '[^\\\\x20-\\\\x7E]', '.'; \"port $port -> $s\" } catch { \"port $port -> none\" } })",
+      "PowerShell(try { $b = \\(Invoke-WebRequest -Uri \"http://localhost:34872/api/rojo\" -UseBasicParsing -TimeoutSec 5\\).Content; [System.Text.Encoding]::ASCII.GetString\\($b\\) -replace '[^\\\\x20-\\\\x7E]', '.' } catch { \"none: $\\($_.Exception.Message\\)\" })"
     ]
   }
 }

@@ -4,7 +4,9 @@
 	Owns three things:
 	  1. RequestTreadmillUpgrade: validates ownership + level cap + Cash cost,
 	     increments PlayerData.TreadmillLevel (client reacts via the synced
-	     NumberValue - no response remote needed).
+	     NumberValue - no response remote needed). Also registers the next
+	     level's cost with AffordabilityService, which fires the "You can now
+	     upgrade your treadmill!" toast and drives the "!" over the sign.
 	  2. Proximity lock: when a plot owner's character overlaps their current
 	     TreadmillLevel model's own bounding box at the TreadmillCFrame
 	     marker, they're teleported on top and held there (position
@@ -45,6 +47,7 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Services
+local AffordabilityService = require(ServerScriptService.Server.Currency.AffordabilityService)
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
 local CurrencyService = require(ServerScriptService.Server.Currency.CurrencyService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
@@ -301,6 +304,19 @@ local function OnRequestUpgrade(player: Player)
 	
 	Notify.Send(player, "success", "Successfully upgraded your treadmill!")
 	DataManager.Set(player, "TreadmillLevel", nextLevel)
+	AffordabilityService.Refresh(player, "TreadmillUpgrade")
+end
+
+-- The next level's cost, for the "You can now upgrade your treadmill!" cue -
+-- nil at MAX_LEVEL so the "!" goes away for good.
+local function GetNextUpgrade(player: Player): (string?, number?)
+	local currentLevel = DataManager.Get(player, "TreadmillLevel") or 1
+	if currentLevel >= TreadmillConfig.MAX_LEVEL then
+		return nil
+	end
+	local nextLevel = currentLevel + 1
+	local levelConfig = TreadmillConfig.Levels[nextLevel]
+	return tostring(nextLevel), levelConfig and levelConfig.UpgradeCost
 end
 
 function TreadmillService.Start(Services)
@@ -322,6 +338,7 @@ function TreadmillService.Start(Services)
 	end)
 
 	Net:Connect(RemoteConfig.Treadmill.RequestUpgrade.Name, OnRequestUpgrade)
+	AffordabilityService.Register("TreadmillUpgrade", "You can now upgrade your treadmill!", GetNextUpgrade)
 
 	RunService.Heartbeat:Connect(Update)
 	task.spawn(function()

@@ -6,7 +6,9 @@
 	at this plot's BaseItemsSpawnCFrames markers, purely client-side - these
 	Instances only ever exist in the local player's own Instance tree, never
 	replicated or visible to anyone else. Wires the UpgradeTreadmillSign's
-	button to fire the upgrade remote, and swaps the treadmill model (with
+	button (its SurfaceGui lives on the sign's Anchor part) to fire the
+	upgrade remote, hangs the "you can afford this" "!" off that same Anchor
+	through AffordNoticeController, and swaps the treadmill model (with
 	pop-out/pop-in juice) whenever PlayerData.TreadmillLevel changes.
 ]]
 
@@ -16,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
+local AffordabilityConfig = require(ReplicatedStorage.Shared.Configs.AffordabilityConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig)
@@ -24,6 +27,9 @@ local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+
+--//Controllers
+local AffordNoticeController = require(script.Parent.Parent.UI.AffordNoticeController)
 
 local BaseModels = ReplicatedStorage.Shared.Assets.BaseModels
 
@@ -138,7 +144,8 @@ local function SpawnTreadmillSetup(plotFolder: Instance)
 	treadmillSign:PivotTo((markers:WaitForChild("UpgradeTreadmillSignCFrame") :: BasePart).CFrame)
 	treadmillSign.Parent = container
 
-	local frame = treadmillSign.GuiHolder.UpgradeTreadmillGui.Frame
+	local signAnchor = treadmillSign.Anchor :: BasePart
+	local frame = signAnchor.UpgradeTreadmillGui.Frame
 	local upgradeButton = frame.UpgradeButton :: TextButton
 	upgradeSignGui = {
 		Price = upgradeButton.UpgradePrice :: TextLabel,
@@ -147,6 +154,9 @@ local function SpawnTreadmillSetup(plotFolder: Instance)
 	upgradeButton.Activated:Connect(function()
 		Net:RemoteEvent(RemoteConfig.Treadmill.RequestUpgrade.Name):FireServer()
 	end)
+	-- Goes away with the sign (it's parented under the Anchor), so ClearSetup
+	-- needs nothing extra.
+	AffordNoticeController.Attach(signAnchor, { "TreadmillUpgrade" }, AffordabilityConfig.NOTICE_SIZE_PLOT_SIGN)
 
 	-- Treadmill model, initial placement (no pop animation on first spawn).
 	treadmillRestCFrame = (markers:WaitForChild("TreadmillCFrame") :: BasePart).CFrame

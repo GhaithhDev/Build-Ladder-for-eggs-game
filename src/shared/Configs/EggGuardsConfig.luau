@@ -85,4 +85,29 @@ EggGuardsConfig.KNOCKBACK_UPWARD_FORCE = 15
 -- unaffected.
 EggGuardsConfig.CATCH_COOLDOWN = 4
 
+-- Alert cue (client, GuardAlertController): a red Highlight over the rig plus
+-- the Shared/Assets/BillBoards/NoticeGui "!" billboard above its head,
+-- shown while the guard's replicated Mode is WakingUp or Chasing.
+EggGuardsConfig.ALERT_HIGHLIGHT_COLOR = Color3.fromRGB(255, 45, 45)
+EggGuardsConfig.ALERT_HIGHLIGHT_FILL_TRANSPARENCY = 0.6
+EggGuardsConfig.ALERT_HIGHLIGHT_OUTLINE_TRANSPARENCY = 0
+
+-- The "!" is sized per species from its bounding box - the guards span a ~10x
+-- range (Chicken ~4.6 studs overall, T-Rex ~48), so one fixed size either
+-- drowns the chicken or vanishes over the T-Rex. Side length in studs =
+-- ModelUtils.GetOverallSize(boundingBox) * SIZE_FACTOR, clamped to MIN/MAX.
+-- The factor keeps the Chicken at the template's authored 5x5; the clamp is
+-- what stops the T-Rex from wearing a 50-stud mark.
+EggGuardsConfig.ALERT_NOTICE_SIZE_FACTOR = 1.1
+EggGuardsConfig.ALERT_NOTICE_MIN_SIZE = 4
+EggGuardsConfig.ALERT_NOTICE_MAX_SIZE = 24
+
+-- Clearance between the top of the bounding box and the bottom edge of the
+-- "!", as a fraction of the mark's own side length so it stays proportional
+-- across that same size range.
+EggGuardsConfig.ALERT_NOTICE_GAP_FRACTION = 0.2
+
+-- Seconds the "!" takes to pop in (0 -> full size, Back easing) on each alert.
+EggGuardsConfig.ALERT_NOTICE_POP_TIME = 0.25
+
 return EggGuardsConfig
