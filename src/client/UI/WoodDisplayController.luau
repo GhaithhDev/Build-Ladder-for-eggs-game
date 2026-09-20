@@ -1,7 +1,7 @@
 --[[
 	WoodDisplayController
 
-	Writes "wood / capacity" into Main.Stats.Wood. The stat is drawn as two
+	Writes "wood / capacity" into HUD.Stats.Wood. The stat is drawn as two
 	stacked TextLabels - TextBackground (the dark back layer) and its Amount
 	child (the light front layer) - so both get the exact same string, or the
 	layers drift apart.
@@ -36,7 +36,7 @@ end
 
 function WoodDisplayController.Start()
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	local woodFrame = playerGui:WaitForChild("Main"):WaitForChild("Stats"):WaitForChild("Wood")
+	local woodFrame = playerGui:WaitForChild("HUD"):WaitForChild("Stats"):WaitForChild("Wood")
 	backgroundLabel = woodFrame:WaitForChild("TextBackground") :: TextLabel
 	amountLabel = backgroundLabel:WaitForChild("Amount") :: TextLabel
 

@@ -5,13 +5,13 @@
 	NumberValue per running event (name = event id, value = server-time it
 	ends at), and that folder is the only thing this watches:
 
-	  - each active event gets an icon in Main.Frames.ActiveEvents, cloned
+	  - each active event gets an icon in HUD.ActiveEvents, cloned
 	    from its Template with Assets.EventIcons.<Id> dropped in, a ticking
 	    countdown label and a hover tooltip carrying the event's name;
 	  - the event's own controller (<Id>EventController next to this one) is
 	    driven through StartEvent(eventData) / UpdateEvent(secondsLeft) /
 	    StopEvent(), the same lifecycle EventsService gives the server side;
-	  - Main.Frames.Night/Morning slides between its TopPosition and
+	  - HUD.Night/Morning slides between its TopPosition and
 	    DownPosition attributes so the event icons have room underneath it.
 ]]
 
@@ -75,10 +75,10 @@ end
 
 function EventsController.Start()
 	local activeEventsFolder = ReplicatedStorage:WaitForChild("ActiveEvents")
-	local frames = LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("Main"):WaitForChild("Frames")
-	local container = frames:WaitForChild("ActiveEvents")
+	local hud = LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("HUD")
+	local container = hud:WaitForChild("ActiveEvents")
 	local template = container:WaitForChild("Template") :: ImageButton
-	local nightMorningFrame = frames:WaitForChild("Night/Morning") :: Frame
+	local nightMorningFrame = hud:WaitForChild("Night/Morning") :: Frame
 	local eventIcons = ReplicatedStorage.Shared.Assets:WaitForChild("EventIcons")
 
 	-- Anything else laid out in Studio is a mockup of what this builds.

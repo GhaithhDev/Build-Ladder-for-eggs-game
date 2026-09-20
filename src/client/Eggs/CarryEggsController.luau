@@ -11,6 +11,7 @@ local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Controllers
 local DangerCornersController = require(script.Parent.Parent.UI.DangerCornersController)
+local TeleportController = require(script.Parent.Parent.UI.TeleportController)
 
 local localPlayer = Players.LocalPlayer
 
@@ -40,6 +41,7 @@ end
 local function SetCarrying(isCarrying: boolean)
 	dropButton.Visible = isCarrying
 	DangerCornersController.ToggleDangerCorners(isCarrying)
+	TeleportController.SetCarrying(isCarrying)
 end
 
 local function ListenToCharacter(character: Model)

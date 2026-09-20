@@ -70,6 +70,13 @@ return {
 		RequestUpgrade = { Name = "RequestBaseUpgrade", Type = "Event" }, -- Client to server
 	},
 
+	Teleport = {
+		-- Client to server (destination: a TeleportConfig.Destinations key). An
+		-- Event, not a Function - the server answers with the teleport itself or
+		-- a Notify toast, so there's nothing for the client to await.
+		Request = { Name = "RequestTeleport", Type = "Event" },
+	},
+
 	Shop = {
 		RequestGamePassPurchase = { Name = "RequestGamePassPurchase", Type = "Event" },
 		-- Function (not Event) so the client can await the answer before

@@ -250,7 +250,7 @@ function PlaytimeRewardsController.Start(Controllers)
 	progressFill = progressBar:WaitForChild("Fill")
 	progressLabel = progressBar:WaitForChild("Label")
 
-	icon = mainGui:WaitForChild("RightIcons"):WaitForChild("PlaytimeRewards"):WaitForChild("ImageButton")
+	icon = playerGui:WaitForChild("HUD"):WaitForChild("RightIcons"):WaitForChild("PlaytimeRewards"):WaitForChild("ImageButton")
 
 	Controllers.PopupController.Register(frame, closeButton, icon)
 

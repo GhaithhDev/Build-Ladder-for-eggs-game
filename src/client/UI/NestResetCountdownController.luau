@@ -30,8 +30,8 @@ local function UpdateBarrierTime(secondsLeft: number)
 end
 
 function NestResetCountdownController.Start()
-	local nightMorningFrame = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
-		:WaitForChild("Frames"):WaitForChild("Night/Morning")
+	local nightMorningFrame = localPlayer:WaitForChild("PlayerGui"):WaitForChild("HUD")
+		:WaitForChild("Night/Morning")
 
 	local label = nightMorningFrame:WaitForChild("TextLabel")
 

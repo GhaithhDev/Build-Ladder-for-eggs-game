@@ -94,7 +94,7 @@ end
 
 function ActiveBoostsController.Start()
 	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local container = playerGui:WaitForChild("Main"):WaitForChild("ActiveBoosts")
+	local container = playerGui:WaitForChild("HUD"):WaitForChild("ActiveBoosts")
 	local template = container:WaitForChild("BoostEntryTemplate")
 
 	for _, entry in ActiveBoostsConfig do

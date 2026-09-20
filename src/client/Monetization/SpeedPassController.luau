@@ -26,7 +26,7 @@ end
 
 function SpeedPassController.Start()
 	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local x2Speed = playerGui:WaitForChild("Main"):WaitForChild("LeftIcons"):WaitForChild("LeftIconsFrame"):WaitForChild("x2Speed")
+	local x2Speed = playerGui:WaitForChild("HUD"):WaitForChild("LeftIcons"):WaitForChild("LeftIconsFrame"):WaitForChild("x2Speed")
 
 	local button = x2Speed:WaitForChild("Button")
 	local tierLabel = x2Speed:WaitForChild("TierLabel")

@@ -6,7 +6,7 @@
 	Wood point bursts out around the tree that just broke (TreeController's
 	LastBreakPosition projected to the screen; screen centre if there isn't one), hops
 	up with a Back ease, then flies along a quadratic bezier - dropping fading ghost
-	copies of the icon as a trail - into Main.Stats.Wood, which pops (UIScale) and
+	copies of the icon as a trail - into HUD.Stats.Wood, which pops (UIScale) and
 	shakes (position jitter) every time one lands.
 
 	The counter ticks up per landing rather than jumping: WoodDisplayController shows
@@ -374,8 +374,8 @@ end
 
 function WoodCollect.Start()
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	local main = playerGui:WaitForChild("Main")
-	woodFrame = main:WaitForChild("Stats"):WaitForChild("Wood") :: Frame
+	local hud = playerGui:WaitForChild("HUD")
+	woodFrame = hud:WaitForChild("Stats"):WaitForChild("Wood") :: Frame
 	woodIcon = woodFrame:WaitForChild("WoodIcon") :: ImageLabel
 	amountLabel = woodFrame:WaitForChild("TextBackground"):WaitForChild("Amount") :: TextLabel
 	woodScale = EnsureUIScale(woodFrame)

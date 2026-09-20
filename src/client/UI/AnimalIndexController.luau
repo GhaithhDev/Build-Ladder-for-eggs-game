@@ -332,14 +332,14 @@ local function OnEquipBatPressed()
 	Net:Invoke(RemoteConfig.Bats.EquipBat.Name, if equipped then "" else area)
 end
 
-local function BuildUI(mainGui: Instance)
-	local mainFrames = mainGui:WaitForChild("Frames")
+local function BuildUI(playerGui: Instance)
+	local mainFrames = playerGui:WaitForChild("Main"):WaitForChild("Frames")
 	animalIndexFrame = mainFrames:WaitForChild("AnimalIndex") :: Frame
 
 	claimAllButton = animalIndexFrame:WaitForChild("Header"):WaitForChild("ClaimAll"):WaitForChild("TextButton") :: TextButton
 	claimAllButton.Activated:Connect(OnClaimAllPressed)
 
-	noticeImage = mainGui:WaitForChild("LeftIcons"):WaitForChild("LeftIconsFrame"):WaitForChild("Index"):WaitForChild("Notice") :: ImageLabel
+	noticeImage = playerGui:WaitForChild("HUD"):WaitForChild("LeftIcons"):WaitForChild("LeftIconsFrame"):WaitForChild("Index"):WaitForChild("Notice") :: ImageLabel
 
 	biomesList = animalIndexFrame:WaitForChild("Biomes"):WaitForChild("BiomesList"):WaitForChild("ScrollingFrame") :: ScrollingFrame
 	content = animalIndexFrame:WaitForChild("Content") :: ScrollingFrame
@@ -412,7 +412,7 @@ end
 
 function AnimalIndexController.Start()
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	BuildUI(playerGui:WaitForChild("Main"))
+	BuildUI(playerGui)
 
 	RefreshStatus()
 	OnUnclaimedChanged()

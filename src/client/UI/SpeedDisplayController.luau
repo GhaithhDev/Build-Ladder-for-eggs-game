@@ -17,7 +17,7 @@ end
 
 function SpeedDisplayController.Start()
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	amountLabel = playerGui:WaitForChild("Main"):WaitForChild("SpeedBackground"):WaitForChild("SpeedAmount") :: TextLabel
+	amountLabel = playerGui:WaitForChild("HUD"):WaitForChild("SpeedBackground"):WaitForChild("SpeedAmount") :: TextLabel
 
 	local playerData = localPlayer:WaitForChild("PlayerData")
 	local speedValue = playerData:WaitForChild("Speed") :: NumberValue
