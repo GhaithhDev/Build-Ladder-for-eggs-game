@@ -42,4 +42,34 @@ TreadmillConfig.MODEL_POP_OUT_HEIGHT = 4
 TreadmillConfig.MODEL_POP_OUT_TIME = 0.15
 TreadmillConfig.MODEL_POP_IN_TIME = 0.45
 
+-- Tap-to-boost while locked: Main.Frames.X2Treadmill pops in at a random spot
+-- near screen centre and swings left/right until pressed; a press doubles the
+-- per-tick Speed gain (and the run animation's speed) for DURATION, then the
+-- button comes back REAPPEAR_DELAY later somewhere else. The server enforces
+-- the reappear gap too (minus a small tolerance for latency) so a spammed
+-- remote can't hold the boost up permanently.
+TreadmillConfig.X2Boost = {
+	MULTIPLIER = 2,
+	DURATION = 5, -- seconds the boost lasts
+	REAPPEAR_DELAY = 2, -- seconds after a boost ends before the button shows again
+	FIRST_APPEAR_DELAY = 1, -- seconds after locking on before the first show
+	RETRY_DELAY = 1, -- if a press never turns into a boost (server rejected), re-show after this
+	SERVER_COOLDOWN_TOLERANCE = 0.25, -- seconds of slack the server gives the client's reappear timer
+
+	-- Synced through DataManager.SyncToClient into Player.PlayerData.<name>
+	ON_TREADMILL_VALUE = "OnTreadmill",
+	X2_ACTIVE_VALUE = "TreadmillX2Active",
+
+	-- Button placement: random offset (fraction of the screen) around the centre.
+	SPAWN_OFFSET = Vector2.new(0.2, 0.15),
+	POP_IN_TIME = 0.3, -- UIScale 0 -> 1, Back/Out
+	POP_OUT_TIME = 0.2, -- UIScale 1 -> 0, Back/In
+	ROTATION_ANGLE = 25, -- swings -angle <-> +angle
+	ROTATION_TIME = 0.6, -- one half-swing, Sine/InOut, repeating + reversing forever
+
+	HIGHLIGHT_COLOR = Color3.fromRGB(0, 170, 255),
+	HIGHLIGHT_FILL_TRANSPARENCY = 0.6,
+	HIGHLIGHT_OUTLINE_TRANSPARENCY = 0,
+}
+
 return TreadmillConfig

@@ -48,11 +48,15 @@ AxesConfig.DEFAULT_AXE = "Wooden"
 --
 -- Image is one shared placeholder (the shop's axe icon) until each axe gets its own art.
 AxesConfig.Items = {
-	Wooden = { Name = "Wooden Axe", Damage = 10, Cooldown = 0.5, CashCost = 0, Image = "rbxassetid://124858555379823", Rarity = "Common", Order = 1 },
-	Stone = { Name = "Stone Axe", Damage = 20, Cooldown = 0.45, CashCost = 25_000, Image = "rbxassetid://124858555379823", Rarity = "UnCommon", Order = 2 },
-	Iron = { Name = "Iron Axe", Damage = 35, Cooldown = 0.4, CashCost = 250_000, Image = "rbxassetid://124858555379823", Rarity = "Rare", Order = 3 },
-	Gold = { Name = "Golden Axe", Damage = 50, Cooldown = 0.35, CashCost = 2_500_000, Image = "rbxassetid://124858555379823", Rarity = "Epic", Order = 4 },
-	Diamond = { Name = "Diamond Axe", Damage = 100, Cooldown = 0.3, CashCost = 25_000_000, Image = "rbxassetid://124858555379823", Rarity = "Legendary", Order = 5 },
+	Wooden = { Name = "Wooden Axe", Damage = 10, Cooldown = 0.65, CashCost = 0, Image = "rbxassetid://124858555379823", Rarity = "Common", Order = 1 },
+	Stone = { Name = "Stone Axe", Damage = 20, Cooldown = 0.6, CashCost = 25_000, Image = "rbxassetid://124858555379823", Rarity = "UnCommon", Order = 2 },
+	Copper = { Name = "Copper Axe", Damage = 35, Cooldown = 0.55, CashCost = 250_000, Image = "rbxassetid://124858555379823", Rarity = "Rare", Order = 3 },
+	["Copper Battle"] = { Name = "Copper Battle Axe", Damage = 50, Cooldown = 0.5, CashCost = 2_500_000, Image = "rbxassetid://124858555379823", Rarity = "Epic", Order = 4 },
+	["Gold Battle"] = { Name = "Gold Battle Axe", Damage = 75, Cooldown = 0.45, CashCost = 25_000_000, Image = "rbxassetid://124858555379823", Rarity = "Legendary", Order = 5 },
+	["Emerald Battle"] = { Name = "Emerald Battle Axe", Damage = 100, Cooldown = 0.4, CashCost = 25_000_000, Image = "rbxassetid://124858555379823", Rarity = "Legendary", Order = 6 },
+	["Diamond Battle"] = { Name = "Diamond Battle Axe", Damage = 125, Cooldown = 0.35, CashCost = 25_000_000, Image = "rbxassetid://124858555379823", Rarity = "Mythic", Order = 7 },
+	["Amethyst Battle"] = { Name = "Amethyst Battle Axe", Damage = 150, Cooldown = 0.3, CashCost = 25_000_000, Image = "rbxassetid://124858555379823", Rarity = "Cosmic", Order = 8 },
+	["Lava Battle"] = { Name = "Lava Battle Axe", Damage = 200, Cooldown = 0.25, CashCost = 25_000_000, Image = "rbxassetid://124858555379823", Rarity = "Secret", Order = 9 },
 } :: { [string]: Item }
 
 -- Returns DEFAULT_AXE for "" (nothing equipped) or an unknown id.

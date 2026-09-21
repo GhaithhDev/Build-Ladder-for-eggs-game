@@ -15,7 +15,7 @@ TeleportConfig.MARKER_FOLDER_PATH = { "Functional", "PlayerTeleport" }
 -- Seconds between accepted requests per player. Rejected requests inside the
 -- window are dropped silently - it only exists to stop a mashed button
 -- re-pivoting the character every frame.
-TeleportConfig.COOLDOWN = 1
+TeleportConfig.COOLDOWN = .2
 
 -- The floor raycast starts FLOOR_RAY_UP studs above the marker and casts
 -- FLOOR_RAY_DOWN studs down. Markers sit at ground level; the base pivot sits

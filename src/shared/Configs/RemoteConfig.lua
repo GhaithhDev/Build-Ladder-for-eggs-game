@@ -20,6 +20,7 @@ return {
 		PlayAnimation = { Name = "PlayAnimation", Type = "Event" },
 		StopAnimation = { Name = "StopAnimation", Type = "Event" },
 		ResumeAnimation = { Name = "ResumeAnimation", Type = "Event" },
+		AdjustAnimationSpeed = { Name = "AdjustAnimationSpeed", Type = "Event" }, -- Server to all clients (character, animationName, speed)
 	},
 
 	UIEffects = {
@@ -64,6 +65,7 @@ return {
 
 	Treadmill = {
 		RequestUpgrade = { Name = "RequestTreadmillUpgrade", Type = "Event" }, -- Client to server
+		RequestX2Boost = { Name = "RequestTreadmillX2Boost", Type = "Event" }, -- Client to server; answered via PlayerData.TreadmillX2Active
 	},
 
 	Base = {
