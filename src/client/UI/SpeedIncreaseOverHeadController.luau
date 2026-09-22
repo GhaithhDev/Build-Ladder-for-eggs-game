@@ -9,26 +9,55 @@ local ModelUtils = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild
 local PartUtils = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("PartUtils"))
 local NumberFormat = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("NumberFormat"))
 
+--//Configs
+local TreadmillConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Configs"):WaitForChild("TreadmillConfig"))
+
+--//Controllers
+local TreadmillController = require(script.Parent.Parent.Plot.TreadmillController)
+
 --//CONSTS
 local MOVE_AMOUNT = 6
 local ANIMATION_DURATION = 3
+local TREADMILL_HEIGHT_OFFSET = .5 -- studs above the treadmill model's top the popup starts at
+local TREADMILL_SIDE_SPREAD = 1 -- max sideways drift (along the treadmill's right axis) per unit of rise
 
 --//Cache
 local SpeedIncreaseGuiTemplate = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")
     :WaitForChild("BillBoards"):WaitForChild("SpeedIncreaseGui")
 local localPlayer = Players.LocalPlayer
+local random = Random.new()
+
+local onTreadmill: BoolValue
 
 local SpeedIncreaseOverHeadController = {}
 
-local function RunSpeedIncreaseAnimation(amount: number)
+-- While locked on the treadmill the popup hangs off the treadmill model rather
+-- than the character: the run cycle bobs the character's bounding box, and
+-- drifting in the treadmill's own axes keeps it from flying toward or away
+-- from the camera. Anything else (UFO, rewards...) still pops over the head.
+local function GetSpawnOriginAndDirection(): (Vector3?, Vector3)
+    local treadmill = onTreadmill.Value and TreadmillController.GetTreadmillModel()
+    if treadmill then
+        local origin = ModelUtils.GetModelTop(treadmill) + Vector3.yAxis * TREADMILL_HEIGHT_OFFSET
+        local sideways = treadmill:GetPivot().RightVector * random:NextNumber(-TREADMILL_SIDE_SPREAD, TREADMILL_SIDE_SPREAD)
+        return origin, (sideways + Vector3.yAxis).Unit
+    end
+
     local character = localPlayer.Character
     if not character or not character.PrimaryPart then
+        return nil, Vector3.yAxis
+    end
+    return ModelUtils.GetModelTop(character), Vector3.new(math.random(-1,1),1,math.random(-1,1)).Unit
+end
+
+local function RunSpeedIncreaseAnimation(amount: number)
+    local topPosition, movingDirection = GetSpawnOriginAndDirection()
+    if not topPosition then
         return
     end
 
     local trove = Trove.new()
 
-    local topPosition = ModelUtils.GetModelTop(character)
     local newPart = PartUtils.createInvisiblePart()
     trove:Add(newPart)
     newPart.Position = topPosition
@@ -42,7 +71,6 @@ local function RunSpeedIncreaseAnimation(amount: number)
     local tweenInfo = TweenInfo.new(ANIMATION_DURATION, Enum.EasingStyle.Linear, Enum.EasingDirection.In)
 
     --movingAnimation
-    local movingDirection = Vector3.new(math.random(-1,1),1,math.random(-1,1)).Unit
     TweenService:Create(
         newPart,
         tweenInfo,
@@ -62,6 +90,7 @@ end
 function SpeedIncreaseOverHeadController.Start()
     local playerData = localPlayer:WaitForChild("PlayerData")
     local speedValue = playerData:WaitForChild("Speed") :: NumberValue
+    onTreadmill = playerData:WaitForChild(TreadmillConfig.X2Boost.ON_TREADMILL_VALUE) :: BoolValue
 
     -- Seeded before connecting so the initial data sync's value doesn't read as a gain.
     local lastSpeed = speedValue.Value

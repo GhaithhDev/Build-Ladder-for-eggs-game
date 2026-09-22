@@ -11,5 +11,7 @@ return {
 
 	TELEPORT_BUFFER = 15, -- studs pushed past the border into the Bases zone
 
-	NIGHT_GROWTH_MULTIPLIER = 30,
+	-- x8 over the 10s night = +70s of growth: a boost, not an instant finish
+	-- (x30 added 290s, more than every egg's whole GrowTime).
+	NIGHT_GROWTH_MULTIPLIER = 8,
 }

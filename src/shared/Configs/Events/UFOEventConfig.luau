@@ -20,23 +20,17 @@ UFOEventConfig.TotalSequenceDuration = UFOEventConfig.CharacterMovingUpDuration
 
 -- Humanoid.WalkSpeed -> Speed stat granted per abduction. GetSpeedReward
 -- linearly interpolates between consecutive breakpoints and clamps outside
--- the table's range.
+-- the table's range. Keyed on WalkSpeedConfig's per-area breakpoints: one
+-- abduction is ~1% of the Speed the NEXT area needs, so a whole event is a
+-- solid boost at any stage without skipping one.
 UFOEventConfig.SpeedStatPerWalkSpeed = {
-	[10] = 1_000,
-	[20] = 30_000,
-	[30] = 75_000,
-	[40] = 150_000,
-	[50] = 275_000,
-	[60] = 450_000,
-	[70] = 650_000,
-	[80] = 800_000,
-	[90] = 920_000,
-	[100] = 1_000_000,
-	[110] = 1_150_000,
-	[120] = 1_350_000,
-	[130] = 1_600_000,
-	[140] = 1_900_000,
-	[150] = 2_250_000,
+	[50] = 400,
+	[74] = 4_000,
+	[108] = 50_000,
+	[146] = 400_000,
+	[185] = 1_500_000,
+	[218] = 10_000_000,
+	[252] = 100_000_000,
 }
 
 local sortedBreakpoints = {}

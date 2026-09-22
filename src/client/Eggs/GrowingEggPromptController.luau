@@ -41,6 +41,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local ProximityPromptsUtils = require(ReplicatedStorage.Shared.Packages.ProximityPromptsUtils)
 
 local GrowingEggPromptController = {}
 
@@ -144,7 +145,7 @@ local function CreatePrompt(eggModel: Model, eggId: string, kind: PromptKind)
 	attachment.Position = primaryPart.CFrame:PointToObjectSpace(boundingCFrame.Position)
 	attachment.Parent = primaryPart
 
-	local prompt = Instance.new("ProximityPrompt")
+	local prompt = ProximityPromptsUtils.Create()
 	prompt.Name = spec.name
 	prompt.ActionText = spec.actionText
 	prompt.ObjectText = eggModel.Name

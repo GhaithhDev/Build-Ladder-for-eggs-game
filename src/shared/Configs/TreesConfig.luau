@@ -38,12 +38,14 @@ TreesConfig.HideSpawnParts = true
 
 -- Per level: total Health (one axe hit takes Axe.Damage off it) and the Wood the
 -- server grants when it's chopped all the way down. Keys are the level folder
--- names, shared by the spawn-location folders and the asset folders.
+-- names, shared by the spawn-location folders and the asset folders. Wood per
+-- Health rises with level (0.10 -> 0.14), so bigger trees - and the better axe
+-- that makes them quick - are worth it; a Level4 fills most late capacities.
 TreesConfig.Levels = {
 	Level1 = { Health = 100, Wood = 10 },
-	Level2 = { Health = 200, Wood = 20 },
-	Level3 = { Health = 350, Wood = 30 },
-	Level4 = { Health = 500, Wood = 40 },
+	Level2 = { Health = 250, Wood = 30 },
+	Level3 = { Health = 600, Wood = 80 },
+	Level4 = { Health = 1400, Wood = 200 },
 }
 
 -- Seconds a fully broken tree stays gone before it grows back (only while its

@@ -18,6 +18,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 local LocalPlayer = Players.LocalPlayer
 
 local ICON_IMAGE = "rbxassetid://106702715360422"
@@ -138,7 +139,8 @@ local function applyStatus()
 			styleCard(card, true, false, "CLAIM")
 			if not notifiedReady[tierIndex] and notificationController then
 				notifiedReady[tierIndex] = true
-				local _, label = PlaytimeRewardsConfig.GetDisplay(tier.Reward)
+				local progress = PlayerProgress.Read(LocalPlayer:WaitForChild("PlayerData"))
+				local _, label = PlaytimeRewardsConfig.GetDisplay(PlaytimeRewardsConfig.Resolve(tier.Reward, progress))
 				notificationController.Show("success", `Playtime reward ready: {label}!`)
 			end
 		elseif state == "claimed" then
@@ -186,9 +188,11 @@ local function onClaimPressed(tierIndex: number)
 	refreshStatus()
 end
 
-local function fillCard(card: Frame, tierIndex: number)
+-- Scaled rewards (CashMinutes, AreaEgg, ...) show what they'd pay right now,
+-- so cards are refilled whenever the published PlayerProgress changes.
+local function fillCard(card: Frame, tierIndex: number, progress: PlayerProgress.Progress)
 	local tier = PlaytimeRewardsConfig.Tiers[tierIndex]
-	local image, label = PlaytimeRewardsConfig.GetDisplay(tier.Reward)
+	local image, label = PlaytimeRewardsConfig.GetDisplay(PlaytimeRewardsConfig.Resolve(tier.Reward, progress))
 	card.ItemImage.Image = image
 	card.ItemName.Text = label
 	card.TimePill.TimeLabel.Text = `{tier.Minutes} MIN`
@@ -255,8 +259,16 @@ function PlaytimeRewardsController.Start(Controllers)
 	Controllers.PopupController.Register(frame, closeButton, icon)
 
 	collectCards(frame:WaitForChild("Rewards"))
+	local playerData = LocalPlayer:WaitForChild("PlayerData")
+	local function fillCards()
+		local progress = PlayerProgress.Read(playerData)
+		for tierIndex, card in cards do
+			fillCard(card, tierIndex, progress)
+		end
+	end
+	fillCards()
+	PlayerProgress.OnChanged(playerData, fillCards)
 	for tierIndex, card in cards do
-		fillCard(card, tierIndex)
 		card.Claim.ClaimButton.Activated:Connect(function()
 			onClaimPressed(tierIndex)
 		end)
@@ -266,7 +278,6 @@ function PlaytimeRewardsController.Start(Controllers)
 	-- The server pushes this once the profile is loaded (and again when the
 	-- Studio debug offset changes), so waiting on it guarantees GetStatus
 	-- won't return nil.
-	local playerData = LocalPlayer:WaitForChild("PlayerData")
 	playerData:WaitForChild(STARTED_AT_KEY).Changed:Connect(refreshStatus)
 
 	refreshStatus()

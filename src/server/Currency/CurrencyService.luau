@@ -93,19 +93,27 @@ local function InitPlayerCash(player: Player)
 	SyncCash(player, BigNumber.FromAny(DataManager.Get(player, "Cash")))
 end
 
+-- Cash/s the player's placed base animals pay - what Tick adds every second,
+-- and what progress-scaled rewards and packs are sized from (PlayerProgress).
+-- 0 before the profile loads.
+function CurrencyService.GetIncomePerSecond(player: Player): number
+	local baseAnimals = DataManager.Get(player, "BaseAnimals")
+	if not baseAnimals then
+		return 0
+	end
+
+	-- Same function that writes each animal's MoneyPerSecond attribute, so
+	-- the client's popups always add up to exactly what's paid here.
+	local perSecond = 0
+	for _, data in baseAnimals do
+		perSecond += AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale)
+	end
+	return perSecond
+end
+
 local function Tick()
 	for _, player in Players:GetPlayers() do
-		local baseAnimals = DataManager.Get(player, "BaseAnimals")
-		if not baseAnimals then
-			continue
-		end
-
-		-- Same function that writes each animal's MoneyPerSecond attribute, so
-		-- the client's popups always add up to exactly what's paid here.
-		local perSecond = 0
-		for _, data in baseAnimals do
-			perSecond += AnimalsService.GetAnimalMoneyPerSecond(player, data.AnimalName, data.Scale)
-		end
+		local perSecond = CurrencyService.GetIncomePerSecond(player)
 		if perSecond <= 0 then
 			continue
 		end

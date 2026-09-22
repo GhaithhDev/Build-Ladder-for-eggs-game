@@ -19,6 +19,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local TopBarPlusIcon: any = require(ReplicatedStorage.Shared.Packages.topbarplus)
+local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -123,13 +124,15 @@ local function onClaimPressed(day: number, confettiController)
 	refreshStatus()
 end
 
-local function fillCard(card: Frame, day: number)
+-- Scaled rewards (CashMinutes, AreaEgg, ...) show what they'd pay right now,
+-- so cards are refilled whenever the published PlayerProgress changes.
+local function fillCard(card: Frame, day: number, progress: PlayerProgress.Progress)
 	local reward = DailyRewardsConfig.Rewards[day]
 	if not reward then
 		card.Visible = false
 		return
 	end
-	local image, label = DailyRewardsConfig.GetDisplay(reward)
+	local image, label = DailyRewardsConfig.GetDisplay(DailyRewardsConfig.Resolve(reward, progress))
 	card.ItemImage.Image = image
 	card.ItemName.Text = label
 	card.DayLabel.Text = `DAY {day}`
@@ -217,8 +220,16 @@ function DailyRewardsController.Start(Controllers)
 	cards[day7:GetAttribute("Day") or 7] = day7
 
 	local confettiController = Controllers and Controllers.ConfettiController
+	local playerData = LocalPlayer:WaitForChild("PlayerData")
+	local function fillCards()
+		local progress = PlayerProgress.Read(playerData)
+		for day, card in cards do
+			fillCard(card, day, progress)
+		end
+	end
+	fillCards()
+	PlayerProgress.OnChanged(playerData, fillCards)
 	for day, card in cards do
-		fillCard(card, day)
 		card.Claim.ClaimButton.Activated:Connect(function()
 			onClaimPressed(day, confettiController)
 		end)
@@ -228,7 +239,6 @@ function DailyRewardsController.Start(Controllers)
 	-- The server is the only writer of these two fields, so re-deriving state
 	-- whenever they replicate keeps the cards current before the frame is ever
 	-- opened - nothing has to be fetched on open.
-	local playerData = LocalPlayer:WaitForChild("PlayerData")
 	for _, key in { "DailyRewardStreak", "DailyRewardLastClaimAt" } do
 		playerData:WaitForChild(key).Changed:Connect(refreshStatus)
 	end

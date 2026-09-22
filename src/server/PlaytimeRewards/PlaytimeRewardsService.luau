@@ -15,8 +15,6 @@ local Workspace = game:GetService("Workspace")
 
 --//Configs
 local PlaytimeRewardsConfig = require(ReplicatedStorage.Shared.Configs.PlaytimeRewardsConfig)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
-local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
@@ -25,9 +23,7 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
-local CurrencyService
-local TreadmillService
-local InventoryService
+local RewardsService
 
 local STARTED_AT_KEY = "PlaytimeSessionStartedAt"
 -- Studio only: subtracts seconds from the session start so tiers can be
@@ -74,30 +70,6 @@ local function getStatus(player: Player)
 	}
 end
 
-local function isRewardValid(reward): boolean
-	if reward.Type == "Cash" or reward.Type == "Speed" then
-		return type(reward.Amount) == "number" and reward.Amount > 0
-	elseif reward.Type == "Egg" then
-		return reward.Name ~= nil and EggsConfig.Eggs[reward.Name] ~= nil
-	elseif reward.Type == "Pet" then
-		return reward.Name ~= nil and AnimalsConfig.Pets[reward.Name] ~= nil
-	end
-	return false
-end
-
-local function grantReward(player: Player, reward)
-	if reward.Type == "Cash" then
-		CurrencyService.Add(player, reward.Amount)
-	elseif reward.Type == "Speed" then
-		DataManager.Add(player, "Speed", reward.Amount)
-		TreadmillService.ApplySpeed(player)
-	elseif reward.Type == "Egg" then
-		InventoryService.GrantEgg(player, reward.Name, reward.Scale or EggsConfig.RollGlobalScalePercent())
-	elseif reward.Type == "Pet" then
-		InventoryService.GrantAnimal(player, reward.Name, reward.Scale or EggsConfig.RollGlobalScalePercent())
-	end
-end
-
 local function claim(player: Player, tierIndex: any): boolean
 	tierIndex = tonumber(tierIndex)
 	if not tierIndex or tierIndex % 1 ~= 0 then
@@ -120,7 +92,7 @@ local function claim(player: Player, tierIndex: any): boolean
 		Notify.Send(player, "error", "That reward isn't ready yet!")
 		return false
 	end
-	if not isRewardValid(tier.Reward) then
+	if not RewardsService.IsValid(tier.Reward) then
 		warn(`PlaytimeRewardsService: Tiers[{tierIndex}] has an invalid reward - fix PlaytimeRewardsConfig`)
 		Notify.Send(player, "error", "That reward isn't available yet!")
 		return false
@@ -128,9 +100,8 @@ local function claim(player: Player, tierIndex: any): boolean
 
 	-- Marked before granting so a yielding grant can't be claimed twice.
 	playerClaims[tierIndex] = true
-	grantReward(player, tier.Reward)
+	local label = RewardsService.Grant(player, tier.Reward)
 
-	local _, label = PlaytimeRewardsConfig.GetDisplay(tier.Reward)
 	Notify.Send(player, "success", `{tier.Minutes} min reward claimed: {label}!`)
 	Net:RemoteEvent(RemoteConfig.Notifications.Confetti.Name):FireClient(player)
 	return true
@@ -162,9 +133,7 @@ local function setupPlayer(player: Player)
 end
 
 function PlaytimeRewardsService.Start(Services)
-	CurrencyService = Services.CurrencyService
-	TreadmillService = Services.TreadmillService
-	InventoryService = Services.InventoryService
+	RewardsService = Services.RewardsService
 
 	for _, player in Players:GetPlayers() do
 		task.spawn(setupPlayer, player)

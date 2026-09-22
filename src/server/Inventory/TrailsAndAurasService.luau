@@ -34,6 +34,7 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local AffordabilityService = require(ServerScriptService.Server.Currency.AffordabilityService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
+local PainPointOffersService = require(ServerScriptService.Server.Monetization.PainPointOffersService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local TRAIL_ASSETS = ReplicatedStorage.Shared.Assets.Trails
@@ -138,6 +139,7 @@ local function onBuyWithCash(player: Player, category: string, itemId: string)
 	-- would be comparing/adding to a table.
 	if not CurrencyService.TrySpend(player, BigNumber.New(item.CashCost)) then
 		Notify.Send(player, "error", `You need ${NumberFormat.Format(item.CashCost)} to buy {item.Name}!`)
+		PainPointOffersService.OfferCash(player, item.CashCost)
 		return
 	end
 

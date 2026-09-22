@@ -32,6 +32,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local AffordabilityService = require(ServerScriptService.Server.Currency.AffordabilityService)
 local CurrencyService = require(ServerScriptService.Server.Currency.CurrencyService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local PainPointOffersService = require(ServerScriptService.Server.Monetization.PainPointOffersService)
 local PlotAssignment = require(ServerScriptService.Server.Plot.PlotAssignment)
 
 local PlotUpgradeService = {}
@@ -62,6 +63,7 @@ local function OnRequestUpgrade(player: Player)
 
 	if not CurrencyService.TrySpend(player, BigNumber.New(levelConfig.UpgradeCost)) then
 		Notify.Send(player, "error", "Not Enough Money")
+		PainPointOffersService.OfferCash(player, levelConfig.UpgradeCost)
 		return
 	end
 

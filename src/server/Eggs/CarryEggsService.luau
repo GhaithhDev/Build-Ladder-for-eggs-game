@@ -22,12 +22,25 @@ local Manager = require(ServerScriptService.Server.Data.Manager)
 --//Eggs Services
 local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
+local TreadmillService = require(ServerScriptService.Server.Plot.TreadmillService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local SpawnedEggsFolder = workspace.Functional.Spawns.Eggs
 
 local caryringTroves = {}
 local CarryEggsService = {}
+
+-- An egg in hand scales its carrier's WalkSpeed by the area it came from
+-- (CarrySpeedConfig), and TreadmillService owns that number - so every place
+-- below that starts or ends a carry has to ask it to recompute, after
+-- AreaEggsService.CarriedEggs has been updated (that's what it reads). NPC
+-- rigs carry eggs too but have no player and no Speed stat, so they're skipped.
+local function RefreshCarrySpeed(rig: Model)
+	local player = Players:GetPlayerFromCharacter(rig)
+	if player then
+		TreadmillService.ApplySpeed(player)
+	end
+end
 
 local function clearCarryTrove(rig)
 	if caryringTroves[rig] then
@@ -78,6 +91,9 @@ local function DropEgg(rig: Model, egg: Model?): string?
 	AreaEggsService.CarriedEggs[rig] = nil
 	clearCarryTrove(rig)
 	AnimationService.Stop(rig, "Carry")
+	-- Back to full speed before anything else - a guard catch force-drops and
+	-- *then* ragdolls, so the stun has to snapshot the unburdened speed.
+	RefreshCarrySpeed(rig)
 
 	local eggName = egg:GetAttribute("EggName") or egg.Name
 	local eggScale = egg:GetAttribute("EggScale") or 1
@@ -111,6 +127,7 @@ function CarryEggsService.ClaimCarriedEgg(rig: Model): Model?
 	AreaEggsService.CarriedEggs[rig] = nil
 	clearCarryTrove(rig)
 	AnimationService.Stop(rig, "Carry")
+	RefreshCarrySpeed(rig)
 
 	return egg
 end
@@ -188,6 +205,7 @@ function CarryEggsService.CarryEgg(rig: Model, egg: Model, isNPC: boolean?)
 	egg.Parent = rig
 
 	AreaEggsService.CarriedEggs[rig] = egg
+	RefreshCarrySpeed(rig)
 	AnimationService.Play(rig, "Carry", true, Enum.AnimationPriority.Action)
 
 	clearCarryTrove(rig)

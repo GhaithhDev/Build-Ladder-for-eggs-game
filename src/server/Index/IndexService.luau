@@ -25,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 --//Configs
+local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local IndexConfig = require(ReplicatedStorage.Shared.Configs.IndexConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
@@ -85,6 +86,21 @@ function IndexService.IsBiomeComplete(player: Player, area: string): boolean
 		end
 	end
 	return true
+end
+
+-- Exported: the furthest EggsConfig.AreaOrder area the player has discovered
+-- at least one animal from - "how far they've got", which AreaEgg / AreaPet
+-- rewards roll from (PlayerProgress). The first area before any discovery.
+function IndexService.GetBestArea(player: Player): string
+	for index = #EggsConfig.AreaOrder, 1, -1 do
+		local area = EggsConfig.AreaOrder[index]
+		for _, animalName in IndexConfig.GetAnimalsForArea(area) do
+			if DataManager.Owns(player, DISCOVERED_CATEGORY, animalName) then
+				return area
+			end
+		end
+	end
+	return EggsConfig.AreaOrder[1]
 end
 
 -- Exported: the one way an animal gets marked discovered (InventoryService.

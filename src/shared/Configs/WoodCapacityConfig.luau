@@ -14,14 +14,20 @@
 local WoodCapacityConfig = {}
 
 WoodCapacityConfig.BaseCapacity = 10 -- starting capacity; must match Data/Template.lua's WoodCapacity
-WoodCapacityConfig.MaxCapacity = 100 -- hard cap on WoodCapacity; placeholder, not final balance
+-- Hard cap on WoodCapacity. Climbing every wall to AncientLands takes ~138 Wood
+-- (131 tile rows plus the odd seam double-build), so 150 leaves a little slack.
+WoodCapacityConfig.MaxCapacity = 150
 WoodCapacityConfig.CapacityPerUpgrade = 1 -- Wood capacity gained per purchase
 
--- Exponential curve: the first +1 costs BaseUpgradeCost, every later one costs
--- UpgradeCostGrowth times the previous. Tunable placeholders, not final balance
--- (10 -> 100 at 1.15x ends around $128M, in line with BaseUpgradesConfig's top end).
-WoodCapacityConfig.BaseUpgradeCost = 500
-WoodCapacityConfig.UpgradeCostGrowth = 1.15
+-- Power curve: the +1 bought at capacity c costs
+-- UpgradeCostScale * (c / BaseCapacity) ^ UpgradeCostExponent + UpgradeCostFlat.
+-- Unlike a fixed-ratio exponential it grows fastest early and flattens late,
+-- which tracks the per-area income jumps: the Wood each area needs (15, 26, 39,
+-- 56, 78, 105, 138) costs about the same share of the previous area's income.
+-- 10 -> 11 is $11k, 56 -> 57 is ~$28M, 149 -> 150 is ~$5B.
+WoodCapacityConfig.UpgradeCostScale = 3000
+WoodCapacityConfig.UpgradeCostExponent = 5.3
+WoodCapacityConfig.UpgradeCostFlat = 8000
 
 ------------------------------------------------------------------------
 -- Numbers the client and the server have to agree on
@@ -37,8 +43,11 @@ function WoodCapacityConfig.UpgradeCost(capacity: number): number?
 	if WoodCapacityConfig.IsMaxed(capacity) then
 		return nil
 	end
-	local upgradesBought = math.max((capacity - WoodCapacityConfig.BaseCapacity) / WoodCapacityConfig.CapacityPerUpgrade, 0)
-	return math.floor(WoodCapacityConfig.BaseUpgradeCost * WoodCapacityConfig.UpgradeCostGrowth ^ upgradesBought)
+	local ratio = math.max(capacity, WoodCapacityConfig.BaseCapacity) / WoodCapacityConfig.BaseCapacity
+	return math.floor(
+		WoodCapacityConfig.UpgradeCostScale * ratio ^ WoodCapacityConfig.UpgradeCostExponent
+			+ WoodCapacityConfig.UpgradeCostFlat
+	)
 end
 
 return WoodCapacityConfig

@@ -166,6 +166,9 @@ return {
 		-- Client to server (no args): buy the next +1 WoodCapacity for Cash.
 		-- Cost comes from WoodCapacityConfig.UpgradeCost on both sides.
 		RequestCapacityUpgrade = { Name = "RequestWoodCapacityUpgrade", Type = "Event" },
+		-- Client to server (no args): prompts the WoodProduct dev product, unless
+		-- Wood is already at capacity (then a Notify toast instead).
+		RequestPurchase = { Name = "RequestWoodPurchase", Type = "Event" },
 	},
 
 	Axes = {

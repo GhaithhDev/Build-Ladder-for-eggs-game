@@ -6,6 +6,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.MonetizationConfig)
 local SpeedPassConfig = require(ReplicatedStorage.Shared.Configs.SpeedPassConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -31,8 +32,16 @@ function SpeedPassController.Start()
 	local button = x2Speed:WaitForChild("Button")
 	local tierLabel = x2Speed:WaitForChild("TierLabel")
 	local priceLabel = x2Speed:WaitForChild("PriceLabel")
+	local notice = x2Speed:WaitForChild("Notice")
+	local onTreadmill = LocalPlayer:WaitForChild("PlayerData"):WaitForChild(TreadmillConfig.X2Boost.ON_TREADMILL_VALUE) :: BoolValue
 
 	local currentNextTierProductId: number? = nil
+
+	-- Standing on the treadmill is when the pass pays off, so that's when the
+	-- icon calls for attention - never at MAX, with nothing left to sell.
+	local function updateNotice()
+		notice.Visible = onTreadmill.Value and currentNextTierProductId ~= nil
+	end
 
 	local function refresh()
 		local status = Net:Invoke(RemoteConfig.Shop.GetShopStatus.Name)
@@ -53,6 +62,7 @@ function SpeedPassController.Start()
 			currentNextTierProductId = nil
 			priceLabel.Visible = false
 		end
+		updateNotice()
 	end
 
 	button.Activated:Connect(function()
@@ -73,6 +83,8 @@ function SpeedPassController.Start()
 			refresh()
 		end
 	end)
+
+	onTreadmill.Changed:Connect(updateNotice)
 
 	refresh()
 end

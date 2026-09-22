@@ -40,6 +40,44 @@ local framesFolder: Instance
 -- standing in the same zone.
 local openedByProximity: { [Frame]: boolean } = {}
 
+-- The HUD.RightIcons folder a frame's toggle icon sits in, when it has one.
+-- Opening such a frame hides the whole icon group (the panel has its own close
+-- button), so the icons aren't left cluttering the screen next to it.
+local rightIconsFolders: { [Frame]: Instance } = {}
+
+-- Only one popup is open at a time (Open closes the previous), so one record of
+-- what we hid is enough. Keeping the icons we actually hid - rather than showing
+-- every child on restore - means an icon already hidden for its own reason stays
+-- hidden. It also guards a double-Open from overwriting the record with an empty
+-- list and stranding the icons hidden.
+local hiddenRightIcons: { GuiObject }? = nil
+
+local function hideRightIcons(folder: Instance?)
+	if not folder or hiddenRightIcons then
+		return
+	end
+
+	local hidden = {}
+	for _, child in folder:GetChildren() do
+		if child:IsA("GuiObject") and child.Visible then
+			child.Visible = false
+			table.insert(hidden, child)
+		end
+	end
+	hiddenRightIcons = hidden
+end
+
+local function showRightIcons()
+	if not hiddenRightIcons then
+		return
+	end
+
+	for _, icon in hiddenRightIcons do
+		icon.Visible = true
+	end
+	hiddenRightIcons = nil
+end
+
 local function ensureBlur()
 	if blur then
 		return
@@ -63,6 +101,10 @@ function PopupController.Open(frame: Frame)
 	if currentOpenFrame and currentOpenFrame ~= frame then
 		PopupController.Close(currentOpenFrame)
 	end
+
+	-- After the Close above, which restores them: switching straight from one
+	-- right-icon panel to another has to net out hidden.
+	hideRightIcons(rightIconsFolders[frame])
 
 	cancelTweens(frame)
 
@@ -99,6 +141,10 @@ function PopupController.Close(frame: Frame)
 	if not frame.Visible then
 		return
 	end
+
+	-- Restored as the close tween starts rather than on its Completed, so the
+	-- icons are back while the panel is still sliding away.
+	showRightIcons()
 
 	ensureBlur()
 	cancelTweens(frame)
@@ -171,6 +217,12 @@ local function registerPopup(
 	openCloseSignal: RBXScriptSignal?
 )
 	PopupController.restingPositions[frame] = frame.Position
+
+	-- Read off the already-resolved icon instead of waiting on PlayerGui.HUD:
+	-- the bootstrap runs every Init inline, so a yield here stalls every other
+	-- controller (the same reason HideHUDController resolves its HUD lazily).
+	-- A frame registered without an icon just never gets an entry.
+	rightIconsFolders[frame] = icon and icon:FindFirstAncestor("RightIcons")
 
 	if icon and not skipHover then
 		wireHover(icon)

@@ -13,8 +13,6 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 --//Configs
 local DailyRewardsConfig = require(ReplicatedStorage.Shared.Configs.DailyRewardsConfig)
-local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
-local AnimalsConfig = require(ReplicatedStorage.Shared.Configs.AnimalsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
@@ -24,9 +22,7 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
-local CurrencyService
-local TreadmillService
-local InventoryService
+local RewardsService
 
 local DailyRewardsService = {}
 
@@ -70,30 +66,6 @@ function DailyRewardsService.CanClaim(player: Player): boolean
 	return state ~= nil and state.CanClaim
 end
 
-local function isRewardValid(reward): boolean
-	if reward.Type == "Cash" or reward.Type == "Speed" then
-		return type(reward.Amount) == "number" and reward.Amount > 0
-	elseif reward.Type == "Egg" then
-		return reward.Name ~= nil and EggsConfig.Eggs[reward.Name] ~= nil
-	elseif reward.Type == "Pet" then
-		return reward.Name ~= nil and AnimalsConfig.Pets[reward.Name] ~= nil
-	end
-	return false
-end
-
-local function grantReward(player: Player, reward)
-	if reward.Type == "Cash" then
-		CurrencyService.Add(player, reward.Amount)
-	elseif reward.Type == "Speed" then
-		DataManager.Add(player, "Speed", reward.Amount)
-		TreadmillService.ApplySpeed(player)
-	elseif reward.Type == "Egg" then
-		InventoryService.GrantEgg(player, reward.Name, reward.Scale or EggsConfig.RollGlobalScalePercent())
-	elseif reward.Type == "Pet" then
-		InventoryService.GrantAnimal(player, reward.Name, reward.Scale or EggsConfig.RollGlobalScalePercent())
-	end
-end
-
 local function claim(player: Player, day: any): boolean
 	day = tonumber(day)
 	if not day or not DataManager.GetData(player) then
@@ -111,7 +83,7 @@ local function claim(player: Player, day: any): boolean
 	end
 
 	local reward = DailyRewardsConfig.Rewards[day]
-	if not reward or not isRewardValid(reward) then
+	if not reward or not RewardsService.IsValid(reward) then
 		warn(`DailyRewardsService: Rewards[{day}] is missing or invalid - fix DailyRewardsConfig`)
 		Notify.Send(player, "error", "That reward isn't available yet!")
 		return false
@@ -119,9 +91,8 @@ local function claim(player: Player, day: any): boolean
 
 	DataManager.Set(player, "DailyRewardStreak", state.ClaimedCount + 1)
 	DataManager.Set(player, "DailyRewardLastClaimAt", os.time())
-	grantReward(player, reward)
+	local label = RewardsService.Grant(player, reward)
 
-	local _, label = DailyRewardsConfig.GetDisplay(reward)
 	Notify.Send(player, "success", `Day {day} reward claimed: {label}!`)
 	Net:RemoteEvent(RemoteConfig.Notifications.Confetti.Name):FireClient(player)
 	TutorialService.CompleteSection(player, "DailyReward")
@@ -129,9 +100,7 @@ local function claim(player: Player, day: any): boolean
 end
 
 function DailyRewardsService.Start(Services)
-	CurrencyService = Services.CurrencyService
-	TreadmillService = Services.TreadmillService
-	InventoryService = Services.InventoryService
+	RewardsService = Services.RewardsService
 
 	Net:Handle(RemoteConfig.DailyRewards.GetStatus.Name, getStatus)
 	Net:Handle(RemoteConfig.DailyRewards.Claim.Name, claim)

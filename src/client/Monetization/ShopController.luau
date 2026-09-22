@@ -10,6 +10,7 @@ local SpeedBoostConfig = require(ReplicatedStorage.Shared.Configs.SpeedBoostConf
 local BoostPassesConfig = require(ReplicatedStorage.Shared.Configs.BoostPassesConfig)
 local PacksConfig = require(ReplicatedStorage.Shared.Configs.PacksConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -123,21 +124,29 @@ end
 
 -- PurchaseMoneyFrame and PurchaseSpeedFrame are structurally identical (down to
 -- both reusing the "MoneyPacks" folder name), so one function drives both.
--- PacksConfig is the source of truth for the amount: it's written into the tile
--- label here and granted server-side by PacksService, so the two can't drift.
+-- PacksConfig.GetAmount is the source of truth for the amount: packs scale with
+-- the player's income / treadmill rate, so the labels are redrawn from the
+-- published PlayerProgress whenever it changes, and PacksService grants the
+-- same figure - the two can't drift.
 local function wirePackSection(sectionFrame: Frame, entries, productIds, packType: string, prefix: string)
 	local packsFolder = sectionFrame:WaitForChild("MoneyPacks")
+	local playerData = LocalPlayer:WaitForChild("PlayerData")
+	local amountLabels: { [number]: TextLabel } = {}
 
-	for index, entry in entries do
+	local function refreshAmounts()
+		local progress = PlayerProgress.Read(playerData)
+		for index, amountLabel in amountLabels do
+			amountLabel.Text = `{prefix}{formatWithCommas(PacksConfig.GetAmount(packType, index, progress) or 0)}`
+		end
+	end
+
+	for index in entries do
 		local packFrame = packsFolder:FindFirstChild(tostring(index))
 		if not packFrame then
 			continue
 		end
 
-		local amountLabel = packFrame:FindFirstChildOfClass("TextLabel")
-		if amountLabel then
-			amountLabel.Text = `{prefix}{formatWithCommas(entry.Amount)}`
-		end
+		amountLabels[index] = packFrame:FindFirstChildOfClass("TextLabel")
 
 		local buyFrame = packFrame:FindFirstChild("Buy")
 		local buyButton = buyFrame and buyFrame:FindFirstChildOfClass("TextButton")
@@ -154,6 +163,9 @@ local function wirePackSection(sectionFrame: Frame, entries, productIds, packTyp
 			tryShowLivePrice(buyButton:FindFirstChildOfClass("TextLabel"), productId)
 		end
 	end
+
+	refreshAmounts()
+	PlayerProgress.OnChanged(playerData, refreshAmounts)
 end
 
 -- Unlike every other section, these tiles carry two TextLabels inside the same

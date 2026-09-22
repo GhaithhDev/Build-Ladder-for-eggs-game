@@ -53,11 +53,11 @@ return {
 	DevProducts = {
 
 		ServerBoost = {
-			3712826906, --2x
-			3712826931, --4x
-			3712826948, -- 6x
-			3712826967, --8x
-			3712826998, --10x
+			3714195730, --2x
+			3714195798, --4x
+			3714195837, -- 6x
+			3714195874, --8x
+			3714195904, --10x
 		},
 
 		SpeedBoost = {
@@ -82,5 +82,9 @@ return {
 		-- Freezes every egg guard server-wide for EggGuardsConfig.FREEZE_DURATION
 		-- (FreezeGuardsService). PLACEHOLDER - replace before shipping.
 		FreezeGuards = 3714083846,
+
+		-- Fills Wood up to WoodCapacity (WoodProductConfig.AmountFor,
+		-- WoodProductService). PLACEHOLDER - replace before shipping.
+		WoodProduct = 3714181955,
 	},
 }

@@ -16,7 +16,10 @@
 	  3. WalkSpeed: independent of standing on a treadmill, every character's
 	     Humanoid.WalkSpeed always reflects PlayerData.Speed via
 	     WalkSpeedConfig.ComputeWalkSpeed, applied on CharacterAdded and
-	     re-applied whenever Speed changes.
+	     re-applied whenever Speed changes - scaled down while they're escaping
+	     with an egg, by the egg's own area (CarrySpeedConfig). This service is
+	     the only writer of a player's WalkSpeed, so anything that changes what
+	     they're carrying calls ApplySpeed rather than touching the Humanoid.
 	  4. x2 boost: RequestX2Boost (fired by X2TreadmillController's tap button)
 	     doubles the per-tick gain for TreadmillConfig.X2Boost.DURATION and
 	     speeds up the run animation to match. Lock state and boost state are
@@ -39,6 +42,7 @@ local TrailsAndAurasService
 local AdminService
 local SpeedBoostService
 --//Configs
+local CarrySpeedConfig = require(ReplicatedStorage.Shared.Configs.CarrySpeedConfig)
 local PlotConfig = require(ReplicatedStorage.Shared.Configs.PlotConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig)
@@ -54,8 +58,15 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 --//Services
 local AffordabilityService = require(ServerScriptService.Server.Currency.AffordabilityService)
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
+-- The carried-egg registry, read straight off AreaEggsService rather than
+-- through CarryEggsService: that one requires this service (to ask for a
+-- WalkSpeed recompute the moment a carry starts or ends), so requiring it back
+-- would close a cycle. AreaEggsService owns the table either way.
+local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local CurrencyService = require(ServerScriptService.Server.Currency.CurrencyService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local KnockbackService = require(ServerScriptService.Server.Combat.KnockbackService)
+local PainPointOffersService = require(ServerScriptService.Server.Monetization.PainPointOffersService)
 local PlotBaseSpawner = require(ServerScriptService.Server.Plot.PlotBaseSpawner)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
@@ -109,14 +120,41 @@ end
 -- WalkSpeed
 ------------------------------------------------------------------------
 
+-- How much the egg they're escaping with slows them, by the area that egg came
+-- from (CarrySpeedConfig). 1 for empty hands, and for an egg whose area has no
+-- entry configured.
+local function GetCarrySpeedModifier(character: Model): number
+	local egg = AreaEggsService.CarriedEggs[character]
+	if not egg then
+		return 1
+	end
+	return CarrySpeedConfig.GetModifier(egg:GetAttribute("Area"))
+end
+
 local function ApplyWalkSpeed(player: Player)
 	if lockedPlayers[player] then
 		return -- the lock loop owns WalkSpeed (forced to 0) while locked
 	end
-	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.WalkSpeed = WalkSpeedConfig.ComputeWalkSpeed(DataManager.Get(player, "Speed") or 1)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
 	end
+
+	local walkSpeed = WalkSpeedConfig.ComputeWalkSpeed(DataManager.Get(player, "Speed") or 1)
+		* GetCarrySpeedModifier(character)
+
+	-- A stun owns the Humanoid's WalkSpeed until it hands back the snapshot it
+	-- took on the first hit, so writing it here would be undone on restore -
+	-- and undone to the speed from *before* the egg changed hands, leaving
+	-- someone who picked up or lost an egg mid-ragdoll on the wrong speed.
+	-- Correcting the snapshot is what actually sticks.
+	if KnockbackService.IsStunned(character) then
+		KnockbackService.UpdateStunnedWalkSpeed(character, walkSpeed)
+		return
+	end
+
+	humanoid.WalkSpeed = walkSpeed
 end
 
 function TreadmillService.ApplySpeed(player: Player)
@@ -355,18 +393,29 @@ local function Update(deltaTime: number)
 	CheckProximity()
 end
 
+-- Speed/s the player's treadmill gives with its permanent multipliers only
+-- (level, Speed Pass, trail, aura) - what progress-scaled rewards and Speed
+-- packs are sized from (PlayerProgress). The timed boosts TickSpeedGain adds
+-- on top are left out so a reward doesn't swing with a 10-minute boost.
+function TreadmillService.GetBaseSpeedPerSecond(player: Player): number
+	local level = DataManager.Get(player, "TreadmillLevel") or 1
+	local levelConfig = TreadmillConfig.Levels[level]
+	if not levelConfig then
+		return 0
+	end
+	return levelConfig.SpeedPerSecond
+		* SpeedPassService.GetMultiplierForPlayer(player)
+		* TrailsAndAurasService.GetSpeedMultiplier(player)
+end
+
 local function TickSpeedGain()
 	for player in lockedPlayers do
-		local level = DataManager.Get(player, "TreadmillLevel") or 1
-		local levelConfig = TreadmillConfig.Levels[level]
-		if levelConfig then
-			local amount = levelConfig.SpeedPerSecond
-				* SpeedPassService.GetMultiplierForPlayer(player)
-				* SpeedBoostService.GetMultiplierForPlayer(player)
-				* ServerBoostService.GetMultiplier()
-				* TrailsAndAurasService.GetSpeedMultiplier(player)
-				* AdminService.GetXpMultiplier()
-				* TreadmillService.GetX2Multiplier(player)
+		local amount = TreadmillService.GetBaseSpeedPerSecond(player)
+			* SpeedBoostService.GetMultiplierForPlayer(player)
+			* ServerBoostService.GetMultiplier()
+			* AdminService.GetXpMultiplier()
+			* TreadmillService.GetX2Multiplier(player)
+		if amount > 0 then
 			DataManager.Add(player, "Speed", amount)
 		end
 	end
@@ -395,6 +444,7 @@ local function OnRequestUpgrade(player: Player)
 
 	if not CurrencyService.TrySpend(player, BigNumber.New(levelConfig.UpgradeCost)) then
 		Notify.Send(player, "error", "Not Enough Money")
+		PainPointOffersService.OfferCash(player, levelConfig.UpgradeCost)
 		return
 	end
 	

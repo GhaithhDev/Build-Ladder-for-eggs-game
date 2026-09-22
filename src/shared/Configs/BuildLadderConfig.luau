@@ -25,10 +25,12 @@ BuildLadderConfig.MaxTilesPerRequest = 100
 -- to tiles they can't afford (the scan below fires every CheckInterval).
 BuildLadderConfig.NotEnoughWoodCooldown = 3
 
--- Radius (studs) of the sphere around the HumanoidRootPart that builds any
--- unbuilt tile it touches. Keep it comfortably taller than one tile so parts
--- above a climber build before they climb into them.
-BuildLadderConfig.BuildRadius = Vector3.new(5,20,30)
+-- Size (studs) of the box around the HumanoidRootPart (in its own axes) that
+-- builds any unbuilt tile it touches. Keep it comfortably taller than one tile
+-- so parts above a climber build before they climb into them. X stays narrow:
+-- tiles are ~10.5 studs wide, and a wide box straddling a seam builds - and
+-- charges Wood for - two columns at once (X = 5 did that ~half the time).
+BuildLadderConfig.BuildRadius = Vector3.new(1, 20, 30)
 
 -- Seconds between proximity scans.
 BuildLadderConfig.CheckInterval = 0.1

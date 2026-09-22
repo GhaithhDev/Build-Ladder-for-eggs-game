@@ -14,6 +14,7 @@ local IsTesting = false
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
+local ProximityPromptsUtils = require(ReplicatedStorage.Shared.Packages.ProximityPromptsUtils)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Assets
@@ -102,7 +103,7 @@ local function AddCarryPrompt(eggModel: Model)
         return
     end
 
-    local prompt = Instance.new("ProximityPrompt")
+    local prompt = ProximityPromptsUtils.Create()
     prompt.Name = "CarryPrompt"
     prompt.ActionText = EggsConfig.CARRY_PROMPT_ACTION_TEXT
     prompt.ObjectText = eggModel.Name

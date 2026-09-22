@@ -76,7 +76,9 @@ local RunService = game:GetService("RunService")
 local PathfindingAgent = require(script.Parent.PathfindingAgent)
 
 --//Configs
+local CarrySpeedConfig = require(ReplicatedStorage.Shared.Configs.CarrySpeedConfig)
 local EggGuardsConfig = require(ReplicatedStorage.Shared.Configs.EggGuardsConfig)
+local PainPointOffersConfig = require(ReplicatedStorage.Shared.Configs.PainPointOffersConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Modules
@@ -90,6 +92,7 @@ local AnimationService = require(ServerScriptService.Server.Animation.AnimationS
 local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
 local KnockbackService = require(ServerScriptService.Server.Combat.KnockbackService)
+local PainPointOffersService = require(ServerScriptService.Server.Monetization.PainPointOffersService)
 
 local EggGuardAssets = ReplicatedStorage.Shared.Assets.Animals
 local IceCrystalTemplate = ReplicatedStorage.Shared.Assets.IceCrystal -- Model whose PrimaryPart is the single crystal MeshPart
@@ -470,6 +473,14 @@ local function playWakeUpCues(state, target: BasePart)
 	end)
 end
 
+-- The guard's base chase speed (studs/s), before stepChase's distance bonus.
+-- WalkSpeed still comes off the Humanoid even though the Humanoid isn't
+-- moving anything: it's where each species' speed is authored (the Goose is
+-- deliberately faster than the Chicken).
+local function getChaseSpeed(state): number
+	return (state.humanoid and state.humanoid.WalkSpeed or 16) * EggGuardsConfig.CHASE_SPEED_MULTIPLIER
+end
+
 -- Ragdolls/knocks the target back, force-drops whatever egg they're carrying,
 -- puts them on this guard's catch cooldown and sends the guard straight home
 -- - called once a Chasing guard gets within CATCH_DISTANCE. Trespassing is
@@ -481,6 +492,11 @@ end
 local function catchTarget(state, target: BasePart)
 	local rig = target.Parent :: Model
 
+	-- Read before the drop clears it: the egg's slowdown is part of why they
+	-- got caught, so the Speed offer below has to cover it.
+	local carriedEgg = AreaEggsService.CarriedEggs[rig]
+	local carryModifier = CarrySpeedConfig.GetModifier(carriedEgg and carriedEgg:GetAttribute("Area"))
+
 	CarryEggsService.ForceDropEgg(rig)
 
 	-- A character mid-removal can briefly have no player - only a real player
@@ -489,6 +505,7 @@ local function catchTarget(state, target: BasePart)
 	if victim then
 		Notify.Send(victim, "error", "A guard caught you!")
 		Net:RemoteEvent(RemoteConfig.UIEffects.FlashScreen.Name):FireClient(victim, "Red")
+		PainPointOffersService.OfferSpeed(victim, getChaseSpeed(state), carryModifier, PainPointOffersConfig.CAUGHT_PROMPT_DELAY)
 	end
 
 	KnockbackService.RagdollAndKnockback(
@@ -596,11 +613,7 @@ local function moveChasingGuard(state, deltaTime: number)
 	end
 	local direction = flat / flatDistance
 
-	-- WalkSpeed still comes off the Humanoid even though the Humanoid isn't
-	-- moving anything: it's where each species' speed is authored (the Goose is
-	-- deliberately faster than the Chicken).
-	local speed = (state.humanoid and state.humanoid.WalkSpeed or 16)
-		* EggGuardsConfig.CHASE_SPEED_MULTIPLIER
+	local speed = getChaseSpeed(state)
 
 	local chaseMulti
 	if flatDistance < EggGuardsConfig.NORMAL_SPEED_AT then
