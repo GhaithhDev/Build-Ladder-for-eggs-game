@@ -1,11 +1,15 @@
 --//Services
+local MouseService = game:GetService("MouseService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
+local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
+local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 
-local GrowingEggGuiTemplate = ReplicatedStorage.Shared.Assets.BillBoards.GrowingEggGui
+local GrowingEggGuiTemplate = ReplicatedStorage.Shared.Assets.BillBoards.EggGui
 
 local GrowingEggGuiController = {}
 
@@ -27,12 +31,25 @@ local function TrackEgg(eggModel: Model)
 	if trackedBillboards[eggModel] then
 		return
 	end
+	task.wait(.1)
 
 	local billboard = GrowingEggGuiTemplate:Clone()
-	billboard.Adornee = eggModel
+	
+	billboard.Adornee = eggModel.PrimaryPart
+	
 	billboard.Size = GrowingEggsConfig.GUI_SIZE
+	local distanceToTop = (ModelUtils.GetModelTop(eggModel) - eggModel:GetPivot().Position).Magnitude
+	billboard.StudsOffset = Vector3.new(0,distanceToTop,0)
 	billboard.Enabled = not eggModel:GetAttribute("IsHatching")
 	billboard.Parent = eggModel
+
+	billboard.Frame.EggName.Text = eggModel.Name 
+	local eggRarity = EggsConfig.GetEggRarity(eggModel.Name)
+	if eggRarity then 
+		billboard.Frame.Rarity.Text = eggRarity
+		ReplicatedStorage.Shared.Assets.Gradients[eggRarity]:Clone().Parent = billboard.Frame.Rarity
+	end
+	
 	trackedBillboards[eggModel] = billboard
 
 	eggModel:GetAttributeChangedSignal("IsHatching"):Connect(function()
@@ -76,7 +93,7 @@ local function Update()
 			continue
 		end
 
-		local textLabel = billboard:FindFirstChild("TextLabel") :: TextLabel?
+		local textLabel = billboard.Frame:FindFirstChild("TimeToHatch") :: TextLabel?
 		local readyTime = eggModel:GetAttribute("ReadyTime")
 		if textLabel and readyTime then
 			local secondsLeft = math.ceil(readyTime - now)

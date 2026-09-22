@@ -77,6 +77,10 @@ return {
 		SpeedPack = { 3711171220, 3711171252, 3711171274, 3711171298, 3711171324 },
 
 		GrowAllEggs = 3710092607,
-		GrowOneEgg = 3710092651
+		GrowOneEgg = 3710092651,
+
+		-- Freezes every egg guard server-wide for EggGuardsConfig.FREEZE_DURATION
+		-- (FreezeGuardsService). PLACEHOLDER - replace before shipping.
+		FreezeGuards = 3714083846,
 	},
 }

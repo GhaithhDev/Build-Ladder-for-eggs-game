@@ -13,7 +13,10 @@
 	nothing is) - AffordNoticeController turns that into the "!" billboards.
 
 	The info toast fires only when a *cash change* makes a new target
-	affordable. The other two evaluation paths are deliberately silent:
+	affordable, and only once the tutorial is done: its shop steps hand the
+	player exactly the item's cost (TutorialService), so the toast would just
+	repeat what the banner already says. The other two evaluation paths are
+	deliberately silent:
 	  * join - the marks show, but five toasts stacking on spawn is noise;
 	  * Refresh - a feature just changed its own state (level went up, an item
 	    was granted), so the attribute moves on to the next target and the "!"
@@ -72,7 +75,8 @@ local function Evaluate(player: Player, key: string, notify: boolean)
 	playerStates[key] = newId
 	player:SetAttribute(AffordabilityConfig.AttributeName(key), newId or nil)
 
-	if notify and newId then
+	-- the "!" mark still moves during the tutorial; only the toast waits for it to end
+	if notify and newId and DataManager.Get(player, "TutorialCompleted") then
 		Notify.Send(player, "info", watcher.message)
 	end
 end

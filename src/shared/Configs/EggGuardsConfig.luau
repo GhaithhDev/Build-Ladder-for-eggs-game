@@ -110,4 +110,28 @@ EggGuardsConfig.ALERT_NOTICE_GAP_FRACTION = 0.2
 -- Seconds the "!" takes to pop in (0 -> full size, Back easing) on each alert.
 EggGuardsConfig.ALERT_NOTICE_POP_TIME = 0.25
 
+-- Freeze (FreezeGuards dev product -> EggGuardsService.FreezeAll): every
+-- guard sits in Mode "Frozen" - root anchored, whatever clip it was playing
+-- paused mid-pose, think/locomote/stepChase all skipping it - under an
+-- IceCrystal (Shared/Assets/IceCrystal) sized to its bounding box.
+EggGuardsConfig.FREEZE_DURATION = 15 -- seconds; a purchase mid-freeze restarts this window
+
+-- Crystal Size = guard bounding box * PADDING, per axis rather than one
+-- uniform scale: the guards span Chicken ~3x5x6 to T-Rex ~31x46x83 and
+-- Kraken ~50x20x51, so scaling the 5x10x5 mesh uniformly to fit the longest
+-- axis would bury the T-Rex in a 100-stud spire. Y gets a little extra since
+-- the mesh tapers to a tip. Never smaller than MIN_SIZE so the Chicken's
+-- still reads as a crystal rather than a shard.
+EggGuardsConfig.FREEZE_CRYSTAL_PADDING = Vector3.new(1.15, 1.2, 1.15)
+EggGuardsConfig.FREEZE_CRYSTAL_MIN_SIZE = Vector3.new(5, 8, 5)
+
+-- Pop-in: the crystal starts at POP_START_SCALE of its final size at the
+-- guard's centre and grows out with Back easing over POP_TIME seconds.
+EggGuardsConfig.FREEZE_CRYSTAL_POP_TIME = 0.35
+EggGuardsConfig.FREEZE_CRYSTAL_POP_START_SCALE = 0.05
+
+-- Seconds the crystal takes to fade to fully transparent on thaw, after
+-- which it's destroyed.
+EggGuardsConfig.FREEZE_CRYSTAL_FADE_TIME = 0.6
+
 return EggGuardsConfig

@@ -10,6 +10,9 @@
 	refuses those requests anyway (teleporting into the Bases zone would claim
 	the egg), so the buttons shouldn't be offered. CarryEggsController drives
 	that through SetCarrying, the same way it drives DangerCornersController.
+	It also hides for the tutorial (SetTutorialHidden, from TutorialController).
+	Both reasons go through one Apply so neither can undo the other - an egg
+	being placed mid-tutorial used to bring the buttons back.
 ]]
 
 --//Services
@@ -33,6 +36,11 @@ local TeleportController = {}
 
 local teleportFrame: Frame
 local isCarrying = false
+local isTutorialHidden = false
+
+local function Apply()
+	teleportFrame.Visible = not isCarrying and not isTutorialHidden
+end
 
 -- exposed so CarryEggsController can hide the buttons while an egg is carried
 function TeleportController.SetCarrying(carrying: boolean)
@@ -40,7 +48,16 @@ function TeleportController.SetCarrying(carrying: boolean)
 		return
 	end
 	isCarrying = carrying
-	teleportFrame.Visible = not isCarrying
+	Apply()
+end
+
+-- exposed so TutorialController can keep the buttons away for the whole tutorial
+function TeleportController.SetTutorialHidden(hidden: boolean)
+	if hidden == isTutorialHidden then
+		return
+	end
+	isTutorialHidden = hidden
+	Apply()
 end
 
 -- runs during the synchronous Init phase (not Start) so teleportFrame is
@@ -49,7 +66,7 @@ end
 function TeleportController.Init()
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	teleportFrame = playerGui:WaitForChild("HUD"):WaitForChild("Teleport") :: Frame
-	teleportFrame.Visible = true
+	Apply()
 end
 
 function TeleportController.Start()

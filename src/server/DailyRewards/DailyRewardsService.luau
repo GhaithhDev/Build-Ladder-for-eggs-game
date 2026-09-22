@@ -23,6 +23,7 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 local CurrencyService
 local TreadmillService
 local InventoryService
@@ -60,6 +61,13 @@ local function getStatus(player: Player)
 		return nil
 	end
 	return getState(player)
+end
+
+-- Whether a claim would succeed right now - the tutorial's DailyReward step skips
+-- itself when it wouldn't (a returning player still on cooldown).
+function DailyRewardsService.CanClaim(player: Player): boolean
+	local state = getStatus(player)
+	return state ~= nil and state.CanClaim
 end
 
 local function isRewardValid(reward): boolean
@@ -116,6 +124,7 @@ local function claim(player: Player, day: any): boolean
 	local _, label = DailyRewardsConfig.GetDisplay(reward)
 	Notify.Send(player, "success", `Day {day} reward claimed: {label}!`)
 	Net:RemoteEvent(RemoteConfig.Notifications.Confetti.Name):FireClient(player)
+	TutorialService.CompleteSection(player, "DailyReward")
 	return true
 end
 

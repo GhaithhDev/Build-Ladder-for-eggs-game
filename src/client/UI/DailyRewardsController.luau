@@ -177,6 +177,15 @@ local function autoOpenIfReady(popupController)
 	end)
 end
 
+-- The CLAIM button of the day that can be claimed right now, or nil while none can -
+-- what the tutorial's DailyReward step spotlights.
+function DailyRewardsController.GetClaimButton(): GuiButton?
+	local card = lastStatus and lastStatus.CanClaim and cards[lastStatus.Day]
+	local claim = card and card:FindFirstChild("Claim")
+	local button = claim and claim:FindFirstChild("ClaimButton")
+	return if button and button:IsA("GuiButton") then button else nil
+end
+
 function DailyRewardsController.Start(Controllers)
 	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
 	local mainGui = playerGui:WaitForChild("Main")
@@ -193,6 +202,7 @@ function DailyRewardsController.Start(Controllers)
 		:setImage(ICON_IMAGE, "Selected")
 		:setImage(ICON_IMAGE, "Deselected")
 		:setImageScale(1)
+		:setRight()
 
 	Controllers.PopupController.Register(frame, closeButton, nil, true, icon.toggled)
 

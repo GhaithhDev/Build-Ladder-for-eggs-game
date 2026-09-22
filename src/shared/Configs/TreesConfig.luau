@@ -40,9 +40,10 @@ TreesConfig.HideSpawnParts = true
 -- server grants when it's chopped all the way down. Keys are the level folder
 -- names, shared by the spawn-location folders and the asset folders.
 TreesConfig.Levels = {
-	Level1 = { Health = 100, Wood = 5 },
-	Level2 = { Health = 200, Wood = 12 },
-	Level3 = { Health = 350, Wood = 25 },
+	Level1 = { Health = 100, Wood = 10 },
+	Level2 = { Health = 200, Wood = 20 },
+	Level3 = { Health = 350, Wood = 30 },
+	Level4 = { Health = 500, Wood = 40 },
 }
 
 -- Seconds a fully broken tree stays gone before it grows back (only while its

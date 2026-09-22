@@ -5,32 +5,32 @@ EggsConfig.Eggs = {
 	--GreenFields
 	["Chicken Egg"] = {
 		Rarity = "Common",
-		GrowTime = 15,
+		GrowTime = 5,
 		Image = "rbxassetid://85034884977174",
 	},
 	["Pipi Avocado Egg"] = {
 		Rarity = "Common",
-		GrowTime = 20,
+		GrowTime = 5,
 		Image = "rbxassetid://129591990276759",
 	},
 	["Pipi Kiwi Egg"] = {
 		Rarity = "Common",
-		GrowTime = 25,
+		GrowTime = 5,
 		Image = "rbxassetid://80052599930668"
 	},
 	["CapyBara Egg"]  = {
 		Rarity = "UnCommon",
-		GrowTime = 30,
+		GrowTime = 5,
 		Image = "rbxassetid://109092310797915"
 	},
 	["Raccoon Egg"]  = {
 		Rarity = "UnCommon",
-		GrowTime = 40,
+		GrowTime = 5,
 		Image = "rbxassetid://127630326648553"
 	},
 	["Wolf Egg"]  = {
 		Rarity = "Rare",
-		GrowTime = 50,
+		GrowTime = 5,
 		Image = "rbxassetid://76404685720724"
 	},
 	--WetLands
@@ -442,6 +442,15 @@ function EggsConfig.GetRandomEgg(area: string, luckMultiplier: number?): (string
 	local chosenScale = EggsConfig.RollGlobalScalePercent(luckMultiplier)
 	--print(`Chosen scale {chosenScale}`)
 	return fallback.Name, chosenScale
+end
+
+function EggsConfig.GetEggRarity(eggName: string): string | nil
+	for _eggName , eggData in pairs(EggsConfig.Eggs) do
+		if eggName == _eggName then 
+			return eggData.Rarity
+		end
+	end
+	warn(`egg {eggName} not found`)
 end
 
 return EggsConfig

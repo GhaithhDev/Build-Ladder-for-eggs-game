@@ -91,6 +91,10 @@ return {
 		-- both pack sections, the way RequestGamePassPurchase is generic over
 		-- GamePasses categories.
 		RequestPackPurchase = { Name = "RequestPackPurchase", Type = "Event" },
+		-- Client to server (no args) - prompts the FreezeGuards dev product. An
+		-- Event, not a Function: the server answers with the purchase prompt or
+		-- a Notify toast, and the freeze itself is visible to everyone anyway.
+		RequestFreezeGuards = { Name = "RequestFreezeGuards", Type = "Event" },
 	},
 
 	Admin = {

@@ -47,6 +47,12 @@ function ModelUtils.GetModelLength(model: Model)
 	return boundingSize.Z
 end
 
+--Returns the model length (bounding box size on the z)
+function ModelUtils.GetModelHeight(model: Model)
+	local _, boundingSize = model:GetBoundingBox()
+	return boundingSize.Y
+end
+
 function ModelUtils.AlignModelBottom(model: Model, targetPosition: Vector3)
 	local boundingCFrame , _ = model:GetBoundingBox()
 	local bottomY = ModelUtils.GetModelBottom(model)

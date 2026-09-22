@@ -37,4 +37,12 @@ return {
 		ValueName = "AdminXpRemainingSeconds",
 		MultiplierValueName = "AdminXpMultiplier",
 	},
+	-- Not a multiplier, but the same "server-wide, timed" shape: the FreezeGuards
+	-- dev product (FreezeGuardsService syncs the attribute).
+	{
+		Id = "GuardsFrozen",
+		DisplayName = "Guards Frozen",
+		Scope = "Server",
+		ValueName = "GuardsFrozenRemainingSeconds",
+	},
 } :: { BoostEntry }

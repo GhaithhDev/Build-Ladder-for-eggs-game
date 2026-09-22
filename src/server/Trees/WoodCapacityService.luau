@@ -30,6 +30,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 --//Services
 local CurrencyService = require(ServerScriptService.Server.Currency.CurrencyService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local WoodCapacityService = {}
 
@@ -52,6 +53,7 @@ local function OnRequestUpgrade(player: Player)
 	local newCapacity = math.min(capacity + WoodCapacityConfig.CapacityPerUpgrade, WoodCapacityConfig.MaxCapacity)
 	DataManager.Set(player, "WoodCapacity", newCapacity)
 	Notify.Send(player, "success", `Wood capacity is now {newCapacity}!`)
+	TutorialService.CompleteSection(player, "UpgradeCapacity")
 end
 
 function WoodCapacityService.Start()

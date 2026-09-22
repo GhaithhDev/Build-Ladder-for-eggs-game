@@ -711,7 +711,7 @@ function GrowingEggsService.SpawnGrowingEgg(
 	-- Everything below is built onto the still-unparented model, and the parent
 	-- assignment comes last, so the egg replicates as one complete piece. An
 	-- attribute written after parenting arrives as its own delta, and
-	-- HatchPromptController gates on EggId the moment the model appears - an
+	-- GrowingEggPromptController gates on EggId the moment the model appears - an
 	-- egg whose model lands a beat ahead of its id would never get a prompt.
 	eggModel:SetAttribute("EggId", eggId)
 	eggModel:SetAttribute("StartTime", eggData.StartTime)
@@ -926,6 +926,9 @@ end
 -- Prompts the (single, not per-egg) GrowOneEgg dev product for one specific
 -- growing egg. Which egg gets skipped once the purchase completes is tracked
 -- via pendingSkipEggId, since the resulting receipt only carries a ProductId.
+-- Reached from both the GrowingEggs UI's per-card SkipTime button
+-- (GrowingEggsController) and the world "Instant Grow" prompt on the egg
+-- itself (GrowingEggPromptController) - same remote, same eggId.
 function GrowingEggsService.RequestSkipEggGrowth(player: Player, eggId: string)
 	if typeof(eggId) ~= "string" then
 		return

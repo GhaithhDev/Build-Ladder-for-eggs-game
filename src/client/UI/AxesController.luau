@@ -5,8 +5,9 @@
 	entry, cloned from the frame's authored Template. Each card is in one of
 	three states: not owned (Cash + Robux buy buttons), owned but not in hand
 	(Equip button), or in hand (EquippedLabel). Equipping simply replaces the
-	axe being held - there's no unequip. A port of TrailsAndAurasController
-	onto the Axes remotes.
+	axe being held - there's no unequip. Buying equips server-side, so a card
+	goes straight from the buy buttons to EquippedLabel on the refresh that
+	follows a purchase. A port of TrailsAndAurasController onto the Axes remotes.
 
 	The frame is hand-authored in Studio. What this reads from it:
 	  ScrollingFrame                      the card list (UIListLayout, LayoutOrder)

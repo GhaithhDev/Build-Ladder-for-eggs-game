@@ -5,7 +5,9 @@
 	each at a time (Main.Frames["Aura/Trail"]). Ownership rides on the generic
 	MonetizationService.OwnsPass store under the "Trails"/"Auras" categories, so
 	Robux purchases need no fulfilment code of their own - ProcessReceipt's
-	generic GamePass path already grants them.
+	generic GamePass path already grants them. Buying an item (Cash or Robux)
+	equips it on the spot, through the same pass-granted hook that refreshes
+	the "!"; the Equip button then toggles it off/on as before.
 
 	Each equipped item also multiplies Speed gained on the treadmill; see
 	GetSpeedMultiplier, consumed by TreadmillService.TickSpeedGain.
@@ -32,6 +34,7 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local AffordabilityService = require(ServerScriptService.Server.Currency.AffordabilityService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
+local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local TRAIL_ASSETS = ReplicatedStorage.Shared.Assets.Trails
 local AURA_ASSETS = ReplicatedStorage.Shared.Assets.Auras
@@ -81,6 +84,16 @@ local function getCheapestUnowned(player: Player, config, gamePassCategory: stri
 		end
 	end
 	return bestId, bestCost
+end
+
+-- Same lookup by the remote "Trail"/"Aura" category name, for the tutorial's
+-- BuyTrail cash grant.
+function TrailsAndAurasService.GetCheapestUnowned(player: Player, category: string): (string?, number?)
+	local config = getConfig(category)
+	if not config then
+		return nil, nil
+	end
+	return getCheapestUnowned(player, config, getGamePassCategory(category))
 end
 
 local function getStatus(player: Player)
@@ -229,6 +242,14 @@ function TrailsAndAurasService.GetSpeedMultiplier(player: Player): number
 	return TrailsConfig.GetMultiplierForEquipped(equippedTrail) * AurasConfig.GetMultiplierForEquipped(equippedAura)
 end
 
+-- Sets the category's equipped id ("" = nothing) and redraws the character.
+-- Shared by the shop's Equip button and the auto-equip on purchase; callers
+-- check ownership first.
+local function setEquipped(player: Player, category: string, itemId: string)
+	DataManager.Set(player, getEquippedKey(category), itemId)
+	applyEquippedVisuals(player)
+end
+
 -- Clicking Equip on an already-equipped item unequips it instead - same
 -- remote handles both, toggled off the currently-equipped id.
 local function onEquipItem(player: Player, category: string, itemId: string)
@@ -244,16 +265,13 @@ local function onEquipItem(player: Player, category: string, itemId: string)
 		return
 	end
 
-	local equippedKey = getEquippedKey(category)
-	local isCurrentlyEquipped = DataManager.Get(player, equippedKey) == itemId
+	local isCurrentlyEquipped = DataManager.Get(player, getEquippedKey(category)) == itemId
 
 	if isCurrentlyEquipped then
-		DataManager.Set(player, equippedKey, "")
-		applyEquippedVisuals(player)
+		setEquipped(player, category, "")
 		Notify.Send(player, "success", `Unequipped {item.Name}!`)
 	else
-		DataManager.Set(player, equippedKey, itemId)
-		applyEquippedVisuals(player)
+		setEquipped(player, category, itemId)
 		Notify.Send(player, "success", `Equipped {item.Name}!`)
 	end
 end
@@ -282,9 +300,14 @@ function TrailsAndAurasService.Start(Services)
 	Net:Handle(RemoteConfig.Inventory.EquipItem.Name, onEquipItem)
 
 	-- One hook per item covers both onBuyWithCash's GrantPass and a Robux
-	-- grant out of ProcessReceipt, so the "!" moves on to the next item either way.
+	-- grant out of ProcessReceipt, so a new item is worn straight away either
+	-- way, the "!" moves on to the next item either way (and a trail counts for
+	-- the tutorial's BuyTrail step either way too). Equip runs first: it doesn't
+	-- yield once the profile is loaded, so a Cash purchase's reply already
+	-- reports the item as equipped and the shop's refresh shows it that way.
+	-- entry.Key doubles as the remote category name getEquippedKey takes.
 	for _, entry in {
-		{ Key = "Trail", Message = "You can now buy a new trail!", Config = TrailsConfig, GamePassCategory = "Trails" },
+		{ Key = "Trail", Message = "You can now buy a new trail!", Config = TrailsConfig, GamePassCategory = "Trails", TutorialSection = "BuyTrail" },
 		{ Key = "Aura", Message = "You can now buy a new aura!", Config = AurasConfig, GamePassCategory = "Auras" },
 	} do
 		AffordabilityService.Register(entry.Key, entry.Message, function(player)
@@ -292,7 +315,11 @@ function TrailsAndAurasService.Start(Services)
 		end)
 		for id in entry.Config.Items do
 			MonetizationService.RegisterPassGrantedHandler(entry.GamePassCategory, id, function(player)
+				setEquipped(player, entry.Key, id)
 				AffordabilityService.Refresh(player, entry.Key)
+				if entry.TutorialSection then
+					TutorialService.CompleteSection(player, entry.TutorialSection)
+				end
 			end)
 		end
 	end

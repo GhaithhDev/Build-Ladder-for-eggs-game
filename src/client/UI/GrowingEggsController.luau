@@ -15,6 +15,8 @@
 	SkipTime (per-egg) and GrowAllEggs (header) prompt the GrowOneEgg/GrowAllEggs
 	dev products (see GrowingEggsService.RequestSkipEggGrowth/RequestGrowAllEggs) -
 	the actual skip only happens once MonetizationService confirms the purchase.
+	SkipTime has a world twin: the "Instant Grow" ProximityPrompt
+	GrowingEggPromptController puts on the egg model while it's still growing.
 ]]
 
 --//Services
@@ -41,8 +43,14 @@ local readyEggTemplate: Frame
 
 local eggCards: { [Model]: Frame } = {}
 local trackedGrowingCards: { [Model]: { fill: Frame, timeLabel: TextLabel } } = {}
-local eggReadyConnections: { [Model]: RBXScriptConnection } = {}
+local eggConnections: { [Model]: { RBXScriptConnection } } = {}
 local ownedPlotFolder: Instance? = nil
+
+-- How long to wait before re-checking an egg whose card was dropped on a hatch
+-- press. Long enough for the server's IsHatching to come back on a successful
+-- hatch, short enough that a refused one is back in the list almost
+-- immediately.
+local HATCH_RECHECK_DELAY = 0.5
 
 local function FormatCountdown(secondsLeft: number): string
 	if secondsLeft <= 0 then
@@ -53,10 +61,16 @@ end
 
 -- The server drives readiness through the Ready attribute on the egg model
 -- (GrowingEggsService.UpdateGrowingEgg/SkipEggGrowthNow), and it's the same
--- attribute ValidateHatchEgg authorizes on and HatchPromptController shows the
--- world prompt from - so the card and the prompt always flip together.
+-- attribute ValidateHatchEgg authorizes on and GrowingEggPromptController swaps
+-- the world prompt on - so the card and the prompt always flip together.
 local function IsEggReady(eggModel: Model): boolean
 	return eggModel:GetAttribute("Ready") == true
+end
+
+-- Set by GrowingEggsService.PlayHatchSequence and never cleared: the egg is
+-- mid-animation and about to be destroyed, so it has no business in the list.
+local function IsEggHatching(eggModel: Model): boolean
+	return eggModel:GetAttribute("IsHatching") == true
 end
 
 local function DestroyCard(eggModel: Model)
@@ -67,15 +81,20 @@ local function DestroyCard(eggModel: Model)
 	end
 	trackedGrowingCards[eggModel] = nil
 
-	local readyConnection = eggReadyConnections[eggModel]
-	if readyConnection then
-		readyConnection:Disconnect()
-		eggReadyConnections[eggModel] = nil
+	local connections = eggConnections[eggModel]
+	if connections then
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		eggConnections[eggModel] = nil
 	end
 end
 
 local function AddEggCard(eggModel: Instance)
 	if eggCards[eggModel] then
+		return
+	end
+	if IsEggHatching(eggModel :: Model) then
 		return
 	end
 
@@ -103,6 +122,19 @@ local function AddEggCard(eggModel: Instance)
 		if hatchButton then
 			hatchButton.Activated:Connect(function()
 				Net:RemoteEvent(RemoteConfig.Eggs.HatchEgg.Name):FireServer(eggId)
+				-- Dropped now rather than when IsHatching replicates back, so
+				-- the list reacts instantly and the button can't be pressed
+				-- twice. The server is still free to refuse (TryStartHatch's
+				-- ownership and IsHatching guards), and a refusal changes no
+				-- attribute - so the re-check below is the only thing that can
+				-- bring the card back. AddEggCard is a no-op once IsHatching
+				-- has landed.
+				DestroyCard(eggModel :: Model)
+				task.delay(HATCH_RECHECK_DELAY, function()
+					if eggModel.Parent then
+						AddEggCard(eggModel)
+					end
+				end)
 			end)
 		end
 	else
@@ -125,16 +157,27 @@ local function AddEggCard(eggModel: Instance)
 	card.Parent = activeEggsList
 	eggCards[eggModel :: Model] = card
 
-	-- Hooked for ready cards too, not just growing ones: a restored fully grown
-	-- egg gets Ready applied by the growth loop *after* the model is parented,
-	-- so the card can be built before the attribute lands.
-	eggReadyConnections[eggModel :: Model] = eggModel:GetAttributeChangedSignal("Ready"):Connect(function()
-		if IsEggReady(eggModel :: Model) == isReady then
-			return
-		end
-		DestroyCard(eggModel :: Model)
-		AddEggCard(eggModel)
-	end)
+	eggConnections[eggModel :: Model] = {
+		-- Hooked for ready cards too, not just growing ones: a restored fully
+		-- grown egg gets Ready applied by the growth loop *after* the model is
+		-- parented, so the card can be built before the attribute lands.
+		eggModel:GetAttributeChangedSignal("Ready"):Connect(function()
+			if IsEggReady(eggModel :: Model) == isReady then
+				return
+			end
+			DestroyCard(eggModel :: Model)
+			AddEggCard(eggModel)
+		end),
+		-- Covers hatches started from the world ProximityPrompt (which never
+		-- goes through this card's button) and is the safety net if the
+		-- UI-press re-check above put a card back before a slow IsHatching
+		-- landed.
+		eggModel:GetAttributeChangedSignal("IsHatching"):Connect(function()
+			if IsEggHatching(eggModel :: Model) then
+				DestroyCard(eggModel :: Model)
+			end
+		end),
+	}
 end
 
 local function RemoveEggCard(eggModel: Instance)

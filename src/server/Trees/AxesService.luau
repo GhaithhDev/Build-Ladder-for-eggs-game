@@ -11,7 +11,8 @@
 	     ProcessReceipt's generic GamePass path already grants it. The default
 	     axe (AxesConfig.DEFAULT_AXE) is free and always owned. Equipping a
 	     different axe swaps it for the held one; there's no unequip, so there's
-	     never a moment with no axe.
+	     never a moment with no axe. Buying an axe (Cash or Robux) equips it on
+	     the spot, through the same pass-granted hook that refreshes the "!".
 	  2. Granting: every player holds exactly one axe Tool, cloned from
 	     ReplicatedStorage.Shared.Assets.Axes and re-derived from their profile
 	     on join, on every respawn and on every equip - the same shape as
@@ -55,6 +56,7 @@ local AffordabilityService = require(ServerScriptService.Server.Currency.Afforda
 local DataManager = require(ServerScriptService.Server.Data.Manager)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 local TreesService = require(ServerScriptService.Server.Trees.TreesService)
+local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 -- Injected in Start() from the Services table rather than require()d directly,
 -- the same way TrailsAndAurasService takes it.
 local CurrencyService
@@ -94,9 +96,10 @@ local function getStatus(player: Player)
 end
 
 -- The cheapest axe the player doesn't own yet, for the "You can now buy a new
--- axe!" cue - nil once they own them all. The free default is always owned so
--- it can never be the answer. Ties break on id so the target is stable.
-local function getCheapestUnowned(player: Player): (string?, number?)
+-- axe!" cue and the tutorial's BuyAxe cash grant - nil once they own them all.
+-- The free default is always owned so it can never be the answer. Ties break
+-- on id so the target is stable.
+function AxesService.GetCheapestUnowned(player: Player): (string?, number?)
 	local bestId: string?, bestCost: number?
 	for id, item in AxesConfig.Items do
 		if isOwned(player, id) then
@@ -219,8 +222,23 @@ local function onRequestRobuxPurchase(player: Player, axeId: any)
 end
 
 -- Equipping replaces whatever axe is held (giveAxe takes the old one back), so
--- there's no separate unequip. Equipping the one already in hand is a no-op -
--- the shop shows that card's EquippedLabel instead of a button anyway.
+-- there's no separate unequip. Equipping the one already in hand is a no-op.
+-- Shared by the shop's Equip button and the auto-equip on purchase; callers
+-- check ownership first.
+local function equip(player: Player, axeId: string): boolean
+	if getEquipped(player) == axeId then
+		return false
+	end
+
+	if not DataManager.Set(player, "EquippedAxe", axeId) then
+		return false
+	end
+	giveAxe(player)
+	return true
+end
+
+-- Equipping the one already in hand is a no-op - the shop shows that card's
+-- EquippedLabel instead of a button anyway.
 local function onEquip(player: Player, axeId: any): boolean
 	local item = typeof(axeId) == "string" and AxesConfig.Items[axeId]
 	if not item then
@@ -233,14 +251,9 @@ local function onEquip(player: Player, axeId: any): boolean
 		return false
 	end
 
-	if getEquipped(player) == axeId then
+	if not equip(player, axeId) then
 		return false
 	end
-
-	if not DataManager.Set(player, "EquippedAxe", axeId) then
-		return false
-	end
-	giveAxe(player)
 	Notify.Send(player, "success", `Equipped the {item.Name}!`)
 	return true
 end
@@ -262,12 +275,18 @@ function AxesService.Start(Services)
 	Net:Connect(RemoteConfig.Axes.RequestRobuxPurchase.Name, onRequestRobuxPurchase)
 	Net:Handle(RemoteConfig.Axes.Equip.Name, onEquip)
 
-	AffordabilityService.Register("Axe", "You can now buy a new axe!", getCheapestUnowned)
+	AffordabilityService.Register("Axe", "You can now buy a new axe!", AxesService.GetCheapestUnowned)
 	-- One hook per axe covers both onBuyWithCash's GrantPass and a Robux grant
-	-- out of ProcessReceipt, so the "!" moves on to the next axe either way.
+	-- out of ProcessReceipt, so a new axe goes straight into the hand either way,
+	-- the "!" moves on to the next axe either way - and the tutorial's BuyAxe
+	-- step counts either way too. Equip runs first: it doesn't yield once the
+	-- profile is loaded, so a Cash purchase's reply already reports the new axe
+	-- as equipped and the shop's refresh shows EquippedLabel, not Equip.
 	for id in AxesConfig.Items do
 		MonetizationService.RegisterPassGrantedHandler(OWNED_CATEGORY, id, function(player)
+			equip(player, id)
 			AffordabilityService.Refresh(player, "Axe")
+			TutorialService.CompleteSection(player, "BuyAxe")
 		end)
 	end
 
