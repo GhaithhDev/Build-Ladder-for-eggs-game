@@ -8,21 +8,16 @@
 	SpeedPassController there's no refresh to do on PromptProductPurchaseFinished.
 ]]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
-
-local LocalPlayer = Players.LocalPlayer
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 local FreezeGuardsController = {}
 
 function FreezeGuardsController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local freezeGuards = playerGui:WaitForChild("HUD"):WaitForChild("Monetization"):WaitForChild("FreezeGuards")
-
-	local button = freezeGuards
+	local button = UIRef.Await({ "HUD", "Monetization", "FreezeGuards" })
 
 	button.Activated:Connect(function()
 		Net:RemoteEvent(RemoteConfig.Shop.RequestFreezeGuards.Name):FireServer()

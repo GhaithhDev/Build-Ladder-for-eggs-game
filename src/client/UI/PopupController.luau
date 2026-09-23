@@ -26,6 +26,7 @@ local SoundService = game:GetService("SoundService")
 local Vector3Utils = require(ReplicatedStorage.Shared.Packages.Vector3Utils)
 local HideHUDController = require(script.Parent.HideHUDController)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local UIRef = require(script.Parent.UIRef)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -511,8 +512,7 @@ function PopupController.Init()
 	task.spawn(function()
 		ensureBlur()
 
-		local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-		local mainGui = playerGui:WaitForChild("Main")
+		local mainGui = UIRef.Main()
 		framesFolder = mainGui:WaitForChild("Frames")
 
 		registerFramesFolder(framesFolder)

@@ -30,6 +30,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
 --//Controllers
 local AffordNoticeController = require(script.Parent.Parent.UI.AffordNoticeController)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 local BaseModels = ReplicatedStorage.Shared.Assets.BaseModels
 
@@ -195,8 +196,7 @@ local function SetupPlot(plotFolder: Instance)
 end
 
 function TreadmillController.Start()
-	local playerData = localPlayer:WaitForChild("PlayerData")
-	local treadmillLevelValue = playerData:WaitForChild("TreadmillLevel") :: NumberValue
+	local treadmillLevelValue = PlayerDataClient.Await("TreadmillLevel") :: NumberValue
 
 	treadmillLevelValue:GetPropertyChangedSignal("Value"):Connect(function()
 		local level = treadmillLevelValue.Value

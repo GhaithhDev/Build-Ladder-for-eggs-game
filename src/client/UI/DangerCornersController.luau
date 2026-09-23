@@ -1,12 +1,11 @@
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 --//Configs
 local DangerCornersConfig = require(ReplicatedStorage.Shared.Configs.UIEffects.DangerCorners)
+local UIRef = require(script.Parent.UIRef)
 
-local localPlayer = Players.LocalPlayer
 
 local DangerCornersController = {}
 
@@ -90,8 +89,7 @@ end
 -- kept either way and applied as soon as the folder lands.
 function DangerCornersController.Init()
 	task.spawn(function()
-		local playerGui = localPlayer:WaitForChild("PlayerGui")
-		local mainGui = playerGui:WaitForChild("Main")
+		local mainGui = UIRef.Main()
 		cornersFolder = mainGui:WaitForChild("DangerCorners")
 
 		Apply()

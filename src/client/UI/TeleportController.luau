@@ -16,7 +16,6 @@
 ]]
 
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
@@ -29,8 +28,8 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Controllers
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local UIRef = require(script.Parent.UIRef)
 
-local localPlayer = Players.LocalPlayer
 
 local TeleportController = {}
 
@@ -72,8 +71,7 @@ end
 -- callable throughout because Apply tolerates an unresolved frame.
 function TeleportController.Init()
 	task.spawn(function()
-		local playerGui = localPlayer:WaitForChild("PlayerGui")
-		teleportFrame = playerGui:WaitForChild("HUD"):WaitForChild("Teleport") :: Frame
+		teleportFrame = UIRef.Await({ "HUD", "Teleport" }) :: Frame
 		Apply()
 
 		local requestRemote = Net:RemoteEvent(RemoteConfig.Teleport.Request.Name)

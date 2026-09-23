@@ -36,6 +36,8 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Controllers
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local UIRef = require(script.Parent.UIRef)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 local X2Boost = TreadmillConfig.X2Boost
 local HIGHLIGHT_NAME = "X2TreadmillHighlight"
@@ -219,16 +221,14 @@ local function OnX2ActiveChanged()
 end
 
 function X2TreadmillController.Start()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	button = playerGui:WaitForChild("Main"):WaitForChild("Frames"):WaitForChild("X2Treadmill") :: ImageButton
+	button = UIRef.Await({ "Main", "Frames", "X2Treadmill" }) :: ImageButton
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
 	button.Visible = false
 	uiScale = ensureUIScale(button)
 	uiScale.Scale = 0
 
-	local playerData = localPlayer:WaitForChild("PlayerData")
-	onTreadmill = playerData:WaitForChild(X2Boost.ON_TREADMILL_VALUE) :: BoolValue
-	x2Active = playerData:WaitForChild(X2Boost.X2_ACTIVE_VALUE) :: BoolValue
+	onTreadmill = PlayerDataClient.Await(X2Boost.ON_TREADMILL_VALUE) :: BoolValue
+	x2Active = PlayerDataClient.Await(X2Boost.X2_ACTIVE_VALUE) :: BoolValue
 
 	button.Activated:Connect(OnPressed)
 	onTreadmill.Changed:Connect(OnTreadmillChanged)

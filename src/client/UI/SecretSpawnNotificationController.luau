@@ -13,7 +13,6 @@
 ]]
 
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TextChatService = game:GetService("TextChatService")
@@ -27,8 +26,8 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local GuiFadeUtils = require(ReplicatedStorage.Shared.Packages.GuiFadeUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local UIRef = require(script.Parent.UIRef)
 
-local localPlayer = Players.LocalPlayer
 
 local ENTER_TIME = 0.5
 local HOLD_TIME = 4
@@ -157,7 +156,7 @@ local function OnSecretEggSpawned(eggName: string, areaName: string)
 end
 
 function SecretSpawnNotificationController.Start()
-	local mainGui = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
+	local mainGui = UIRef.Main()
 	notificationsFrame = mainGui:WaitForChild("Notifications"):WaitForChild("NotificationsFrame") :: Frame
 	template = notificationsFrame:WaitForChild("SecretSpawnTemplate") :: Frame
 	areasGradientFolder = mainGui:WaitForChild("AreasGradient") :: Folder

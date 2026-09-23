@@ -8,7 +8,6 @@
 	PopupController; its Notice badge is visible while any tier is claimable.
 ]]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -19,7 +18,8 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
-local LocalPlayer = Players.LocalPlayer
+local UIRef = require(script.Parent.UIRef)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 local ICON_IMAGE = "rbxassetid://106702715360422"
 local STARTED_AT_KEY = "PlaytimeSessionStartedAt"
@@ -139,7 +139,7 @@ local function applyStatus()
 			styleCard(card, true, false, "CLAIM")
 			if not notifiedReady[tierIndex] and notificationController then
 				notifiedReady[tierIndex] = true
-				local progress = PlayerProgress.Read(LocalPlayer:WaitForChild("PlayerData"))
+				local progress = PlayerProgress.Read(PlayerDataClient.AwaitFolder())
 				local _, label = PlaytimeRewardsConfig.GetDisplay(PlaytimeRewardsConfig.Resolve(tier.Reward, progress))
 				notificationController.Show("success", `Playtime reward ready: {label}!`)
 			end
@@ -243,9 +243,7 @@ end
 function PlaytimeRewardsController.Start(Controllers)
 	notificationController = Controllers and Controllers.NotificationController
 
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local mainGui = playerGui:WaitForChild("Main")
-	frame = mainGui:WaitForChild("Frames"):WaitForChild("PlaytimeRewards")
+	frame = UIRef.Await({ "Main", "Frames", "PlaytimeRewards" })
 	frame.Visible = false
 	local header = frame:WaitForChild("Header")
 	timerLabel = header:WaitForChild("Timer")
@@ -254,12 +252,12 @@ function PlaytimeRewardsController.Start(Controllers)
 	progressFill = progressBar:WaitForChild("Fill")
 	progressLabel = progressBar:WaitForChild("Label")
 
-	icon = playerGui:WaitForChild("HUD"):WaitForChild("RightIcons"):WaitForChild("PlaytimeRewards"):WaitForChild("ImageButton")
+	icon = UIRef.Await({ "HUD", "RightIcons", "PlaytimeRewards", "ImageButton" })
 
 	Controllers.PopupController.Register(frame, closeButton, icon)
 
 	collectCards(frame:WaitForChild("Rewards"))
-	local playerData = LocalPlayer:WaitForChild("PlayerData")
+	local playerData = PlayerDataClient.AwaitFolder()
 	local function fillCards()
 		local progress = PlayerProgress.Read(playerData)
 		for tierIndex, card in cards do

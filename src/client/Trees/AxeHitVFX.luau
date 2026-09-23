@@ -24,12 +24,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TreesConfig = require(ReplicatedStorage.Shared.Configs.TreesConfig)
 
 --//Packages
+local InstanceUtils = require(ReplicatedStorage.Shared.Packages.InstanceUtils)
 local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 
 local ASSET_PATH = { "VFX", "AxeHit" } -- under ReplicatedStorage.Shared.Assets
 local HOST_NAME = "AxeHitVFX" -- the marker part the burst hangs on
 local GRADIENTS_FOLDER = "Gradients" -- under ReplicatedStorage.Shared.Assets, one UIGradient per rarity
-local ASSET_WAIT_TIMEOUT = 10
 local DEFAULT_EMIT_COUNT = 10 -- for an emitter with no EmitCount attribute
 local REMOVE_SLACK = 0.1 -- extra seconds after the last particle can have died before the clone goes
 local NO_TINT_ATTRIBUTE = "NoTint"
@@ -54,18 +54,13 @@ local function EmitDelayOf(emitter: ParticleEmitter): number
 	return if typeof(delay) == "number" then math.max(delay, 0) else 0
 end
 
--- Walks ASSET_PATH down from Shared.Assets with WaitForChild, warning with the full
--- dotted path if a segment never shows up.
+-- Walks ASSET_PATH down from Shared.Assets, waiting as long as it takes: these
+-- assets are in the Rojo project, so a segment that isn't here yet is replicating
+-- rather than absent, and the 10s bound this used to carry cost a slow join its
+-- axe hit VFX for the whole session.
 local function ResolveTemplate(): Attachment?
-	local instance: Instance = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")
-	for _, segment in ASSET_PATH do
-		local child = instance:WaitForChild(segment, ASSET_WAIT_TIMEOUT)
-		if not child then
-			warn(`[Trees] Shared.Assets.{table.concat(ASSET_PATH, ".")} not found - no axe hit VFX`)
-			return nil
-		end
-		instance = child
-	end
+	local assets = InstanceUtils.AwaitPath(ReplicatedStorage, { "Shared", "Assets" }, "AxeHitVFX")
+	local instance = InstanceUtils.AwaitPath(assets, ASSET_PATH, "AxeHitVFX")
 	if not instance:IsA("Attachment") then
 		warn(`[Trees] Shared.Assets.{table.concat(ASSET_PATH, ".")} is a {instance.ClassName}, not an Attachment - no axe hit VFX`)
 		return nil

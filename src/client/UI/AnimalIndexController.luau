@@ -24,7 +24,6 @@
 ]]
 
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
@@ -36,8 +35,9 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local UIRef = require(script.Parent.UIRef)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
-local localPlayer = Players.LocalPlayer
 
 local RARITIES = { "Common", "UnCommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Cosmic" }
 
@@ -341,8 +341,8 @@ local function OnEquipBatPressed()
 	Net:Invoke(RemoteConfig.Bats.EquipBat.Name, if equipped then "" else area)
 end
 
-local function BuildUI(playerGui: Instance)
-	local mainFrames = playerGui:WaitForChild("Main"):WaitForChild("Frames")
+local function BuildUI()
+	local mainFrames = UIRef.Await({ "Main", "Frames" })
 	animalIndexFrame = mainFrames:WaitForChild("AnimalIndex") :: Frame
 
 	-- Held as the frame rather than just the button because hiding it has to take
@@ -352,7 +352,7 @@ local function BuildUI(playerGui: Instance)
 	claimAllButton = claimAllFrame:WaitForChild("TextButton") :: TextButton
 	claimAllButton.Activated:Connect(OnClaimAllPressed)
 
-	noticeImage = playerGui:WaitForChild("HUD"):WaitForChild("LeftIcons"):WaitForChild("LeftIconsFrame"):WaitForChild("Index"):WaitForChild("Notice") :: ImageLabel
+	noticeImage = UIRef.Await({ "HUD", "LeftIcons", "LeftIconsFrame", "Index", "Notice" }) :: ImageLabel
 
 	biomesList = animalIndexFrame:WaitForChild("Biomes"):WaitForChild("BiomesList"):WaitForChild("ScrollingFrame") :: ScrollingFrame
 	content = animalIndexFrame:WaitForChild("Content") :: ScrollingFrame
@@ -394,13 +394,12 @@ local function BuildUI(playerGui: Instance)
 
 	-- The server is the only writer, so the label follows PlayerData rather than
 	-- an optimistic local guess about whether the equip took.
-	local playerData = localPlayer:WaitForChild("PlayerData")
-	equippedBatValue = playerData:WaitForChild("EquippedBat") :: StringValue
+	equippedBatValue = PlayerDataClient.Await("EquippedBat") :: StringValue
 	equippedBatValue.Changed:Connect(RefreshCurrentBiome)
 
 	-- Pushed by IndexService once the profile loads (not part of the saved
 	-- template), so waiting on it also guarantees GetStatus won't return nil.
-	unclaimedValue = playerData:WaitForChild("UnclaimedIndexRewards") :: NumberValue
+	unclaimedValue = PlayerDataClient.Await("UnclaimedIndexRewards") :: NumberValue
 	unclaimedValue.Changed:Connect(OnUnclaimedChanged)
 
 	for _, biomeFrame in biomesList:GetChildren() do
@@ -424,8 +423,7 @@ local function BuildUI(playerGui: Instance)
 end
 
 function AnimalIndexController.Start()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	BuildUI(playerGui)
+	BuildUI()
 
 	RefreshStatus()
 	OnUnclaimedChanged()

@@ -31,13 +31,13 @@ local ClimbPartsGenerationConfig = require(ReplicatedStorage.Shared.Configs.Clim
 local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
 
 --//Packages
+local InstanceUtils = require(ReplicatedStorage.Shared.Packages.InstanceUtils)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Controllers
 local ToggleClimbPartController = require(script.Parent.ToggleClimbPartController)
 
-local ASSET_WAIT_TIMEOUT = 10
 
 --//Cache
 type MarkerState = {
@@ -200,17 +200,11 @@ local function OnMarkerRemoved(marker: Instance)
 end
 
 function ClimbGenerationController.Start()
-	local instance: Instance = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")
-	for _, segment in ClimbPartsGenerationConfig.AssetPath do
-		local child = instance:WaitForChild(segment, ASSET_WAIT_TIMEOUT)
-		if not child then
-			warn(
-				`[ClimbGeneration] Shared.Assets.{table.concat(ClimbPartsGenerationConfig.AssetPath, ".")} not found - no climb walls will generate`
-			)
-			return
-		end
-		instance = child
-	end
+	-- Waits as long as it takes: Shared.Assets is in the Rojo project, so a segment
+	-- that isn't here yet is replicating, not absent. The 10s bound this used to
+	-- carry meant a slow join generated no climb walls at all for the session.
+	local assets = InstanceUtils.AwaitPath(ReplicatedStorage, { "Shared", "Assets" }, "ClimbGeneration")
+	local instance = InstanceUtils.AwaitPath(assets, ClimbPartsGenerationConfig.AssetPath, "ClimbGeneration")
 
 	if not (instance:IsA("Model") and instance.PrimaryPart) then
 		warn(

@@ -51,6 +51,7 @@ local TeleportController = require(script.Parent.TeleportController)
 local TreadmillController = require(script.Parent.Parent.Plot.TreadmillController)
 local TreeController = require(script.Parent.Parent.Trees.TreeController)
 local UIHighlightController = require(script.Parent.UIHighlightController)
+local UIRef = require(script.Parent.UIRef)
 
 local localPlayer = Players.LocalPlayer
 local sectionsOrder = TutorialConfig.Sections
@@ -612,7 +613,7 @@ local function EnterClosePhase(sectionName: string, frame: Frame)
 end
 
 function TutorialController.Start()
-	local mainGui = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
+	local mainGui = UIRef.Main()
 	framesFolder = mainGui:WaitForChild("Frames")
 	tutorialFrame = framesFolder:WaitForChild("Tutorial")
 	tutorialText = tutorialFrame:WaitForChild("TextLabel")

@@ -65,6 +65,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Controllers
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 local ToggleClimbPartController = require(script.Parent.ToggleClimbPartController)
 local ZoneController = require(script.Parent.Parent.Zones.ZoneController)
 local NotificationController = nil -- resolved in Start from the controllers table
@@ -347,17 +348,16 @@ function BuildLadderController.Start(controllers)
 	end
 	NotificationController = controllers and controllers.NotificationController
 
-	-- WaitForDataController has already blocked the whole client on PlayerData
-	-- existing, and Wood is in the profile template, so this is just a lookup.
-	local woodValue = localPlayer:WaitForChild("PlayerData"):WaitForChild("Wood", 10)
-	if not (woodValue and woodValue:IsA("NumberValue")) then
-		warn("[BuildLadder] PlayerData.Wood not found - climb tiles can't be paid for")
-		return
-	end
-	serverWood = woodValue.Value
-	woodValue:GetPropertyChangedSignal("Value"):Connect(function()
-		serverWood = woodValue.Value -- chops, admin commands, and our own spends landing
+	-- Non-blocking, and deliberately not a precondition for anything below: Wood is
+	-- in the profile template so it will replicate, and until it does AvailableWood()
+	-- reads 0, which is the honest answer rather than a reason to disable building
+	-- for the session. This used to be a 10s WaitForChild whose expiry returned out
+	-- of Start, taking the ack handler, the zone reset, the effects folder and the
+	-- scan loop with it - on a slow join ladders were dead until the player rejoined.
+	PlayerDataClient.Observe("Wood", function(value: number)
+		serverWood = value -- chops, admin commands, and our own spends landing
 	end)
+
 	Net:Connect(RemoteConfig.Climb.BuildTilesAck.Name, OnBuildTilesAck)
 
 	ZoneController.ZoneChanged:Connect(function(newZone: string)

@@ -10,25 +10,23 @@
 	the Wood value, so there's nothing to refresh on PromptProductPurchaseFinished.
 ]]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local WoodProductConfig = require(ReplicatedStorage.Shared.Configs.WoodProductConfig)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
-local LocalPlayer = Players.LocalPlayer
 
 local WoodProductController = {}
 
 function WoodProductController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local button = playerGui:WaitForChild("HUD"):WaitForChild("Monetization"):WaitForChild("WoodProduct") :: TextButton
+	local button = UIRef.Await({ "HUD", "Monetization", "WoodProduct" }) :: TextButton
 	local amount = button:WaitForChild("Amount") :: TextLabel
 
-	local playerData = LocalPlayer:WaitForChild("PlayerData")
-	local woodValue = playerData:WaitForChild("Wood") :: NumberValue
-	local capacityValue = playerData:WaitForChild("WoodCapacity") :: NumberValue
+	local woodValue = PlayerDataClient.Await("Wood") :: NumberValue
+	local capacityValue = PlayerDataClient.Await("WoodCapacity") :: NumberValue
 	local function refreshAmount()
 		local fill = WoodProductConfig.AmountFor(woodValue.Value, capacityValue.Value)
 		amount.Text = if fill > 0 then `+{fill}` else "FULL"

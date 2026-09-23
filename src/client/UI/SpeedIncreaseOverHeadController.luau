@@ -4,16 +4,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 --//Pacakges
-local Trove = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("Trove"))
-local ModelUtils = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("ModelUtils"))
-local PartUtils = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("PartUtils"))
-local NumberFormat = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("NumberFormat"))
+local InstanceUtils = require(ReplicatedStorage.Shared.Packages.InstanceUtils)
+local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
+local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
+local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
 --//Configs
-local TreadmillConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Configs"):WaitForChild("TreadmillConfig"))
+local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig)
 
 --//Controllers
 local TreadmillController = require(script.Parent.Parent.Plot.TreadmillController)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 --//CONSTS
 local MOVE_AMOUNT = 6
@@ -22,8 +24,16 @@ local TREADMILL_HEIGHT_OFFSET = .5 -- studs above the treadmill model's top the 
 local TREADMILL_SIDE_SPREAD = 1 -- max sideways drift (along the treadmill's right axis) per unit of rise
 
 --//Cache
-local SpeedIncreaseGuiTemplate = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")
-    :WaitForChild("BillBoards"):WaitForChild("SpeedIncreaseGui")
+-- Resolved on first use, not at module scope: init.client.luau requires every
+-- controller synchronously, so a wait out here stalls every controller queued
+-- behind this one until the asset replicates.
+local speedIncreaseGuiTemplate: Instance? = nil
+local function SpeedIncreaseGuiTemplate(): Instance
+	if not speedIncreaseGuiTemplate then
+		speedIncreaseGuiTemplate = InstanceUtils.AwaitPath(ReplicatedStorage, { "Shared", "Assets", "BillBoards", "SpeedIncreaseGui" }, "SpeedIncreaseOverHead")
+	end
+	return speedIncreaseGuiTemplate :: Instance
+end
 local localPlayer = Players.LocalPlayer
 local random = Random.new()
 
@@ -62,7 +72,7 @@ local function RunSpeedIncreaseAnimation(amount: number)
     trove:Add(newPart)
     newPart.Position = topPosition
 
-    local newGui = SpeedIncreaseGuiTemplate:Clone()
+    local newGui = SpeedIncreaseGuiTemplate():Clone()
     trove:Add(newGui)
     newGui.SpeedIncreaseAmount.Text = `+{NumberFormat.Format(amount)} Speed`
     newGui.Adornee = newPart
@@ -88,9 +98,8 @@ local function RunSpeedIncreaseAnimation(amount: number)
 end
 
 function SpeedIncreaseOverHeadController.Start()
-    local playerData = localPlayer:WaitForChild("PlayerData")
-    local speedValue = playerData:WaitForChild("Speed") :: NumberValue
-    onTreadmill = playerData:WaitForChild(TreadmillConfig.X2Boost.ON_TREADMILL_VALUE) :: BoolValue
+    local speedValue = PlayerDataClient.Await("Speed") :: NumberValue
+    onTreadmill = PlayerDataClient.Await(TreadmillConfig.X2Boost.ON_TREADMILL_VALUE) :: BoolValue
 
     -- Seeded before connecting so the initial data sync's value doesn't read as a gain.
     local lastSpeed = speedValue.Value

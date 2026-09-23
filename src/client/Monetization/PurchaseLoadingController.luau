@@ -10,6 +10,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
 local MonetizationUtils = require(ReplicatedStorage.Shared.Utils.MonetizationUtils)
 local ConfettiController = require(script.Parent.Parent.Confetti.ConfettiController)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -36,8 +37,7 @@ local currentProductId: number?
 
 local function ensureLoaded()
 	if overlay then return end
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local mainGui = playerGui:WaitForChild("Main")
+	local mainGui = UIRef.Main()
 	overlay = mainGui:WaitForChild("PurchaseLoadingOverlay")
 	spinner = overlay:WaitForChild("Spinner")
 	orbitContainer = overlay:WaitForChild("OrbitContainer")

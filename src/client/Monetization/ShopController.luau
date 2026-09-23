@@ -12,6 +12,8 @@ local PacksConfig = require(ReplicatedStorage.Shared.Configs.PacksConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -120,7 +122,7 @@ end
 -- same figure - the two can't drift.
 local function wirePackSection(sectionFrame: Frame, entries, productIds, packType: string, prefix: string)
 	local packsFolder = sectionFrame:WaitForChild("MoneyPacks")
-	local playerData = LocalPlayer:WaitForChild("PlayerData")
+	local playerData = PlayerDataClient.AwaitFolder()
 	local amountLabels: { [number]: TextLabel } = {}
 
 	local function refreshAmounts()
@@ -265,8 +267,7 @@ local function wireShopButtons(shopFrame: Frame, scrollingFrame: ScrollingFrame)
 end
 
 function ShopController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local shopFrame = playerGui:WaitForChild("Main"):WaitForChild("Frames"):WaitForChild("Shop")
+	local shopFrame = UIRef.Await({ "Main", "Frames", "Shop" })
 	local scrollingFrame = shopFrame:WaitForChild("ScrollingFrame")
 
 	local x2SpeedFrame = scrollingFrame:WaitForChild("x2 SpeedFrame")

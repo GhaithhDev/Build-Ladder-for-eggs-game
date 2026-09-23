@@ -11,10 +11,18 @@ local Players = game:GetService("Players")
 -- carries the tag with it, so it binds the moment it's parented into the world.
 local TagBinder = {}
 
-local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+-- Resolved on first use, not at module scope: init.client.luau requires every
+-- controller synchronously, so a wait out here holds up every controller behind it.
+local cachedPlayerGui: Instance? = nil
+local function PlayerGui(): Instance
+	if not cachedPlayerGui then
+		cachedPlayerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	end
+	return cachedPlayerGui :: Instance
+end
 
 local function isRendered(instance: Instance): boolean
-	return instance:IsDescendantOf(playerGui) or instance:IsDescendantOf(workspace)
+	return instance:IsDescendantOf(PlayerGui()) or instance:IsDescendantOf(workspace)
 end
 
 function TagBinder.Bind(tag: string, setup: (GuiObject) -> (), cleanup: (GuiObject) -> ())

@@ -14,13 +14,10 @@
 	still shows instantly (Wood drops, in-flight is untouched, clamped at 0).
 ]]
 
---//Services
-local Players = game:GetService("Players")
-
 --//Controllers
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
+local UIRef = require(script.Parent.UIRef)
 local WoodCollect = require(script.Parent.Parent.UIEffects.WoodCollect)
-
-local localPlayer = Players.LocalPlayer
 
 local WoodDisplayController = {}
 
@@ -35,14 +32,11 @@ local function Refresh(woodValue: NumberValue, capacityValue: NumberValue)
 end
 
 function WoodDisplayController.Start()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	local woodFrame = playerGui:WaitForChild("HUD"):WaitForChild("Stats"):WaitForChild("Wood")
-	backgroundLabel = woodFrame:WaitForChild("TextBackground") :: TextLabel
-	amountLabel = backgroundLabel:WaitForChild("Amount") :: TextLabel
+	backgroundLabel = UIRef.Await({ "HUD", "Stats", "Wood", "TextBackground" }) :: TextLabel
+	amountLabel = UIRef.Await({ "HUD", "Stats", "Wood", "TextBackground", "Amount" }) :: TextLabel
 
-	local playerData = localPlayer:WaitForChild("PlayerData")
-	local woodValue = playerData:WaitForChild("Wood") :: NumberValue
-	local capacityValue = playerData:WaitForChild("WoodCapacity") :: NumberValue
+	local woodValue = PlayerDataClient.Await("Wood") :: NumberValue
+	local capacityValue = PlayerDataClient.Await("WoodCapacity") :: NumberValue
 
 	local function OnChanged()
 		Refresh(woodValue, capacityValue)

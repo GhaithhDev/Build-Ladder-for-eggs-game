@@ -36,8 +36,16 @@ local InstanceUtils = require(ReplicatedStorage.Shared.Packages.InstanceUtils)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Cache
-local NoticeTemplate = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")
-	:WaitForChild("BillBoards"):WaitForChild("NoticeGui")
+-- Resolved on first use, not at module scope: init.client.luau requires every
+-- controller synchronously, so a wait out here stalls every controller queued
+-- behind this one until the asset replicates.
+local noticeTemplate: Instance? = nil
+local function NoticeTemplate(): Instance
+	if not noticeTemplate then
+		noticeTemplate = InstanceUtils.AwaitPath(ReplicatedStorage, { "Shared", "Assets", "BillBoards", "NoticeGui" }, "AffordNotice")
+	end
+	return noticeTemplate :: Instance
+end
 
 local localPlayer = Players.LocalPlayer
 
@@ -57,7 +65,7 @@ end
 -- Clones the "!" onto `anchor` and keeps it in step with the given keys'
 -- Affordable* attributes until the billboard is destroyed.
 function AffordNoticeController.Attach(anchor: BasePart, keys: { string }, side: number)
-	local notice = NoticeTemplate:Clone()
+	local notice = NoticeTemplate():Clone()
 	notice.Size = UDim2.fromScale(side, side) -- Scale = studs
 	-- The template's authored StudsOffset was for whatever it was last adorned
 	-- to; the placement is recomputed from this anchor's own bounds.

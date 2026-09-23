@@ -16,7 +16,6 @@
 ]]
 
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
@@ -24,6 +23,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 -- MonetizationConfig.GamePasses category and key of the one pass mirrored to the
 -- client, and the PlayerData key it's mirrored into (both VIPService's).
@@ -33,7 +33,6 @@ local DATA_KEY = "VIP"
 
 local PROMPT_COOLDOWN = 5 -- seconds before a refused swing asks for the dialog again
 
-local LocalPlayer = Players.LocalPlayer
 
 --//Cache
 local owned = false
@@ -67,8 +66,7 @@ end
 function VIPController.Start()
 	-- Untimed, like every other PlayerData read: the folder and the value land
 	-- together, a moment after the profile loads.
-	local playerData = LocalPlayer:WaitForChild("PlayerData")
-	local value = playerData:WaitForChild(DATA_KEY) :: BoolValue
+	local value = PlayerDataClient.Await(DATA_KEY) :: BoolValue
 
 	owned = value.Value
 	resolved = true

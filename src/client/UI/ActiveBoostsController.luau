@@ -9,13 +9,13 @@
 	boost) is a config-only change, no edits here.
 ]]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local ActiveBoostsConfig = require(ReplicatedStorage.Shared.Configs.ActiveBoostsConfig)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
+local UIRef = require(script.Parent.UIRef)
 
-local LocalPlayer = Players.LocalPlayer
 
 local ActiveBoostsController = {}
 
@@ -67,13 +67,11 @@ local function updateRow(container: Frame, template: Frame, entry: ActiveBoostsC
 end
 
 local function wirePlayerScope(container: Frame, template: Frame, entry: ActiveBoostsConfig.BoostEntry)
-	local playerData = LocalPlayer:WaitForChild("PlayerData")
-	local value = playerData:WaitForChild(entry.ValueName, 5)
-	if not value then return end
-
-	updateRow(container, template, entry, value.Value)
-	value.Changed:Connect(function()
-		updateRow(container, template, entry, value.Value)
+	-- Observe rather than a 5s wait that silently dropped the row: these values are
+	-- synced by their own services well after the profile loads, so on a slow join
+	-- the boost simply never appeared in the HUD for the rest of the session.
+	PlayerDataClient.Observe(entry.ValueName, function(value: any)
+		updateRow(container, template, entry, value)
 	end)
 end
 
@@ -93,8 +91,7 @@ local function wireServerScope(container: Frame, template: Frame, entry: ActiveB
 end
 
 function ActiveBoostsController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local container = playerGui:WaitForChild("HUD"):WaitForChild("ActiveBoosts")
+	local container = UIRef.Await({ "HUD", "ActiveBoosts" })
 	local template = container:WaitForChild("BoostEntryTemplate")
 
 	for _, entry in ActiveBoostsConfig do

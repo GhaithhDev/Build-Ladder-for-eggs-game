@@ -8,6 +8,7 @@ local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.Monetization
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TrailsConfig = require(ReplicatedStorage.Shared.Configs.TrailsConfig)
 local AurasConfig = require(ReplicatedStorage.Shared.Configs.AurasConfig)
+local UIRef = require(script.Parent.UIRef)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -42,9 +43,7 @@ local CATEGORIES = {
 }
 
 function TrailsAndAurasController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local inventoryFrame = playerGui:WaitForChild("Main"):WaitForChild("Frames")
-	:WaitForChild("Aura/Trail")
+	local inventoryFrame = UIRef.Await({ "Main", "Frames", "Aura/Trail" })
 
 	local lastStatus = nil
 	local refreshStatus -- forward-declared: button handlers below close over this

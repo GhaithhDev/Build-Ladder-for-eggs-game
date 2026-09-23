@@ -13,7 +13,6 @@
 ]]
 
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
@@ -25,8 +24,8 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local GuiFadeUtils = require(ReplicatedStorage.Shared.Packages.GuiFadeUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
+local UIRef = require(script.Parent.UIRef)
 
-local localPlayer = Players.LocalPlayer
 
 local ENTER_TIME = 0.5
 local HOLD_TIME = 3
@@ -61,8 +60,7 @@ local function EnsureFrames()
 	if notificationsFrame then
 		return
 	end
-	notificationsFrame = localPlayer:WaitForChild("PlayerGui"):WaitForChild("Main")
-		:WaitForChild("Notifications"):WaitForChild("NotificationsFrame")
+	notificationsFrame = UIRef.Await({ "Main", "Notifications", "NotificationsFrame" })
 	template = notificationsFrame:WaitForChild("Template") :: Frame
 	NotiifcationGradientsContainer = notificationsFrame:WaitForChild("NotificationGradients")
 	template.Visible = false

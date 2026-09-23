@@ -7,6 +7,8 @@ local MonetizationConfig = require(ReplicatedStorage.Shared.Configs.Monetization
 local SpeedPassConfig = require(ReplicatedStorage.Shared.Configs.SpeedPassConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -26,14 +28,13 @@ local function tryShowLivePrice(label: TextLabel, productId: number)
 end
 
 function SpeedPassController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local x2Speed = playerGui:WaitForChild("HUD"):WaitForChild("LeftIcons"):WaitForChild("LeftIconsFrame"):WaitForChild("x2Speed")
+	local x2Speed = UIRef.Await({ "HUD", "LeftIcons", "LeftIconsFrame", "x2Speed" })
 
 	local button = x2Speed:WaitForChild("Button")
 	local tierLabel = x2Speed:WaitForChild("TierLabel")
 	local priceLabel = x2Speed:WaitForChild("PriceLabel")
 	local notice = x2Speed:WaitForChild("Notice")
-	local onTreadmill = LocalPlayer:WaitForChild("PlayerData"):WaitForChild(TreadmillConfig.X2Boost.ON_TREADMILL_VALUE) :: BoolValue
+	local onTreadmill = PlayerDataClient.Await(TreadmillConfig.X2Boost.ON_TREADMILL_VALUE) :: BoolValue
 
 	local currentNextTierProductId: number? = nil
 

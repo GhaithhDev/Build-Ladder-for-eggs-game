@@ -19,7 +19,6 @@
 
 --//Services
 local ReplicatedStorage = game.ReplicatedStorage
-local Players = game:GetService("Players")
 
 --//CONSTS
 local NOT_SELECTED_ICON = "rbxassetid://99496547504894"
@@ -30,7 +29,7 @@ local FORCED_HOLD = "Forced"
 
 --//Pacakges
 local TopBarPlusIcon: any = require(ReplicatedStorage.Shared.Packages.topbarplus)
-local localPlayer = Players.LocalPlayer
+local UIRef = require(script.Parent.UIRef)
 local isHidden = false -- the player's own toggle, not what's on screen (see IsHidden)
 local holds: { [string]: true } = {}
 local holdCount = 0
@@ -43,7 +42,7 @@ local HideHUDController = {}
 -- order task.spawn lands them, and the tutorial may force-hide before we're up.
 local function GetHud(): ScreenGui
 	if not hud then
-		hud = localPlayer:WaitForChild("PlayerGui"):WaitForChild("HUD") :: ScreenGui
+		hud = UIRef.HUD()
 	end
 	return hud :: ScreenGui
 end

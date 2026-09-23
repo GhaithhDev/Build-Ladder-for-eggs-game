@@ -46,11 +46,22 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
 
 --//Packages
+local InstanceUtils = require(ReplicatedStorage.Shared.Packages.InstanceUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local UIRef = require(script.Parent.UIRef)
 
 local LocalPlayer = Players.LocalPlayer
-local RarityGradients = ReplicatedStorage.Shared.Assets:WaitForChild("Gradients")
+-- Resolved on first use, not at module scope: init.client.luau requires every
+-- controller synchronously, so a wait out here stalls every controller queued
+-- behind this one until the asset replicates.
+local rarityGradients: Instance? = nil
+local function RarityGradients(): Instance
+	if not rarityGradients then
+		rarityGradients = InstanceUtils.AwaitPath(ReplicatedStorage, { "Shared", "Assets", "Gradients" }, "Axes")
+	end
+	return rarityGradients :: Instance
+end
 
 local AxesController = {}
 
@@ -91,7 +102,7 @@ local function setRarityGradient(label: TextLabel, rarity: string)
 			child:Destroy()
 		end
 	end
-	local gradient = RarityGradients:FindFirstChild(rarity)
+	local gradient = RarityGradients():FindFirstChild(rarity)
 	if gradient then
 		gradient:Clone().Parent = label
 	else
@@ -128,8 +139,7 @@ local function tryShowLivePrice(button: TextButton, productId: number)
 end
 
 function AxesController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local frame = playerGui:WaitForChild("Main"):WaitForChild("Frames"):WaitForChild("AxesFrame")
+	local frame = UIRef.Await({ "Main", "Frames", "AxesFrame" })
 	local list = frame:WaitForChild("ScrollingFrame") :: ScrollingFrame
 	local template = list:WaitForChild("UIListLayout"):WaitForChild("Template") :: Frame
 

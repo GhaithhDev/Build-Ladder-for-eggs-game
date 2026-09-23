@@ -48,17 +48,34 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 --//Configs
-local EggGuardsConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Configs"):WaitForChild("EggGuardsConfig"))
+local EggGuardsConfig = require(ReplicatedStorage.Shared.Configs.EggGuardsConfig)
 
 --//Packages
-local Trove = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("Trove"))
-local InstanceUtils = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("InstanceUtils"))
-local ModelUtils = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("ModelUtils"))
+local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
+local InstanceUtils = require(ReplicatedStorage.Shared.Packages.InstanceUtils)
+local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 
 --//Cache
-local AnimalNoticeTemplate = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")
-	:WaitForChild("BillBoards"):WaitForChild("NoticeGui")
-local AnimalTemplates = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets"):WaitForChild("Animals")
+-- Resolved on first use, not at module scope: init.client.luau requires every
+-- controller synchronously, so a wait out here stalls every controller queued
+-- behind this one until the asset replicates.
+local animalNoticeTemplate: Instance? = nil
+local function AnimalNoticeTemplate(): Instance
+	if not animalNoticeTemplate then
+		animalNoticeTemplate = InstanceUtils.AwaitPath(ReplicatedStorage, { "Shared", "Assets", "BillBoards", "NoticeGui" }, "GuardAlert")
+	end
+	return animalNoticeTemplate :: Instance
+end
+-- Resolved on first use, not at module scope: init.client.luau requires every
+-- controller synchronously, so a wait out here stalls every controller queued
+-- behind this one until the asset replicates.
+local animalTemplates: Instance? = nil
+local function AnimalTemplates(): Instance
+	if not animalTemplates then
+		animalTemplates = InstanceUtils.AwaitPath(ReplicatedStorage, { "Shared", "Assets", "Animals" }, "GuardAlert")
+	end
+	return animalTemplates :: Instance
+end
 
 local ALERT_MODES = { WakingUp = true, Chasing = true }
 
@@ -68,7 +85,7 @@ local GuardAlertController = {}
 -- above its root part's centre, and the bounding box size itself. Prefers the
 -- species template (see header); `root` is only needed for the live fallback.
 local function MeasureGuard(guard: Model, root: BasePart): (number, Vector3)
-	local template = AnimalTemplates:FindFirstChild(guard.Name)
+	local template = AnimalTemplates():FindFirstChild(guard.Name)
 	local model: Model = if template and template:IsA("Model") and template.PrimaryPart then template else guard
 	local modelRoot: BasePart = model.PrimaryPart or root
 
@@ -92,7 +109,7 @@ local function BuildNotice(guard: Model, root: BasePart): (BillboardGui, UIScale
 	)
 	local gap = side * EggGuardsConfig.ALERT_NOTICE_GAP_FRACTION
 
-	local notice = AnimalNoticeTemplate:Clone()
+	local notice = AnimalNoticeTemplate():Clone()
 	notice.Size = UDim2.fromScale(side, side) -- Scale = studs
 	-- The template's authored StudsOffset was for whatever it was last adorned
 	-- to; the whole placement is recomputed from this guard's own bounds.

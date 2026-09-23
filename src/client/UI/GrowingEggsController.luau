@@ -32,6 +32,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local UIRef = require(script.Parent.UIRef)
 
 local localPlayer = Players.LocalPlayer
 
@@ -261,8 +262,7 @@ local function UpdateCountdowns()
 end
 
 function GrowingEggsController.Start()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	local mainFrames = playerGui:WaitForChild("Main"):WaitForChild("Frames")
+	local mainFrames = UIRef.Await({ "Main", "Frames" })
 	BuildUI(mainFrames)
 
 	local plotsFolder = Workspace:WaitForChild("Functional"):WaitForChild("Spawns"):WaitForChild("Plots")

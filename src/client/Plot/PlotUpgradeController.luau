@@ -31,6 +31,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
 --//Controllers
 local AffordNoticeController = require(script.Parent.Parent.UI.AffordNoticeController)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 local BaseModels = ReplicatedStorage.Shared.Assets.BaseModels
 
@@ -118,8 +119,7 @@ local function SetupPlot(plotFolder: Instance)
 end
 
 function PlotUpgradeController.Start()
-	local playerData = localPlayer:WaitForChild("PlayerData")
-	local baseLevelValue = playerData:WaitForChild("BaseLevel") :: NumberValue
+	local baseLevelValue = PlayerDataClient.Await("BaseLevel") :: NumberValue
 
 	baseLevelValue:GetPropertyChangedSignal("Value"):Connect(function()
 		RefreshSignText(baseLevelValue.Value)

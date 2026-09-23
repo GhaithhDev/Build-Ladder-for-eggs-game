@@ -34,15 +34,14 @@
 
 --//Services
 local GuiService = game:GetService("GuiService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 --//Configs
 local IndicatorConfig = require(ReplicatedStorage.Shared.Configs.UIEffects.ObjectiveIndicator)
+local UIRef = require(script.Parent.UIRef)
 
-local localPlayer = Players.LocalPlayer
 
 local ObjectiveIndicatorController = {}
 
@@ -488,15 +487,18 @@ function ObjectiveIndicatorController.IsPointing(target: Target): boolean
 end
 
 local function Resolve()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	local found = playerGui:WaitForChild("ObjectiveIndicator", 10)
-	if not found or not found:IsA("ScreenGui") then
-		warn("ObjectiveIndicatorController: PlayerGui.ObjectiveIndicator is missing - run tools/GenerateObjectiveIndicatorGui.lua in Studio. Indicators are disabled.")
+	-- Waits as long as it takes rather than timing out. The 10s bound this used to
+	-- carry turned a slow join into "the gui is missing, run the generator tool",
+	-- which was never true - the ScreenGui was simply still replicating - and
+	-- indicators stayed dead for the rest of the session.
+	local found = UIRef.Await({ "ObjectiveIndicator" })
+	if not found:IsA("ScreenGui") then
+		warn("ObjectiveIndicatorController: PlayerGui.ObjectiveIndicator isn't a ScreenGui. Indicators are disabled.")
 		return
 	end
-	local foundTemplate = found:FindFirstChild("Template")
-	if not foundTemplate or not foundTemplate:IsA("Frame") then
-		warn("ObjectiveIndicatorController: ObjectiveIndicator.Template is missing. Indicators are disabled.")
+	local foundTemplate = UIRef.Await({ "ObjectiveIndicator", "Template" })
+	if not foundTemplate:IsA("Frame") then
+		warn("ObjectiveIndicatorController: ObjectiveIndicator.Template isn't a Frame. Indicators are disabled.")
 		return
 	end
 	gui = found
@@ -522,10 +524,11 @@ local function Resolve()
 end
 
 -- Resolved off the main bootstrap thread: Init is called inline for every
--- controller, so the wait below (up to 10 seconds of it, when PlayerGui is slow to
--- replicate) froze every other controller's Init and Start behind it. Point stays
--- callable from the first frame - anything asked for before the gui lands is
--- queued and replayed here, so a tutorial step firing during the join isn't lost.
+-- controller, so the wait below - now unbounded, since PlayerGui can be slow to
+-- replicate and that is not a failure - would otherwise freeze every other
+-- controller's Init and Start behind it. Point stays callable from the first frame:
+-- anything asked for before the gui lands is queued and replayed here, so a
+-- tutorial step firing during the join isn't lost.
 function ObjectiveIndicatorController.Init()
 	task.spawn(function()
 		Resolve()

@@ -47,6 +47,8 @@ local BigNumber = require(ReplicatedStorage.Shared.Modules.BigNumber)
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
+local UIRef = require(script.Parent.UIRef)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -164,9 +166,8 @@ local PANELS: { Panel } = {
 }
 
 function UpgradesShopController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local frame = playerGui:WaitForChild("Main"):WaitForChild("Frames"):WaitForChild("UpgradesShop")
-	local playerData = LocalPlayer:WaitForChild("PlayerData")
+	local frame = UIRef.Await({ "Main", "Frames", "UpgradesShop" })
+	local playerData = PlayerDataClient.AwaitFolder()
 
 	local refreshers: { () -> () } = {}
 

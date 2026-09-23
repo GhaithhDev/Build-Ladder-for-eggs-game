@@ -21,7 +21,6 @@
 
 --//Services
 local Debris = game:GetService("Debris")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
@@ -33,8 +32,9 @@ local WoodCollectConfig = require(ReplicatedStorage.Shared.Configs.UIEffects.Woo
 --//Controllers
 local SoundController = require(script.Parent.Parent.Sound.SoundController)
 local TreeController = require(script.Parent.Parent.Trees.TreeController)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
-local localPlayer = Players.LocalPlayer
 
 local GUI_DISPLAY_ORDER = 150 -- above Main (0), below ConfettiController's 199
 local FRAME_Z_INDEX = 2 -- flying frames draw over their own trail ghosts (ZIndex 1)
@@ -373,9 +373,7 @@ function WoodCollect.Play(count: number, originWorld: Vector3?)
 end
 
 function WoodCollect.Start()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	local hud = playerGui:WaitForChild("HUD")
-	woodFrame = hud:WaitForChild("Stats"):WaitForChild("Wood") :: Frame
+	woodFrame = UIRef.Await({ "HUD", "Stats", "Wood" }) :: Frame
 	woodIcon = woodFrame:WaitForChild("WoodIcon") :: ImageLabel
 	amountLabel = woodFrame:WaitForChild("TextBackground"):WaitForChild("Amount") :: TextLabel
 	woodScale = EnsureUIScale(woodFrame)
@@ -389,10 +387,9 @@ function WoodCollect.Start()
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = GUI_DISPLAY_ORDER
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Parent = playerGui
+	gui.Parent = UIRef.PlayerGui()
 
-	local playerData = localPlayer:WaitForChild("PlayerData")
-	local woodValue = playerData:WaitForChild("Wood") :: NumberValue
+	local woodValue = PlayerDataClient.Await("Wood") :: NumberValue
 	local lastWood = woodValue.Value
 	woodValue:GetPropertyChangedSignal("Value"):Connect(function()
 		local delta = woodValue.Value - lastWood

@@ -12,12 +12,12 @@ local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 --//Controllers
 local DangerCornersController = require(script.Parent.Parent.UI.DangerCornersController)
 local TeleportController = require(script.Parent.Parent.UI.TeleportController)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 local localPlayer = Players.LocalPlayer
 
 local CarryEggsController = {}
 
-local playerGui: PlayerGui
 local mainGui: ScreenGui
 local dropButton: TextButton
 
@@ -81,8 +81,7 @@ local function ListenToCharacter(character: Model)
 end
 
 function CarryEggsController.Start()
-	playerGui = localPlayer:WaitForChild("PlayerGui") :: PlayerGui
-	mainGui = playerGui:WaitForChild("Main") :: ScreenGui
+	mainGui = UIRef.Main()
 	dropButton = mainGui:WaitForChild("Frames"):WaitForChild("DropEgg") :: TextButton
 	dropButton.Visible = false
 	local dropTextButton = dropButton:WaitForChild("TextButton")

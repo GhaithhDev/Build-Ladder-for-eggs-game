@@ -1,3 +1,7 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local DataConfig = require(ReplicatedStorage.Shared.Configs.DataConfig)
+
 local Manager = {}
 Manager.Profiles = {}
 
@@ -132,6 +136,13 @@ function Manager.SyncAllToClient(Player)
 	for Key, Value in Profile.Data do
 		Manager.SyncToClient(Player, Key, Value)
 	end
+
+	-- Last, and only here: a client that sees this attribute can read any template
+	-- key without waiting. The PlayerData folder appearing is NOT that signal -
+	-- SyncToClient parents it before adding a single child (and the folder
+	-- replicates independently of the values inside it), which is what had clients
+	-- timing out on values that were still in flight.
+	Player:SetAttribute(DataConfig.DATA_LOADED_ATTRIBUTE, true)
 end
 
 return Manager

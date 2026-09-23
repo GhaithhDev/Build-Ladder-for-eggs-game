@@ -45,6 +45,7 @@ local TreesConfig = require(ReplicatedStorage.Shared.Configs.TreesConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Configs.ZoneConfig)
 
 --//Packages
+local InstanceUtils = require(ReplicatedStorage.Shared.Packages.InstanceUtils)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
@@ -451,9 +452,11 @@ local function WatchSpawnFolder(folder: Instance, levelName: string)
 	folder.ChildRemoved:Connect(OnSpawnPartRemoved)
 end
 
--- Walks `segments` down from `root` with WaitForChild, warning with the full dotted
--- path if a segment never shows up. `missing` says what won't happen without it.
-local function ResolvePath(root: Instance, segments: { string }, label: string, missing: string): Instance?
+-- For paths that may genuinely not exist - currently only the VIP grove, which an
+-- older place file simply doesn't have. Anything guaranteed to arrive eventually
+-- uses InstanceUtils.AwaitPath instead, which waits rather than reporting a slow
+-- join as a missing folder. `missing` says what won't happen without it.
+local function ResolveOptionalPath(root: Instance, segments: { string }, label: string, missing: string): Instance?
 	local instance = root
 	for _, segment in segments do
 		local child = instance:WaitForChild(segment, ASSET_WAIT_TIMEOUT)
@@ -467,12 +470,12 @@ local function ResolvePath(root: Instance, segments: { string }, label: string, 
 end
 
 function TreeController.Start()
-	local assets = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")
-	local assetsFolder = ResolvePath(assets, TreesConfig.AssetsPath, "Shared.Assets", "no trees will spawn")
-	local spawnFolder = ResolvePath(Workspace, TreesConfig.SpawnLocationsPath, "Workspace", "no trees will spawn")
-	if not (assetsFolder and spawnFolder) then
-		return
-	end
+	-- Both of these always arrive - the assets are in the Rojo project and the spawn
+	-- folders are in the place - so they wait rather than time out. Giving up on
+	-- them after 10s meant a slow join spawned no trees at all for the session.
+	local assets = InstanceUtils.AwaitPath(ReplicatedStorage, { "Shared", "Assets" }, "TreeController")
+	local assetsFolder = InstanceUtils.AwaitPath(assets, TreesConfig.AssetsPath, "TreeController")
+	local spawnFolder = InstanceUtils.AwaitPath(Workspace, TreesConfig.SpawnLocationsPath, "TreeController")
 
 	for _, levelFolder in assetsFolder:GetChildren() do
 		local templates = LoadTemplates(levelFolder)
@@ -497,7 +500,8 @@ function TreeController.Start()
 	-- The VIP grove is one flat folder of markers instead of a folder per level,
 	-- so it's watched separately and every part in it is a VIP_LEVEL tree. Absent
 	-- (an older place file) just means no VIP trees.
-	local vipFolder = ResolvePath(Workspace, TreesConfig.VIPSpawnLocationsPath, "Workspace", "no VIP trees will spawn")
+	local vipFolder =
+		ResolveOptionalPath(Workspace, TreesConfig.VIPSpawnLocationsPath, "Workspace", "no VIP trees will spawn")
 	if vipFolder then
 		WatchSpawnFolder(vipFolder, VIP_LEVEL)
 	end

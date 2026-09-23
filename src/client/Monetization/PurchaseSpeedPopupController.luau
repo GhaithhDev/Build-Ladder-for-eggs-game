@@ -19,7 +19,6 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -31,8 +30,7 @@ local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
-
-local LocalPlayer = Players.LocalPlayer
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
 local Popup = PainPointOffersConfig.Popup
 local SLIDE_IN = TweenInfo.new(Popup.SLIDE_IN_TIME, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -128,8 +126,7 @@ local function onTapped()
 end
 
 function PurchaseSpeedPopupController.Start()
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	popupFrame = playerGui:WaitForChild("HUD"):WaitForChild("PurchaseSpeedPopup") :: Frame
+	popupFrame = UIRef.Await({ "HUD", "PurchaseSpeedPopup" }) :: Frame
 	local background = popupFrame:WaitForChild("Background")
 	amountLabel = background:WaitForChild("Amount") :: TextLabel
 	local button = background:WaitForChild("Button") :: GuiButton

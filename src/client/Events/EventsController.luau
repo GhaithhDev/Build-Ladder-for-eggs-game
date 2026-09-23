@@ -16,15 +16,14 @@
 ]]
 
 --//Services
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 --//Configs
 local EventsConfig = require(ReplicatedStorage.Shared.Configs.Events.EventsConfig)
+local UIRef = require(script.Parent.Parent.UI.UIRef)
 
-local LocalPlayer = Players.LocalPlayer
 
 local NIGHT_MORNING_TWEEN_INFO = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
@@ -75,7 +74,7 @@ end
 
 function EventsController.Start()
 	local activeEventsFolder = ReplicatedStorage:WaitForChild("ActiveEvents")
-	local hud = LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("HUD")
+	local hud = UIRef.HUD()
 	local container = hud:WaitForChild("ActiveEvents")
 	local template = container:WaitForChild("Template") :: ImageButton
 	local nightMorningFrame = hud:WaitForChild("Night/Morning") :: Frame

@@ -9,7 +9,6 @@
 	is claimable.
 ]]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 --//Configs
@@ -20,8 +19,9 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local TopBarPlusIcon: any = require(ReplicatedStorage.Shared.Packages.topbarplus)
 local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
+local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
+local UIRef = require(script.Parent.UIRef)
 
-local LocalPlayer = Players.LocalPlayer
 
 local ICON_IMAGE = "rbxassetid://108470961834199"
 local CLAIMED_COLOR = Color3.fromRGB(30, 130, 40)
@@ -162,8 +162,11 @@ local function autoOpenIfReady(popupController)
 		return
 	end
 	task.delay(DailyRewardsConfig.AutoOpenDelaySeconds, function()
-		local tutorialCompleted = LocalPlayer:WaitForChild("PlayerData"):WaitForChild("TutorialCompleted", 10)
-		if not tutorialCompleted or not tutorialCompleted.Value then
+		-- Read, don't wait: a 10s WaitForChild here made "still replicating" look
+		-- identical to "tutorial not finished", so a slow join silently lost the
+		-- auto-open. If the value genuinely isn't here yet, neither is the status
+		-- below, and not auto-opening is the right answer either way.
+		if PlayerDataClient.Get("TutorialCompleted") ~= true then
 			return
 		end
 		if not lastStatus or not lastStatus.CanClaim then
@@ -190,9 +193,7 @@ function DailyRewardsController.GetClaimButton(): GuiButton?
 end
 
 function DailyRewardsController.Start(Controllers)
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	local mainGui = playerGui:WaitForChild("Main")
-	frame = mainGui:WaitForChild("Frames"):WaitForChild("DailyRewards")
+	frame = UIRef.Await({ "Main", "Frames", "DailyRewards" })
 	local header = frame:WaitForChild("Header")
 	timerLabel = header:WaitForChild("Timer")
 	local closeButton = header:WaitForChild("X")
@@ -220,7 +221,7 @@ function DailyRewardsController.Start(Controllers)
 	cards[day7:GetAttribute("Day") or 7] = day7
 
 	local confettiController = Controllers and Controllers.ConfettiController
-	local playerData = LocalPlayer:WaitForChild("PlayerData")
+	local playerData = PlayerDataClient.AwaitFolder()
 	local function fillCards()
 		local progress = PlayerProgress.Read(playerData)
 		for day, card in cards do
