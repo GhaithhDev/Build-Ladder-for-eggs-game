@@ -10,7 +10,7 @@ local localPlayer = Players.LocalPlayer
 
 local DangerCornersController = {}
 
-local cornersFolder: Instance
+local cornersFolder: Instance?
 local isDanger = false
 local activeTweens: { Tween } = {}
 
@@ -32,6 +32,10 @@ end
 local function StartPulse()
 	StopPulse()
 
+	if not cornersFolder then
+		return
+	end
+
 	for _, corner in cornersFolder:GetChildren() do
 		if not corner:IsA("GuiObject") then
 			continue
@@ -52,10 +56,22 @@ end
 local function HideCorners()
 	StopPulse()
 
+	if not cornersFolder then
+		return
+	end
+
 	for _, corner in cornersFolder:GetChildren() do
 		if corner:IsA("GuiObject") then
 			corner.Visible = false
 		end
+	end
+end
+
+local function Apply()
+	if isDanger then
+		StartPulse()
+	else
+		HideCorners()
 	end
 end
 
@@ -65,23 +81,21 @@ function DangerCornersController.ToggleDangerCorners(isInDanger: boolean)
 		return
 	end
 	isDanger = isInDanger
-
-	if isDanger then
-		StartPulse()
-	else
-		HideCorners()
-	end
+	Apply()
 end
 
--- runs during the synchronous Init phase (not Start) so cornersFolder is
--- guaranteed to be set before any other controller's Start can call
--- ToggleDangerCorners
+-- Resolved off the main bootstrap thread: Init is called inline for every
+-- controller, so waiting on replication here froze every other controller's Init
+-- and Start behind it. ToggleDangerCorners stays callable throughout - isDanger is
+-- kept either way and applied as soon as the folder lands.
 function DangerCornersController.Init()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	local mainGui = playerGui:WaitForChild("Main")
-	cornersFolder = mainGui:WaitForChild("DangerCorners")
+	task.spawn(function()
+		local playerGui = localPlayer:WaitForChild("PlayerGui")
+		local mainGui = playerGui:WaitForChild("Main")
+		cornersFolder = mainGui:WaitForChild("DangerCorners")
 
-	HideCorners()
+		Apply()
+	end)
 end
 
 return DangerCornersController

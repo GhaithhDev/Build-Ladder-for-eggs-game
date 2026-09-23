@@ -43,6 +43,7 @@ local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween
 --//Services
 local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
+local TeleportPrep = require(ServerScriptService.Server.World.TeleportPrep)
 local ZoneTrackerService = require(ServerScriptService.Server.Zones.ZoneTrackerService)
 
 local NestResetService = {}
@@ -60,8 +61,26 @@ local barrierHiddenCFrame: CFrame
 
 local function PullPlayersBack(borderPart: BasePart, groundY: number)
 	local targetZ = borderPart.Position.Z + NestResetConfig.TELEPORT_BUFFER
+	local players = ZoneTrackerService.GetPlayersInZone(ZoneConfig.Zones.Animals)
 
-	for _, player in ZoneTrackerService.GetPlayersInZone(ZoneConfig.Zones.Animals) do
+	-- Detach whatever else is driving these characters before any of them moves -
+	-- above all a climb, which lives on the client and would drag them back to the
+	-- ladder through the PivotTo below. Prepared in one pass and waited on once, so
+	-- the grace costs the same for one player as for ten. Safe to yield here:
+	-- RunNightEvent sealed the border before calling us, so nobody can use the
+	-- window to slip across. Someone who walks into the zone during it isn't pulled
+	-- back, which the next night event settles.
+	local grace = 0
+	for _, player in players do
+		grace = math.max(grace, TeleportPrep.Prepare(player))
+	end
+	if grace > 0 then
+		task.wait(grace)
+	end
+
+	for _, player in players do
+		-- Re-read the character: the grace above is a yield, so anyone who died or
+		-- left during it falls out here.
 		local character = player.Character
 		local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if not character or not rootPart then
@@ -69,11 +88,14 @@ local function PullPlayersBack(borderPart: BasePart, groundY: number)
 		end
 
 		-- Being yanked across the map mid-steal is otherwise unexplained, and
-		-- the egg they were carrying is gone with it - name it when there was
-		-- one so the loss reads as the event rather than a bug.
-		local droppedEggName = CarryEggsService.ForceDropEgg(character)
-		if droppedEggName then
-			Notify.Send(player, "info", `Night fell - you dropped your {droppedEggName}!`)
+		-- the eggs they were carrying are gone with it - name the one when
+		-- there was one, count them otherwise, so the loss reads as the event
+		-- rather than a bug.
+		local dropped = CarryEggsService.ForceDropEggs(character)
+		if #dropped == 1 then
+			Notify.Send(player, "info", `Night fell - you dropped your {dropped[1]}!`)
+		elseif #dropped > 1 then
+			Notify.Send(player, "info", `Night fell - you dropped {#dropped} eggs!`)
 		else
 			Notify.Send(player, "info", "Night fell - you got pulled back!")
 		end
@@ -81,15 +103,13 @@ local function PullPlayersBack(borderPart: BasePart, groundY: number)
 		local lookVector = character:GetPivot().LookVector
 		local targetPosition = Vector3.new(rootPart.Position.X, groundY + 3, targetZ)
 
-		-- Briefly take network ownership so the teleport lands cleanly instead
-		-- of racing the client's own physics simulation, then hand it straight
-		-- back - leaving it server-owned is what made movement feel delayed
-		-- after being pulled back.
-		--rootPart:SetNetworkOwner()
+		-- The client keeps network ownership through this. Taking it for the move
+		-- was the old attempt at stopping the teleport from racing the client's
+		-- own physics, and it only made movement feel delayed afterwards - what
+		-- was actually racing us is a climb, and TeleportPrep above ends it.
 		rootPart.AssemblyLinearVelocity = Vector3.zero
 		rootPart.AssemblyAngularVelocity = Vector3.zero
 		character:PivotTo(CFrame.lookAt(targetPosition, targetPosition + lookVector))
-		--rootPart:SetNetworkOwner(player)
 	end
 end
 

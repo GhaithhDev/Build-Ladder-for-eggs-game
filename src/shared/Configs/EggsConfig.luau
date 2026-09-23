@@ -368,7 +368,7 @@ EggsConfig.EGG_PLACEMENT_PADDING = 0.5
 
 -- Centre-to-centre distance (studs) between egg spots on a SpawnEggFloors part.
 -- A floor part can override this with an "EggSpacing" number attribute.
-EggsConfig.EGG_GRID_SPACING = 30
+EggsConfig.EGG_GRID_SPACING = 60
 
 -- Max random offset applied to each spot, as a fraction of EGG_GRID_SPACING (0 = exact grid)
 EggsConfig.EGG_GRID_JITTER = 0.25
@@ -389,8 +389,14 @@ EggsConfig.SECRET_HIGHLIGHT_OUTLINE_TRANSPARENCY = 0
 EggsConfig.CARRY_PROMPT_ACTION_TEXT = "Carry"
 EggsConfig.CARRY_PROMPT_HOLD_DURATION = 0.5
 EggsConfig.CARRY_PROMPT_MAX_DISTANCE = 8
-EggsConfig.CARRY_OFFSET = Vector3.new(0, 3, -3) -- carried egg's position relative to the rig's HumanoidRootPart
+-- Centre of the carried-egg grid, relative to the rig's HumanoidRootPart. With
+-- one egg on board that is exactly where it sits; past that, EggCarryConfig's
+-- Columns/Pitch spread the slots around this point (CarryEggsService.SlotCFrame).
+EggsConfig.CARRY_OFFSET = Vector3.new(0, 3, -3)
 EggsConfig.DropOffset = 3 -- how much studs away the egg will be from player
+-- Sideways step per egg when a whole load is dropped at once, so they land in a
+-- line instead of all on the same stud.
+EggsConfig.DropSpread = 4
 
 -- Climbs GLOBAL_SCALE_MIN..GLOBAL_SCALE_MAX one whole-unit step at a time - each
 -- step has a chance to keep climbing before finally picking a continuous value

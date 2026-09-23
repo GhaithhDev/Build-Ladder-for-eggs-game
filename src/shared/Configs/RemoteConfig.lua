@@ -7,6 +7,11 @@ return {
 
 	Monetization = {
 		ShowPurchaseLoading = { Name = "ShowPurchaseLoading", Type = "Event" },
+		-- Server to one client (packIndex, amount): a guard caught them, so show
+		-- the Speed pack offer as HUD.PurchaseSpeedPopup instead of a Robux
+		-- dialog mid-chase. Tapping it fires Shop.RequestPackPurchase like any
+		-- Shop tile, so nothing here fulfils a purchase.
+		ShowSpeedOffer = { Name = "ShowSpeedOffer", Type = "Event" },
 	},
 
 	GroupRewards = {
@@ -53,6 +58,13 @@ return {
 		HatchEgg = { Name = "HatchEgg", Type = "Event" }, -- Client to server (eggId)
 		RequestSkipEggGrowth = { Name = "RequestSkipEggGrowth", Type = "Event" }, -- Client to server (eggId) - prompts the GrowOneEgg dev product
 		RequestGrowAllEggs = { Name = "RequestGrowAllEggs", Type = "Event" }, -- Client to server - prompts the GrowAllEggs dev product
+		-- Client to server (no args): buy the next +1 EggCarryCapacity for Cash,
+		-- from the UpgradesShop's UpgradeCarry panel. Cost comes from
+		-- EggCarryConfig.UpgradeCost on both sides.
+		RequestCarryUpgrade = { Name = "RequestEggCarryUpgrade", Type = "Event" },
+		-- Client to server (no args): prompts the EggCarry1 dev product, unless
+		-- EggCarryCapacity is already maxed (then a Notify toast instead).
+		RequestCarryRobux = { Name = "RequestEggCarryRobux", Type = "Event" },
 	},
 
 	Animals = {
@@ -163,9 +175,14 @@ return {
 	},
 
 	Wood = {
-		-- Client to server (no args): buy the next +1 WoodCapacity for Cash.
-		-- Cost comes from WoodCapacityConfig.UpgradeCost on both sides.
+		-- Client to server (count: 1 or 10): buy that many +1 WoodCapacity steps
+		-- for Cash, from the UpgradesShop's UpgradeStorage panel. The price is
+		-- WoodCapacityConfig.UpgradeCostFor on both sides; the server validates
+		-- the count rather than trusting it.
 		RequestCapacityUpgrade = { Name = "RequestWoodCapacityUpgrade", Type = "Event" },
+		-- Client to server (no args): prompts the WoodCapacity10 dev product,
+		-- unless WoodCapacity is already maxed (then a Notify toast instead).
+		RequestCapacityRobux = { Name = "RequestWoodCapacityRobux", Type = "Event" },
 		-- Client to server (no args): prompts the WoodProduct dev product, unless
 		-- Wood is already at capacity (then a Notify toast instead).
 		RequestPurchase = { Name = "RequestWoodPurchase", Type = "Event" },
@@ -192,6 +209,11 @@ return {
 		-- after a BuildTiles request was processed, so the client's prediction
 		-- can drop that request from its in-flight total.
 		BuildTilesAck = { Name = "BuildClimbTilesAck", Type = "Event" },
+		-- Server to client (no args): let go of the ladder, something is about to
+		-- move this character. Climbing is client-authoritative, so a live
+		-- AlignPosition on the client's own root part would drag it straight back
+		-- through a server PivotTo. Fired by TeleportPrep.Prepare.
+		ForceStop = { Name = "ForceStopClimb", Type = "Event" },
 	},
 
 	Gifting = {

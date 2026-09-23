@@ -2,10 +2,11 @@
 --[[
 	AxeHitVFX
 
-	The particle burst where the axe lands on a tree: a clone of the
-	ReplicatedStorage.Shared.Assets.VFX.AxeHit Attachment, dropped on the trunk where the
-	blade met the bark with its up-axis (the emitters' "Top") pointing out of the tree,
-	spun a random amount about that axis so no two hits look the same. Every
+	The particle burst for a landed axe swing: a clone of the
+	ReplicatedStorage.Shared.Assets.VFX.AxeHit Attachment, hung on an invisible marker part
+	(PartUtils) created at the burst position, with its up-axis (the emitters' "Top")
+	pointing along the given normal, spun a random amount about that axis so no two hits
+	look the same. The marker part is the attachment's host and dies with it. Every
 	ParticleEmitter under it bursts its EmitCount attribute after its EmitDelay attribute
 	(seconds), the same convention the event VFX use - scaled by how big the hit was
 	(TreesConfig.HitVFX.Scale) with a little jitter, and tinted by the held axe's rarity
@@ -18,12 +19,15 @@
 
 --//Services
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 --//Configs
 local TreesConfig = require(ReplicatedStorage.Shared.Configs.TreesConfig)
 
+--//Packages
+local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
+
 local ASSET_PATH = { "VFX", "AxeHit" } -- under ReplicatedStorage.Shared.Assets
+local HOST_NAME = "AxeHitVFX" -- the marker part the burst hangs on
 local GRADIENTS_FOLDER = "Gradients" -- under ReplicatedStorage.Shared.Assets, one UIGradient per rarity
 local ASSET_WAIT_TIMEOUT = 10
 local DEFAULT_EMIT_COUNT = 10 -- for an emitter with no EmitCount attribute
@@ -140,8 +144,16 @@ function AxeHitVFX.Play(position: Vector3, normal: Vector3, scale: number?, rari
 	local jitter = math.max(cfg.Jitter, 0)
 	local strength = math.max(scale or 1, 0)
 
+	-- its own marker part at the burst position, so the attachment has somewhere to hang
+	-- that nothing else owns: it can't be swapped or destroyed under us the way a tree
+	-- part can, and it goes away with the clone
+	local host = PartUtils.createInvisiblePart()
+	host.Name = HOST_NAME
+	host.Size = Vector3.one
+	host.Position = position
+
 	local vfx = template:Clone()
-	vfx.Parent = Workspace.Terrain -- a BasePart that never moves or goes away, so the attachment has somewhere to hang
+	vfx.Parent = host
 	-- lookAt aims -Z along the normal; the quarter turn about X swings +Y onto it instead,
 	-- then a random spin about that Y so the spray leaves at a different angle each hit
 	vfx.WorldCFrame = CFrame.lookAt(position, position + up)
@@ -173,7 +185,7 @@ function AxeHitVFX.Play(position: Vector3, normal: Vector3, scale: number?, rari
 	end
 
 	task.delay(lifetime + REMOVE_SLACK, function()
-		vfx:Destroy()
+		host:Destroy() -- takes the attachment with it
 	end)
 end
 

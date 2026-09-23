@@ -120,11 +120,17 @@ end
 -- WalkSpeed
 ------------------------------------------------------------------------
 
--- How much the egg they're escaping with slows them, by the area that egg came
--- from (CarrySpeedConfig). 1 for empty hands, and for an egg whose area has no
--- entry configured.
+-- How much the eggs they're escaping with slow them, by the area the harshest
+-- one came from (CarrySpeedConfig). 1 for empty hands, and for an egg whose
+-- area has no entry configured.
+--
+-- Deliberately the slowest egg rather than the product of all of them: the
+-- carry-capacity upgrade is bought to haul more per run, and stacking 0.6 five
+-- times would leave a full load unable to outrun any guard. WalkSpeedConfig's
+-- curve is tuned around escaping an area's guard while carrying its egg, and
+-- that stays true whether you hold one or five.
 local function GetCarrySpeedModifier(character: Model): number
-	local egg = AreaEggsService.CarriedEggs[character]
+	local egg = AreaEggsService.GetSlowestCarried(character)
 	if not egg then
 		return 1
 	end

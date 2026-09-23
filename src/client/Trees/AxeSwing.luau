@@ -172,25 +172,62 @@ end
 
 local swingTracks: { [Animator]: AnimationTrack } = {}
 
-local function playCustomAnimation(character: Model)
+-- This character's swing track, loaded on first use and kept until its Animator goes away.
+local function getTrack(character: Model): AnimationTrack?
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
 	if not animator then
-		return
+		return nil
 	end
 	local track = swingTracks[animator]
 	if not track then
 		local animation = Instance.new("Animation")
 		animation.AnimationId = TreesConfig.Swing.AnimationId
 		local loaded = animator:LoadAnimation(animation)
-		loaded.Priority = Enum.AnimationPriority.Action
+		loaded.Priority = Enum.AnimationPriority.Action4
 		swingTracks[animator] = loaded
 		animator.Destroying:Once(function()
 			swingTracks[animator] = nil
 		end)
 		track = loaded
 	end
+	return track
+end
+
+local function playCustomAnimation(character: Model)
+	local track = getTrack(character)
+	if not track then
+		return
+	end
 	track:Play(0.05, 1, TreesConfig.Swing.Speed)
+end
+
+-- Load and cache this character's swing track ahead of the first swing, so SwingLength can
+-- report the clip's real length by the time the cooldown asks for it.
+function AxeSwing.Prepare(character: Model)
+	if TreesConfig.Swing.Enabled and isCustomAnimation() then
+		getTrack(character)
+	end
+end
+
+-- Seconds one swing takes, at the speed it's actually played. AxeController adds the axe's
+-- own cooldown on top of this, so a swing always plays out before the next one can start.
+function AxeSwing.SwingLength(character: Model): number
+	local cfg = TreesConfig.Swing
+	if not cfg.Enabled then
+		return 0
+	end
+	if not isCustomAnimation() then
+		return math.max(cfg.WindUp, 0.01) + math.max(cfg.Strike, 0.01) + math.max(cfg.Recover, 0)
+	end
+	local speed = math.max(cfg.Speed, 0.01)
+	local track = getTrack(character)
+	-- Length stays 0 until the uploaded clip resolves, so the config value covers the first
+	-- swing or two after joining.
+	if track and track.Length > 0 then
+		return track.Length / speed
+	end
+	return cfg.AnimationLength / speed
 end
 
 -- Swing this character's arm. isLocalPlayer: whether it's this device's own character (a

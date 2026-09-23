@@ -107,7 +107,7 @@ AnimalsConfig.Pets = {
 
 	--WildWoods
 	Tiger = {
-		MoneyPerSecond = 6_000,
+		MoneyPerSecond = 20_000,
 		HatchesFrom = "Tiger Egg",
 		Image = "rbxassetid://111085165570615",
 	},

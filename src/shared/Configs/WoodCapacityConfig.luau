@@ -50,4 +50,24 @@ function WoodCapacityConfig.UpgradeCost(capacity: number): number?
 	)
 end
 
+-- What buying `count` upgrades in one go costs, and how much capacity that
+-- actually buys: the total is the sum of the individual steps, so the bulk
+-- button can't undercut the curve by pricing 10 at 10x the first one. Near the
+-- cap it grants (and charges for) only what is left, so the last purchase is a
+-- partial rather than a refusal.
+function WoodCapacityConfig.UpgradeCostFor(capacity: number, count: number): (number, number)
+	local total, granted = 0, 0
+	local at = capacity
+	for _ = 1, count do
+		local cost = WoodCapacityConfig.UpgradeCost(at)
+		if not cost then
+			break -- hit MaxCapacity; everything after this is unbuyable
+		end
+		total += cost
+		granted += WoodCapacityConfig.CapacityPerUpgrade
+		at = math.min(at + WoodCapacityConfig.CapacityPerUpgrade, WoodCapacityConfig.MaxCapacity)
+	end
+	return total, granted
+end
+
 return WoodCapacityConfig

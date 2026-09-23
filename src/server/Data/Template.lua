@@ -9,6 +9,12 @@ local Template = {
 	-- match WoodCapacityConfig.BaseCapacity.
 	WoodCapacity = 10,
 
+	-- How many eggs can be carried at once: CarryEggsService refuses a pickup
+	-- past this many, raised +1 at a time by EggCarryCapacityService (Cash or
+	-- the EggCarry1 dev product). Plain number so it replicates to
+	-- Player.PlayerData.EggCarryCapacity. Must match EggCarryConfig.BaseCapacity.
+	EggCarryCapacity = 1,
+
 	InventoryEggs = {},
 	GrowingEggs = {},
 	InventoryAnimals = {},

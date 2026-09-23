@@ -11,6 +11,7 @@ local BoostPassesConfig = require(ReplicatedStorage.Shared.Configs.BoostPassesCo
 local PacksConfig = require(ReplicatedStorage.Shared.Configs.PacksConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
+local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -27,17 +28,6 @@ local SECTION_BUTTONS = {
 }
 
 local SCROLL_TWEEN_INFO = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-
--- Matches the comma-grouped style the pack tiles were authored with
--- ("$50,000", "+1,000,000") rather than NumberFormat's abbreviated "50K".
-local function formatWithCommas(value: number): string
-	local text = tostring(math.floor(value))
-	local grouped, replacements = text, 1
-	while replacements > 0 do
-		grouped, replacements = grouped:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
-	end
-	return grouped
-end
 
 -- Takes the label rather than the button: the Gamepasses tiles hold two
 -- TextLabels inside one button (RobuxText/OwnedText), so the caller has to say
@@ -136,7 +126,7 @@ local function wirePackSection(sectionFrame: Frame, entries, productIds, packTyp
 	local function refreshAmounts()
 		local progress = PlayerProgress.Read(playerData)
 		for index, amountLabel in amountLabels do
-			amountLabel.Text = `{prefix}{formatWithCommas(PacksConfig.GetAmount(packType, index, progress) or 0)}`
+			amountLabel.Text = `{prefix}{NumberFormat.WithCommas(PacksConfig.GetAmount(packType, index, progress) or 0)}`
 		end
 	end
 

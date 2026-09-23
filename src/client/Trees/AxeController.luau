@@ -5,8 +5,8 @@
 	The local player's axe: while it's equipped, outline the tree in reach; on click,
 	swing (and keep swinging every cooldown while the button is held, with
 	TreesConfig.Axe.HoldToSwing), and when the swing lands hand the hit to
-	TreeController, play the matching sound, burst the AxeHit VFX where the blade meets
-	the trunk (sized by what the hit did and coloured by the axe's rarity), and shake
+	TreeController, play the matching sound, burst the AxeHit VFX at the top of the tree
+	(sized by what the hit did and coloured by the axe's rarity), and shake
 	the camera a little. Plays the equip, unequip, swing and hit sounds. Port of the
 	mining system's Pickaxe module.
 
@@ -30,6 +30,8 @@ local AxesConfig = require(ReplicatedStorage.Shared.Configs.AxesConfig)
 local TreesConfig = require(ReplicatedStorage.Shared.Configs.TreesConfig)
 
 --//Packages
+local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
+local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 local Trove = require(ReplicatedStorage.Shared.Packages.Trove)
 
 --//Controllers
@@ -77,32 +79,18 @@ local function DamageOf(tool: Tool): number
 	return if axeId then AxesConfig.DamageFor(axeId) else TreesConfig.Axe.Damage
 end
 
--- Seconds this axe waits between swings.
-local function CooldownOf(tool: Tool): number
+-- Seconds this axe waits between swings: the swing animation has to play out first, then
+-- the axe's own cooldown counts from where it ends.
+local function CooldownOf(tool: Tool, character: Model): number
 	local axeId = AxeIdOf(tool)
-	return TreesConfig.Cooldown(if axeId then AxesConfig.CooldownFor(axeId) else nil)
+	local base = TreesConfig.Cooldown(if axeId then AxesConfig.CooldownFor(axeId) else nil)
+	return AxeSwing.SwingLength(character) + base
 end
 
 -- Gradient name (Shared.Assets.Gradients) of this axe's rarity, or nil for an untagged Tool.
 local function RarityOf(tool: Tool): string?
 	local axeId = AxeIdOf(tool)
 	return if axeId then AxesConfig.Items[AxesConfig.Resolve(axeId)].Rarity else nil
-end
-
--- Where the axe's head is right now: the tool part farthest from the character. At the
--- end of the strike the arm is out in front, so that's the blade end of the shaft.
-local function HeadPosition(tool: Tool, root: BasePart): Vector3
-	local head: Vector3? = nil
-	local farthest = -1
-	for _, child in tool:GetChildren() do
-		if child:IsA("BasePart") then
-			local distance = (child.Position - root.Position).Magnitude
-			if distance > farthest then
-				head, farthest = child.Position, distance
-			end
-		end
-	end
-	return head or root.Position
 end
 
 -- The axe this character is holding right now (an equipped Tool lives inside the character).
@@ -169,7 +157,7 @@ end
 
 local function Swing(tool: Tool, character: Model)
 	local now = os.clock()
-	if now - lastSwing < CooldownOf(tool) then
+	if now - lastSwing < CooldownOf(tool, character) then
 		return
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -195,14 +183,15 @@ local function Swing(tool: Tool, character: Model)
 		if tool.Parent ~= character or not tree:IsDescendantOf(workspace) then
 			return
 		end
-		-- where the blade is meeting the bark: the tree part nearest the axe head (the aimed
-		-- part can be a branch the cursor is resting on, but the sparks belong at the blade),
-		-- on its face toward the character, straight under the head. Worked out now, not at
-		-- the click, since arm and tree have both moved - and before the hit, which may
-		-- swap the model out from under us.
-		local head = HeadPosition(tool, root)
-		local hitPoint, normal =
-			TreeTargeting.ProjectOntoFacingFace(TreeTargeting.NearestPartOf(tree, head) or part, root.Position, head)
+		-- the burst goes at the top of the tree, spraying upward. Worked out now, not at the
+		-- click, since the tree has moved (and shrinks as it loses stages) - and before the
+		-- hit, which may swap the model out from under us.
+		local trunk = TreeController.TrunkOf(tree)
+		local hitPoint = ModelUtils.GetModelTop(tree)
+		hitPoint = Vector3.new(trunk.Position.X, hitPoint.Y, trunk.Position.Z) + TreesConfig.HitVFX.ImpactOffset
+		--[[local part = PartUtils.createInvisiblePart()
+		part.Position = hitPoint
+		part.Transparency = 0]]
 
 		local outcome = TreeController.Hit(tree, direction, damage)
 		if not outcome then
@@ -213,7 +202,7 @@ local function Swing(tool: Tool, character: Model)
 			then vfxScale.Break
 			elseif outcome == "swap" then vfxScale.StageSwap
 			else vfxScale.Hit
-		AxeHitVFX.Play(hitPoint, normal, scale, RarityOf(tool))
+		AxeHitVFX.Play(hitPoint, Vector3.yAxis, scale, RarityOf(tool))
 		-- the hit that breaks it gets its own sound (TreeController plays it) instead of the normal one
 		if outcome ~= "break" then
 			TreeSounds.Play("Hit")
@@ -244,6 +233,7 @@ local function Equip(tool: Tool, character: Model)
 	Unequip(false)
 	equipped = tool
 	TreeSounds.Play("Equip")
+	AxeSwing.Prepare(character) -- load the swing clip now so its length is known on the first swing
 
 	equippedTrove:Connect(tool.Activated, function()
 		holding = TreesConfig.Axe.HoldToSwing
@@ -264,7 +254,7 @@ local function Equip(tool: Tool, character: Model)
 		TreeHighlighter.SetTarget(targetTree)
 
 		-- held down: swing again as soon as the cooldown allows, at whatever is in reach now
-		if holding and os.clock() - lastSwing >= CooldownOf(tool) then
+		if holding and os.clock() - lastSwing >= CooldownOf(tool, character) then
 			Swing(tool, character)
 		end
 	end)

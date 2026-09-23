@@ -26,6 +26,7 @@ local climbTrack: AnimationTrack?
 local wallFrame: CFrame = CFrame.identity
 local targetCFrame: CFrame = CFrame.identity
 local startedClimbAt = 0
+local suppressedUntil = 0
 local climbContainerBottom = nil
 
 local MAX_FORCE = 1e7
@@ -91,6 +92,17 @@ local function ClimbLoop(dt: number)
 		return
 	end
 
+	-- Anything outside this module that moves the character (the night pull-back,
+	-- PlayerTeleportService, the tutorial) lands as a jump the constraints know
+	-- nothing about, and AlignPosition would haul it straight back to the ladder.
+	-- A drift this big can't come from our own input, so treat it as "someone else
+	-- moved me" and let go. The ForceStop remote is the primary path and normally
+	-- gets here first; this is the safety net for a slow round trip.
+	if (rootPart.Position - targetCFrame.Position).Magnitude > ClimbConfig.ExternalMoveThreshold then
+		ClimbMovement.ForceStop()
+		return
+	end
+
 	ToggleCharaterCollisions(false)
 
 	-- Project input onto the wall's axes (wall LookVector points out toward the player)
@@ -153,6 +165,11 @@ function ClimbMovement.StartClimb(wallTarget: Model)
 		return
 	end
 	if workspace:GetServerTimeNow() - startedClimbAt < ClimbConfig.ToggleClimbCooldown then
+		return
+	end
+	-- Something is moving this character right now - CheckHitbox is still standing
+	-- next to the ladder and would re-grab it before the teleport even lands.
+	if os.clock() < suppressedUntil then
 		return
 	end
 	startedClimbAt = workspace:GetServerTimeNow()
@@ -248,6 +265,30 @@ function ClimbMovement.EndClimb(pushOff: boolean?, skipJump: boolean?)
 		-- wallFrame.LookVector points out of the wall toward the player
 		local jumpOff = ClimbConfig.JumpOffVelocity
 		rootPart.AssemblyLinearVelocity = wallFrame.LookVector * jumpOff.Z + Vector3.new(0, jumpOff.Y, 0)
+	end
+end
+
+-- "Let go, you are about to be moved." The one entry point for anything outside the
+-- climb that needs the constraints gone before it repositions the character - the
+-- ForceStop remote, and ClimbLoop's own displacement guard.
+--
+-- Suppression is set first, and unconditionally: the player may not be climbing yet
+-- but standing right next to the ladder, in which case CheckHitbox would grab it
+-- during the window we're supposed to be clearing.
+function ClimbMovement.ForceStop()
+	suppressedUntil = os.clock() + ClimbConfig.ForceStopSuppression
+
+	local wasClimbing = isClimbing
+	-- Freefall rather than Jumping, and no push-off: they're being moved, not jumping
+	-- off the wall under their own power.
+	ClimbMovement.EndClimb(false, true)
+
+	-- AlignPosition may have had a frame to pull toward the ladder before it died
+	-- (MaxForce 1e7 over a teleport-sized error is a big impulse) - don't let the
+	-- character carry that velocity into wherever it's about to land.
+	if wasClimbing and rootPart and rootPart.Parent then
+		rootPart.AssemblyLinearVelocity = Vector3.zero
+		rootPart.AssemblyAngularVelocity = Vector3.zero
 	end
 end
 

@@ -24,6 +24,12 @@ local TreesConfig = {}
 -- every BasePart child of a level folder is a spawn point.
 TreesConfig.SpawnLocationsPath = { "Functional", "TreeSpawnLocations" }
 
+-- The VIP grove: a flat folder of marker parts (no Level{N} sub-folders), every
+-- BasePart child spawning one TreesConfig.Levels.VIP tree. The markers carry an
+-- Area attribute copied from EggGuardsSpawnPositions; nothing reads it - a VIP
+-- tree is the same tree in every area.
+TreesConfig.VIPSpawnLocationsPath = { "Functional", "VIPTreeLocations" }
+
 -- Path under ReplicatedStorage.Shared.Assets to the folder holding one Level{N}
 -- folder per tree level, each with stage Models named "1", "2", ... The highest
 -- number is the pristine tree; "1" is the last stump before it breaks.
@@ -36,17 +42,53 @@ TreesConfig.ClientFolderName = "ClientTrees"
 -- visible in Studio's edit view for authoring - this only ever runs on the client.
 TreesConfig.HideSpawnParts = true
 
--- Per level: total Health (one axe hit takes Axe.Damage off it) and the Wood the
--- server grants when it's chopped all the way down. Keys are the level folder
--- names, shared by the spawn-location folders and the asset folders. Wood per
--- Health rises with level (0.10 -> 0.14), so bigger trees - and the better axe
--- that makes them quick - are worth it; a Level4 fills most late capacities.
+export type Level = {
+	Health: number, -- one landed axe hit takes Axe.Damage off it
+	Wood: number, -- what the server grants when it's chopped all the way down
+	-- Set together to gate the level behind a pass: the
+	-- MonetizationConfig.GamePasses category and key to check ownership of.
+	PassCategory: string?,
+	PassId: string?,
+	Assets: string?, -- Shared.Assets.Trees folder to clone stages from (default: this level's own name)
+	Outline: { Color: Color3, Transparency: number }?, -- permanent outline; nil = only the aiming one
+}
+
+-- Per level: the numbers a tree of it is worth. Keys are the level folder names,
+-- shared by the spawn-location folders and the asset folders (bar VIP, which has
+-- its own flat spawn folder and borrows another level's models). Wood per Health
+-- rises with level (0.10 -> 0.14), so bigger trees - and the better axe that
+-- makes them quick - are worth it; a Level4 fills most late capacities.
 TreesConfig.Levels = {
 	Level1 = { Health = 100, Wood = 10 },
 	Level2 = { Health = 250, Wood = 30 },
 	Level3 = { Health = 600, Wood = 80 },
 	Level4 = { Health = 1400, Wood = 200 },
-}
+
+	-- The VIP grove (VIPSpawnLocationsPath): one tree standing in each area,
+	-- choppable only by owners of the VIP pass. Small and quick on purpose - its
+	-- draw is a 30-Wood top-up where the player already is, no walk back across
+	-- the border, rather than a bigger payout than Level4 (2.0 Wood per landed
+	-- swing against Level4's 1.4).
+	VIP = {
+		Health = 150,
+		Wood = 30,
+		-- Gate: MonetizationConfig.GamePasses[PassCategory][PassId]. The client
+		-- refuses the swing and prompts the purchase (VIPController); TreesService
+		-- checks it again before paying, since trees are client-authoritative. Any
+		-- future level setting these two is gated the same way for free.
+		PassCategory = "Passes",
+		PassId = "VIP",
+		-- Which Shared.Assets.Trees folder the stage models are cloned from, when
+		-- it isn't a folder of this level's own name. Level4's for now - author
+		-- Shared.Assets.Trees.VIP and change this one string.
+		Assets = "Level4",
+		-- Outline worn all the time, so a VIP tree reads as special from across the
+		-- area (and the colour the aiming outline takes on it). The Level{N} entries
+		-- have none: they only light up while the axe is aimed at them, in
+		-- TreesConfig.Highlight's colour.
+		Outline = { Color = Color3.fromRGB(255, 196, 54), Transparency = 0.35 },
+	},
+} :: { [string]: Level }
 
 -- Seconds a fully broken tree stays gone before it grows back (only while its
 -- spawn part is still streamed in - streaming out throws the timer away).
@@ -62,7 +104,7 @@ TreesConfig.Axe = {
 	-- AxesConfig.Items[<AxeId>].Damage / .Cooldown win.
 	Damage = 10, -- health taken off a tree per landed swing
 	Cooldown = 0.5, -- seconds between swings
-	Range = 6, -- studs from your character to the tree's surface (at most 60)
+	Range = 15, -- studs from your character to the tree's surface (at most 60)
 	HoldToSwing = true, -- keep swinging while the click / tap / trigger is held down
 }
 
@@ -75,9 +117,14 @@ TreesConfig.Swing = {
 
 	-- Or use your own uploaded animation instead. Uploaded animations only play in games
 	-- owned by whoever uploaded them.
-	AnimationId = "",
+	AnimationId = "rbxassetid://79542385645488",
 	Speed = 1, -- playback speed of AnimationId
 	HitDelay = 0.2, -- with AnimationId: seconds from click to the tree being hit
+	-- With AnimationId: the clip's length in seconds at Speed 1. Only used for the first
+	-- swing or two after joining, before the clip has resolved and the track can report its
+	-- own Length; set it to the clip's actual length. A swing has to finish before the axe's
+	-- cooldown starts counting (AxeSwing.SwingLength / AxeController.CooldownOf).
+	AnimationLength = 0.2333,
 }
 
 TreesConfig.Highlight = {
@@ -156,6 +203,7 @@ TreesConfig.HitVFX = {
 	-- Common's white leaves the artist's colours alone. An emitter with a NoTint attribute
 	-- keeps its own colour.
 	Tint = { Enabled = true, Fade = 0.35 },
+	ImpactOffset = Vector3.new(0,-4,0)
 }
 
 -- All played as local, non-positional cues through SoundController.PlayLocalSound (like

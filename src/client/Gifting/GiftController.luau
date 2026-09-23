@@ -125,9 +125,9 @@ function GiftController.Start(Controllers)
 	confirmGiftFrame = frames:WaitForChild("ConfirmGift")
 	acceptGiftFrame = frames:WaitForChild("AcceptGift")
 
-	-- Neither frame carries a CloseButton ObjectValue, so PopupController.Init
-	-- skips both - and without a registration their resting positions are never
-	-- captured, which is what Open and Close tween against.
+	-- Neither frame carries a ToggleButton or CloseButton ObjectValue: they're
+	-- opened and closed entirely from here, and these register them so their
+	-- resting positions are on record, which is what Open and Close tween against.
 	PopupController.Register(confirmGiftFrame, nil, nil, true, nil)
 	PopupController.Register(acceptGiftFrame, nil, nil, true, nil)
 

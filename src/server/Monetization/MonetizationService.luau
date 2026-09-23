@@ -17,6 +17,9 @@ local MonetizationService = {}
 -- Dynamically registered by feature services (e.g. TeleportService) at their own
 local consumableHandlers: { [number]: (Player, any) -> () } = {}
 
+-- Which of those asked for the save-confirm treatment, by ProductId.
+local consumableConfirmsSave: { [number]: boolean } = {}
+
 -- Keyed by buildOwnedKey(category, passId); a list per pass, so more than one
 -- service can react to the same grant.
 local passGrantedHandlers: { [string]: { (Player) -> () } } = {}
@@ -76,21 +79,26 @@ end
 -- from any service's Start(), regardless of ordering relative to this file's
 -- own Start() - ProcessReceipt is only ever invoked by Roblox well after every
 -- service has booted.
-function MonetizationService.RegisterConsumable(productId: number, onPurchased: (Player, any) -> ())
+-- `confirmSave` opts this product into the same save-confirm the Pass grants
+-- below get. Pass it for anything that grants cumulative, persisted value (a
+-- capacity upgrade, a currency pack) - see the note in processReceipt's
+-- consumable branch for what goes wrong without it.
+function MonetizationService.RegisterConsumable(
+	productId: number,
+	onPurchased: (Player, any) -> (),
+	confirmSave: boolean?
+)
 	if consumableHandlers[productId] then
 		warn(`MonetizationService: RegisterConsumable called twice for ProductId {productId} - overwriting previous handler`)
 	end
 	consumableHandlers[productId] = onPurchased
+	consumableConfirmsSave[productId] = confirmSave == true
 end
 
--- Grants the pass in-memory (idempotent), then blocks (bounded) until the
--- grant is confirmed durably saved. Returns true only if confirmed saved.
-local function grantPassAndConfirmSave(player: Player, category: string, passId: string): boolean
-	local profile = DataManager.Profiles[player]
-	if not profile then return false end
-
-	DataManager.SetOwned(player, OWNED_CATEGORY, buildOwnedKey(category, passId), true)
-
+-- Blocks (bounded) until the profile reports a durable save. False means the
+-- session was already ending or the wait timed out - either way the caller must
+-- assume whatever it just wrote may not survive this server.
+local function confirmSaved(profile): boolean
 	if not profile:IsActive() then
 		return false -- session already ending; can't confirm from here
 	end
@@ -108,6 +116,19 @@ local function grantPassAndConfirmSave(player: Player, category: string, passId:
 		waited += 0.25
 	end
 	connection:Disconnect()
+
+	return saved
+end
+
+-- Grants the pass in-memory (idempotent), then blocks (bounded) until the
+-- grant is confirmed durably saved. Returns true only if confirmed saved.
+local function grantPassAndConfirmSave(player: Player, category: string, passId: string): boolean
+	local profile = DataManager.Profiles[player]
+	if not profile then return false end
+
+	DataManager.SetOwned(player, OWNED_CATEGORY, buildOwnedKey(category, passId), true)
+
+	local saved = confirmSaved(profile)
 
 	if saved then
 		firePassGranted(player, category, passId)
@@ -171,17 +192,32 @@ local function processReceipt(receiptInfo)
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
 
-		-- No profile:Save()+OnAfterSave confirm here (unlike Pass grants above).
-		-- The first consumer (stage teleport) is a one-time positional action:
-		-- if the server crashes between AddToList and the next autosave, the
-		-- dedup record is lost but the purchase itself isn't - a redelivered
-		-- receipt would just cause a harmless duplicate teleport, not a lost-
-		-- value bug. A FUTURE consumable granting cumulative/valuable effects
-		-- (e.g. a currency pack) must NOT copy this - it needs the heavier
-		-- confirmed-save treatment grantPassAndConfirmSave uses above, or a
-		-- crash-retry becomes a real dupe-currency exploit.
+		-- By default no profile:Save()+OnAfterSave confirm here (unlike Pass
+		-- grants above). The first consumer (stage teleport) is a one-time
+		-- positional action: if the server crashes between AddToList and the
+		-- next autosave, the dedup record is lost but the purchase itself isn't
+		-- - a redelivered receipt would just cause a harmless duplicate
+		-- teleport, not a lost-value bug.
+		--
+		-- A consumable granting cumulative/valuable effects (a capacity
+		-- upgrade, a currency pack) must NOT rely on that: answering
+		-- PurchaseGranted tells Roblox the receipt is settled for good, so a
+		-- crash before the next autosave silently eats a paid purchase. Those
+		-- register with confirmSave and take the branch below instead.
 		DataManager.AddToList(player, PROCESSED_PURCHASES_KEY, receiptInfo.PurchaseId)
 		consumableHandler(player, receiptInfo)
+
+		if consumableConfirmsSave[receiptInfo.ProductId] then
+			local profile = DataManager.Profiles[player]
+			if not (profile and confirmSaved(profile)) then
+				-- Granted in memory but couldn't confirm the save landed. Ask
+				-- Roblox to retry: the retry is a no-op on this server (the
+				-- dedup record is in memory alongside the grant), or a correct
+				-- fresh grant on a new server if this one actually died.
+				return Enum.ProductPurchaseDecision.NotProcessedYet
+			end
+		end
+
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 

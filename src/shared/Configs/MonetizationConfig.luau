@@ -23,7 +23,7 @@ return {
 			Money2x = 3711171394,
 			HatchSpeed2x = 3711171430,
 		},
-		
+
 		Trails = {
 			Green = 3712827136,
 			Blue = 3712827158,
@@ -37,6 +37,14 @@ return {
 			Yellow = 3712827336,
 			Green = 3712827395,
 			Blue = 3712827428,
+		},
+
+		-- One-off passes that aren't part of a tiered set (the grant toast reads
+		-- "Purchased VIP (Passes)!"). VIP unlocks the VIP trees - one per area,
+		-- TreesConfig.Levels.VIP - and swinging at one without it is what prompts
+		-- this product (TreeController -> VIPController -> ShopService).
+		Passes = {
+			VIP = 3714257512,
 		},
 
 		-- Robux price for each axe in the Axe Shop (Main.Frames.AxesFrame). Keys must
@@ -61,20 +69,26 @@ return {
 		},
 
 		SpeedBoost = {
-			3712826652,
-			3712826674,
-			3712826690,
-		},
-		
-		MoneyPack = {
-			3712826366,
-			3712826385,
-			3712826405,
-			3712826422,
-			3712826445,
+			3714196018, -- 10 minutes
+			3714196045, -- 30 minutes
+			3714196082, -- 60 minutes
 		},
 
-		SpeedPack = { 3711171220, 3711171252, 3711171274, 3711171298, 3711171324 },
+		MoneyPack = {
+			3714243883, -- Small Cash pack
+			3714243919, -- Big Cash pack
+			3714243968, -- Huge Cash pack
+			3714243999, -- Mega Cash pack
+			3714244084, -- Ultra Cash pack
+		},
+
+		SpeedPack = {
+			3714244172, -- Small Speed Pack
+			3714244211, -- Big Speed Pack
+			3714244257, -- Huge Speed Pack
+			3714244310, -- Mega Speed Pack
+			3714244353, -- Ultra Speed Pack
+		},
 
 		GrowAllEggs = 3710092607,
 		GrowOneEgg = 3710092651,
@@ -85,6 +99,14 @@ return {
 
 		-- Fills Wood up to WoodCapacity (WoodProductConfig.AmountFor,
 		-- WoodProductService). PLACEHOLDER - replace before shipping.
-		WoodProduct = 3714181955,
+		WoodProduct = 3714244447,
+
+		-- The two UpgradesShop Robux buttons (Main.Frames.UpgradesShop). Both
+		-- grant cumulative, persisted capacity, so both register with
+		-- RegisterConsumable's confirmSave flag - see the note beside the
+		-- consumable branch in MonetizationService.processReceipt.
+		-- PLACEHOLDER - create them in the Creator Dashboard before shipping.
+		WoodCapacity10 = 0, -- +10 WoodCapacity, clamped at WoodCapacityConfig.MaxCapacity
+		EggCarry1 = 0, -- +1 EggCarryCapacity, up to EggCarryConfig.MaxCapacity
 	},
 }

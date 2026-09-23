@@ -120,7 +120,9 @@ local function NearestTree(): Model?
 	local best: Model? = nil
 	local bestDistance = math.huge
 	for _, tree in CollectionService:GetTagged(Tags.Tree) do
-		if tree:IsA("Model") and TreeController.IsChoppable(tree) then
+		-- Pass-gated trees (the VIP grove) are skipped: a player still in the
+		-- tutorial can't chop one, so pointing at it would be a dead end.
+		if tree:IsA("Model") and TreeController.IsChoppable(tree) and not TreeController.RequiresPass(tree) then
 			local distance = (tree:GetPivot().Position - origin).Magnitude
 			if distance < bestDistance then
 				best, bestDistance = tree, distance
@@ -380,10 +382,19 @@ local sectionFlows: { [string]: Flow } = {
 			return frame and NextAxeButton(frame)
 		end,
 	},
+	-- Sold from the UpgradesShop panel now that the always-on-screen HUD button
+	-- is gone, so this walks to the Hub shop like BuyAxe rather than
+	-- spotlighting something already on screen. The Hub folder is "UpgradeShop"
+	-- (singular) while the frame and its marker part are "UpgradesShop".
 	UpgradeCapacity = {
-		Button = function()
-			local hud = localPlayer.PlayerGui:FindFirstChild("HUD")
-			local button = hud and hud:FindFirstChild("UpgradeCapacityButton")
+		Frame = "UpgradesShop",
+		Stand = function()
+			return ShopTarget("UpgradeShop", "UpgradesShop")
+		end,
+		Button = function(frame)
+			local storage = frame and frame:FindFirstChild("UpgradeStorage")
+			local buttons = storage and storage:FindFirstChild("PurchaseButtons")
+			local button = buttons and buttons:FindFirstChild("+1Cash")
 			return if button and button:IsA("GuiObject") then button else nil
 		end,
 	},

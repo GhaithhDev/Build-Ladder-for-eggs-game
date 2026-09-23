@@ -5,6 +5,11 @@
 	The soft white outline on the tree you're close enough to hit, and the white flash
 	when you hit it. One Highlight at a time, faded in and out, parented to the camera so
 	the tree itself is never touched. Port of the mining system's Highlighter.
+
+	A level that carries its own Outline (TreesConfig.Levels.VIP) is aimed at in that
+	colour instead of white, and the permanent Highlight TreeController parented to
+	the model is switched off for as long as it's the target: two Highlights sharing
+	one adornee is undefined, and only one of them would render.
 ]]
 
 --//Services
@@ -26,6 +31,21 @@ local function tween(highlight: Highlight, time: number, goal: { [string]: any }
 	return t
 end
 
+-- The colour to aim at a tree in: its level's own Outline (a VIP tree stays gold
+-- while it's targeted) or TreesConfig.Highlight's white. TreeController stamps the
+-- level on every clone as the TreeLevel attribute.
+local function ColorOf(tree: Instance): Color3
+	local levelName = tree:GetAttribute("TreeLevel")
+	local level = typeof(levelName) == "string" and TreesConfig.Levels[levelName]
+	local outline = level and level.Outline
+	return if outline then outline.Color else TreesConfig.Highlight.Color
+end
+
+-- The permanent Highlight TreeController hung on the model, if this level has one.
+local function OwnOutlineOf(tree: Instance): Highlight?
+	return tree:FindFirstChildOfClass("Highlight")
+end
+
 -- Outline this tree (or nothing). Cheap to call every frame.
 function TreeHighlighter.SetTarget(tree: Instance?)
 	if tree == currentTree then
@@ -39,15 +59,27 @@ function TreeHighlighter.SetTarget(tree: Instance?)
 			old:Destroy()
 		end)
 	end
+	-- Hand the old target its own outline back (gone already if the model was
+	-- destroyed - a break or a stage swap - which is fine, the new clone has one).
+	local previous = currentTree and OwnOutlineOf(currentTree)
+	if previous then
+		previous.Enabled = true
+	end
 	currentTree = tree
 	current = nil
 
 	if tree and cfg.Enabled then
+		local own = OwnOutlineOf(tree)
+		if own then
+			own.Enabled = false
+		end
+
+		local color = ColorOf(tree)
 		local highlight = Instance.new("Highlight")
 		highlight.Name = "TreeHighlight"
 		highlight.Adornee = tree
-		highlight.FillColor = cfg.Color
-		highlight.OutlineColor = cfg.Color
+		highlight.FillColor = color
+		highlight.OutlineColor = color
 		highlight.FillTransparency = 1
 		highlight.OutlineTransparency = 1
 		highlight.DepthMode = Enum.HighlightDepthMode.Occluded

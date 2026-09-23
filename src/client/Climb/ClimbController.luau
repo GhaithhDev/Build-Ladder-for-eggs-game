@@ -7,7 +7,11 @@ local UserInputService = game:GetService("UserInputService")
 
 --//Configs
 local ClimbConfig = require(ReplicatedStorage.Shared.Configs.ClimbConfig)
+local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
+
+--//Packages
+local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Cache
 local ClimbMovement = nil
@@ -63,6 +67,14 @@ function ClimbController.Start(controllers)
         if ClimbMovement.IsClimbing() then
             ClimbMovement.EndClimb(true)
         end
+    end)
+
+    -- The server is about to PivotTo this character (the night pull-back, a HUD
+    -- teleport). The climb constraints live on our own root part, so only we can get
+    -- them out of the way - and EndClimb is also what restores CanCollide, which the
+    -- character needs before it lands anywhere.
+    Net:Connect(RemoteConfig.Climb.ForceStop.Name, function()
+        ClimbMovement.ForceStop()
     end)
 
 end

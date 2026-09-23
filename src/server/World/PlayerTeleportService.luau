@@ -11,9 +11,10 @@
 	for two reasons: every destination is in the Bases zone, and
 	ZoneTrackerService claims a carried egg on any Animals -> Bases crossing,
 	so the "no teleporting while carrying an egg" rule has to live where the
-	client can't skip it. And TreadmillService holds a locked player's network
-	ownership and re-pins them every Heartbeat, so the lock has to be released
-	here before the move or they'd just snap back.
+	client can't skip it. The cost of moving from here is that other things are
+	already driving the character - a treadmill lock re-pins it every Heartbeat,
+	a climb holds it with a client-side AlignPosition - and each of them beats a
+	PivotTo. TeleportPrep detaches both; see its header.
 
 	Landing: the marker's facing is flattened to yaw (the Trees/Shops parts are
 	pitched a few degrees to sit on sloped ground, and a pitched character
@@ -43,7 +44,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local PlotAssignment = require(ServerScriptService.Server.Plot.PlotAssignment)
 local PlotBaseSpawner = require(ServerScriptService.Server.Plot.PlotBaseSpawner)
-local TreadmillService = require(ServerScriptService.Server.Plot.TreadmillService)
+local TeleportPrep = require(ServerScriptService.Server.World.TeleportPrep)
 
 local PlayerTeleportService = {}
 
@@ -161,7 +162,7 @@ local function OnRequestTeleport(player: Player, destination: unknown)
 		return
 	end
 
-	if AreaEggsService.CarriedEggs[rig] then
+	if AreaEggsService.GetCarriedCount(rig) > 0 then
 		Notify.Send(player, "error", "You can't teleport while carrying an egg!")
 		return
 	end
@@ -173,9 +174,11 @@ local function OnRequestTeleport(player: Player, destination: unknown)
 
 	lastTeleportAt[player] = now
 
-	-- No-op unless they're on the treadmill; its own release cooldown keeps
-	-- the proximity check from grabbing them again before they've moved.
-	TreadmillService.ReleaseLock(player)
+	-- Releases a treadmill lock and tells the client to let go of any ladder.
+	-- The returned grace is deliberately not waited on: 150ms added to every
+	-- button press is a worse trade than a one-frame tug in the rare case where
+	-- the player was climbing, and ClimbLoop's displacement guard catches that.
+	TeleportPrep.Prepare(player)
 
 	rootPart.AssemblyLinearVelocity = Vector3.zero
 	rootPart.AssemblyAngularVelocity = Vector3.zero

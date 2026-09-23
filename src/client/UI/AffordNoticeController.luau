@@ -142,6 +142,9 @@ function AffordNoticeController.Start()
 	local hub = workspace:WaitForChild("Map"):WaitForChild("Hub")
 	WatchShop(hub, "AxesShop", { "Axe" })
 	WatchShop(hub, "Aura & Trail Shop", { "Trail", "Aura" })
+	-- Both UpgradesShop panels mark the same stand. This is the only cue for
+	-- wood capacity now that the always-on-screen HUD button is gone.
+	WatchShop(hub, "UpgradeShop", { "WoodCapacity", "EggCarry" })
 end
 
 return AffordNoticeController

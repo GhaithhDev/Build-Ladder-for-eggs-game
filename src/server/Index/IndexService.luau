@@ -32,6 +32,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
+local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 
 --//Services
 local CurrencyService = require(ServerScriptService.Server.Currency.CurrencyService)
@@ -114,10 +115,18 @@ function IndexService.MarkDiscovered(player: Player, animalName: string)
 	pushUnclaimed(player)
 end
 
+-- Both claim paths pay out through here and nothing else calls it, so the two
+-- toasts live here rather than being duplicated at each call site. A claim
+-- grants two different things, so it says so - a single "claimed!" line left
+-- the player with no idea what they'd just got. Unthrottled on purpose:
+-- claiming two animals worth the same amount back to back has to show both.
 local function grantRewards(player: Player, cash: number, speed: number)
 	CurrencyService.Add(player, cash)
 	DataManager.Add(player, "Speed", speed)
 	TreadmillService.ApplySpeed(player)
+
+	Notify.Send(player, "success", `+{NumberFormat.Format(cash)} Cash!`)
+	Notify.Send(player, "success", `+{NumberFormat.Format(speed)} Speed!`)
 end
 
 local function claimAnimalReward(player: Player, animalName: string): boolean
@@ -140,7 +149,6 @@ local function claimAnimalReward(player: Player, animalName: string): boolean
 	grantRewards(player, reward.Cash, reward.Speed)
 	pushUnclaimed(player)
 
-	Notify.Send(player, "success", `{animalName} reward claimed!`)
 	return true
 end
 
@@ -166,7 +174,6 @@ local function claimAllAnimalRewards(player: Player): number
 	grantRewards(player, totalCash, totalSpeed)
 	pushUnclaimed(player)
 
-	Notify.Send(player, "success", `{#unclaimed} rewards claimed!`)
 	return #unclaimed
 end
 

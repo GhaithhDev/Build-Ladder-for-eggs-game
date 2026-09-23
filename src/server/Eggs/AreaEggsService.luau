@@ -7,6 +7,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 
 --//Configs
+local CarrySpeedConfig = require(ReplicatedStorage.Shared.Configs.CarrySpeedConfig)
 local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
@@ -22,8 +23,41 @@ local AreaEggsService = {}
 -- so a slot's index into this array is a stable id an egg can carry forward
 -- as its "NestSlotIndex" attribute across carry/drop/re-spawn.
 AreaEggsService.EggsInNests = {}
-AreaEggsService.CarriedEggs = {} -- rig carrying it (player character or NPC)
+-- [rig] = { Model, ... } in pickup order, for the rig carrying them (player
+-- character or NPC). A rig carrying nothing is *absent*, never an empty list:
+-- an empty table is truthy, and several call sites gate on
+-- `if CarriedEggs[rig] then`. CarryEggsService owns every write; readers should
+-- go through the accessors below.
+--
+-- It lives here rather than in CarryEggsService to break a require cycle -
+-- TreadmillService reads it to recompute carry speed, and CarryEggsService
+-- requires TreadmillService.
+AreaEggsService.CarriedEggs = {}
 AreaEggsService.DroppedEggs = {}
+
+-- The eggs a rig is carrying, oldest first. Always a list, empty when none -
+-- callers that need "is it carrying anything" should use GetCarriedCount.
+function AreaEggsService.GetCarried(rig: Model): { Model }
+	return AreaEggsService.CarriedEggs[rig] or {}
+end
+
+function AreaEggsService.GetCarriedCount(rig: Model): number
+	local carried = AreaEggsService.CarriedEggs[rig]
+	return if carried then #carried else 0
+end
+
+-- The carried egg from the harshest area, by CarrySpeedConfig's modifier - the
+-- one that sets the carrier's walk speed, since the penalties don't stack.
+function AreaEggsService.GetSlowestCarried(rig: Model): Model?
+	local slowest: Model?, slowestModifier: number?
+	for _, egg in AreaEggsService.GetCarried(rig) do
+		local modifier = CarrySpeedConfig.GetModifier(egg:GetAttribute("Area"))
+		if not slowestModifier or modifier < slowestModifier then
+			slowest, slowestModifier = egg, modifier
+		end
+	end
+	return slowest
+end
 
 type PlacedEgg = { eggModel: Model?, nestModel: Model, position: Vector3, radius: number }
 -- World-space box of a Map.Areas part that can block an egg spot (see CollectBlockers)

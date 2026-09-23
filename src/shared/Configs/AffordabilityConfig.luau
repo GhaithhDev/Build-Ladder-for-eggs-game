@@ -15,7 +15,9 @@
 
 	Keys in use: "TreadmillUpgrade", "BaseUpgrade" (TreadmillService /
 	PlotUpgradeService), "Axe" (AxesService), "Trail", "Aura"
-	(TrailsAndAurasService).
+	(TrailsAndAurasService), "WoodCapacity" (WoodCapacityService), "EggCarry"
+	(EggCarryCapacityService) - the last two both mark the Hub's UpgradeShop,
+	which is the only place either is sold now that the HUD button is gone.
 ]]
 
 local AffordabilityConfig = {}

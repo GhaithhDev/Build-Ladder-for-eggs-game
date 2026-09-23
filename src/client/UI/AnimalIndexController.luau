@@ -14,8 +14,9 @@
 
 	Since the discovered/claimed tables never replicate, IndexService pushes a
 	PlayerData.UnclaimedIndexRewards count instead - that's what drives the
-	LeftIcons Index badge while the panel is closed, and what tells this to
-	re-pull status if a hatch or claim lands while it's open.
+	LeftIcons Index badge while the panel is closed, whether Header.ClaimAll is
+	shown at all, and what tells this to re-pull status if a hatch or claim
+	lands while it's open.
 
 	Opening/closing the panel itself (ToggleButton/CloseButton) is already
 	fully handled by the generic PopupController - this only reacts to the
@@ -54,6 +55,7 @@ local rewardFrame: Frame
 local speedRewardLabel: TextLabel
 local moneyRewardLabel: TextLabel
 local claimButton: TextButton
+local claimAllFrame: Frame
 local claimAllButton: TextButton
 local noticeImage: ImageLabel
 local unclaimedValue: NumberValue
@@ -305,9 +307,16 @@ end
 -- Badge follows the server's pushed count so it's right while the panel is
 -- closed; if the panel is open when the count moves (a hatch, a claim), the
 -- cards and claim button are re-pulled too, since Visible won't fire again.
+-- Claim All rides the same count: with nothing to take it would only ever earn
+-- a "No rewards to claim!" toast, so it isn't shown at all.
 local function OnUnclaimedChanged()
+	local hasUnclaimed = unclaimedValue.Value > 0
+
 	if noticeImage then
-		noticeImage.Visible = unclaimedValue.Value > 0
+		noticeImage.Visible = hasUnclaimed
+	end
+	if claimAllFrame then
+		claimAllFrame.Visible = hasUnclaimed
 	end
 	if animalIndexFrame.Visible then
 		RefreshStatus()
@@ -336,7 +345,11 @@ local function BuildUI(playerGui: Instance)
 	local mainFrames = playerGui:WaitForChild("Main"):WaitForChild("Frames")
 	animalIndexFrame = mainFrames:WaitForChild("AnimalIndex") :: Frame
 
-	claimAllButton = animalIndexFrame:WaitForChild("Header"):WaitForChild("ClaimAll"):WaitForChild("TextButton") :: TextButton
+	-- Held as the frame rather than just the button because hiding it has to take
+	-- the green background and stroke with it. It's absolutely positioned, not
+	-- under a layout, so hiding it reflows nothing else in the header.
+	claimAllFrame = animalIndexFrame:WaitForChild("Header"):WaitForChild("ClaimAll") :: Frame
+	claimAllButton = claimAllFrame:WaitForChild("TextButton") :: TextButton
 	claimAllButton.Activated:Connect(OnClaimAllPressed)
 
 	noticeImage = playerGui:WaitForChild("HUD"):WaitForChild("LeftIcons"):WaitForChild("LeftIconsFrame"):WaitForChild("Index"):WaitForChild("Notice") :: ImageLabel

@@ -34,11 +34,16 @@ local localPlayer = Players.LocalPlayer
 
 local TeleportController = {}
 
-local teleportFrame: Frame
+local teleportFrame: Frame?
 local isCarrying = false
 local isTutorialHidden = false
 
+-- Both flags are kept whether or not the frame has replicated yet, so whatever
+-- the latest state is gets applied the moment it does.
 local function Apply()
+	if not teleportFrame then
+		return
+	end
 	teleportFrame.Visible = not isCarrying and not isTutorialHidden
 end
 
@@ -60,25 +65,26 @@ function TeleportController.SetTutorialHidden(hidden: boolean)
 	Apply()
 end
 
--- runs during the synchronous Init phase (not Start) so teleportFrame is
--- guaranteed to be set before CarryEggsController's Start can call
--- SetCarrying - same reason DangerCornersController resolves its GUI in Init
+-- Resolved off the main bootstrap thread: Init is called inline for every
+-- controller, and HUD is regularly the last ScreenGui to replicate - waiting for
+-- it here froze every controller's Init, and every Start behind them, for as long
+-- as it took (5+ seconds on a heavy join). SetCarrying / SetTutorialHidden stay
+-- callable throughout because Apply tolerates an unresolved frame.
 function TeleportController.Init()
-	local playerGui = localPlayer:WaitForChild("PlayerGui")
-	teleportFrame = playerGui:WaitForChild("HUD"):WaitForChild("Teleport") :: Frame
-	Apply()
-end
+	task.spawn(function()
+		local playerGui = localPlayer:WaitForChild("PlayerGui")
+		teleportFrame = playerGui:WaitForChild("HUD"):WaitForChild("Teleport") :: Frame
+		Apply()
 
-function TeleportController.Start()
-	local requestRemote = Net:RemoteEvent(RemoteConfig.Teleport.Request.Name)
-
-	for destination in TeleportConfig.Destinations do
-		local button = teleportFrame:WaitForChild(destination) :: GuiButton
-		button.Activated:Connect(function()
-			SoundController.PlayLocalSound(SoundService.SFX.Click)
-			requestRemote:FireServer(destination)
-		end)
-	end
+		local requestRemote = Net:RemoteEvent(RemoteConfig.Teleport.Request.Name)
+		for destination in TeleportConfig.Destinations do
+			local button = (teleportFrame :: Frame):WaitForChild(destination) :: GuiButton
+			button.Activated:Connect(function()
+				SoundController.PlayLocalSound(SoundService.SFX.Click)
+				requestRemote:FireServer(destination)
+			end)
+		end
+	end)
 end
 
 return TeleportController

@@ -27,6 +27,9 @@
 	     goes above PlayerData.WoodCapacity (see WoodCapacityConfig) - a full player
 	     gets nothing, a nearly-full one gets the remainder. Granted through
 	     DataManager.Add, which syncs PlayerData.Wood and the Wood leaderstat.
+	     A level naming a pass (TreesConfig.Levels.VIP) is checked for ownership
+	     first: the client won't even let the swing land without it, so reaching
+	     that check at all means the report was forged.
 ]]
 
 --//Services
@@ -50,6 +53,7 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
 local SAVED_SWINGS = 2 -- a lag spike can bunch two honest swings together; allow one to be saved up
@@ -235,6 +239,17 @@ local function OnTreeBroken(player: Player, levelName: any)
 	local level = TreesConfig.Levels[levelName]
 	if not level then
 		return
+	end
+
+	-- A pass-gated level (VIP). The client refuses the swing and prompts the
+	-- purchase long before it gets here (TreeController -> VIPController), so this
+	-- is the backstop against a client reporting a break it was never allowed to
+	-- make. Ahead of the swing spend below: nothing about the report is trusted.
+	if level.PassCategory and level.PassId then
+		if not MonetizationService.OwnsPass(player, level.PassCategory, level.PassId) then
+			Notify.Throttled(player, "error", "That tree is VIP only!")
+			return
+		end
 	end
 
 	-- The equipped axe from the profile, not the held Tool's AxeId: the profile is

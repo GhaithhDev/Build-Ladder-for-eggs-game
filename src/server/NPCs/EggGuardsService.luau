@@ -41,8 +41,8 @@
 	(ReturningToSpawn) that re-spots an intruder or a retrievable egg jumps
 	straight to Chasing/RetrievingEgg since it's already awake.
 
-	Catching an intruder force-drops whatever egg they're carrying, wherever
-	it came from (CarryEggsService.ForceDropEgg), briefly stuns/knocks them
+	Catching an intruder force-drops every egg they're carrying, wherever
+	they came from (CarryEggsService.ForceDropEggs), briefly stuns/knocks them
 	back, and puts them on this guard's CATCH_COOLDOWN so they aren't
 	re-acquired the frame they hit the ground. The chase itself ends because
 	the territory bounds it, not because an egg went away - a carrier who
@@ -485,19 +485,20 @@ end
 -- puts them on this guard's catch cooldown and sends the guard straight home
 -- - called once a Chasing guard gets within CATCH_DISTANCE. Trespassing is
 -- the offence, not theft: an empty-handed intruder takes the same hit, and a
--- carrier drops their egg wherever it came from (ForceDropEgg is a no-op on
+-- carrier drops every egg wherever it came from (ForceDropEggs is a no-op on
 -- an empty rig). A foreign-area egg then just lies there for a player to pick
 -- back up - getClosestDroppedEggInArea's origin check means this guard never
 -- tries to restock it into a nest that isn't its own.
 local function catchTarget(state, target: BasePart)
 	local rig = target.Parent :: Model
 
-	-- Read before the drop clears it: the egg's slowdown is part of why they
-	-- got caught, so the Speed offer below has to cover it.
-	local carriedEgg = AreaEggsService.CarriedEggs[rig]
+	-- Read before the drop clears it: the eggs' slowdown is part of why they
+	-- got caught, so the Speed offer below has to cover it. The slowest one is
+	-- what was actually setting their speed (see TreadmillService).
+	local carriedEgg = AreaEggsService.GetSlowestCarried(rig)
 	local carryModifier = CarrySpeedConfig.GetModifier(carriedEgg and carriedEgg:GetAttribute("Area"))
 
-	CarryEggsService.ForceDropEgg(rig)
+	CarryEggsService.ForceDropEggs(rig)
 
 	-- A character mid-removal can briefly have no player - only a real player
 	-- has anyone to tell.
@@ -529,7 +530,15 @@ end
 -- existing isNPC path) - called once a RetrievingEgg guard gets close enough.
 local function pickUpEgg(state, egg: Model)
 	AreaEggsService.DroppedEggs[egg] = nil
-	CarryEggsService.CarryEgg(state.model, egg, true)
+	if not CarryEggsService.CarryEgg(state.model, egg, true) then
+		-- Refused (a malformed egg, or this guard somehow already has one).
+		-- Put it back on the ground rather than leaving it owned by nobody,
+		-- and let the guard pick a fresh target next think().
+		AreaEggsService.DroppedEggs[egg] = true
+		state.retrieveEgg = nil
+		setMode(state, "ReturningToSpawn")
+		return
+	end
 	state.carriedEgg = egg
 	state.retrieveEgg = nil
 	setMode(state, "ReturningToSpawn")
@@ -553,7 +562,9 @@ local function deliverEggHome(state)
 	local eggArea = egg:GetAttribute("Area") or state.area
 	local nestSlotIndex = egg:GetAttribute("NestSlotIndex")
 
-	CarryEggsService.ClaimCarriedEgg(state.model)
+	-- A guard only ever hauls the one egg it is retrieving, so claiming the
+	-- whole load is claiming just that one.
+	CarryEggsService.ClaimCarriedEggs(state.model)
 	egg:Destroy()
 
 	AreaEggsService.RestockNest(eggArea, nestSlotIndex, eggName, eggScale)

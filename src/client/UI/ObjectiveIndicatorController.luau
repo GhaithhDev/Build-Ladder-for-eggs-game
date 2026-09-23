@@ -81,6 +81,16 @@ local active: { [Target]: Indicator } = {}
 local stepConnection: RBXScriptConnection? = nil
 local random = Random.new()
 
+-- Point calls made before the gui replicated (Init resolves it off the bootstrap
+-- thread, so the API is live from the first frame). Replayed in order once it
+-- lands; an array rather than a map because a Target can be a Vector3 and the
+-- options for it may be nil. `resolving` is what separates a request that will
+-- still be honoured from one made after the gui was declared missing, which is
+-- dropped as it always was.
+type PendingPoint = { target: Target, options: Options? }
+local pendingPoints: { PendingPoint } = {}
+local resolving = true
+
 local focus: FocusOverlay? = nil
 local focusTarget: Target? = nil -- the indicator the overlay follows
 local focusShown = false
@@ -378,11 +388,23 @@ end
 -- Public
 ------------------------------------------------------------------------
 
+local function forgetPending(target: Target?)
+	for index = #pendingPoints, 1, -1 do
+		if target == nil or pendingPoints[index].target == target then
+			table.remove(pendingPoints, index)
+		end
+	end
+end
+
 -- Start pointing at `target` (a BasePart, Model, Attachment or world Vector3). Calling it
 -- again for a target already pointed at just re-applies `options`.
 function ObjectiveIndicatorController.Point(target: Target, options: Options?)
 	local screenGui, source = gui, template
 	if not screenGui or not source then
+		if resolving then
+			forgetPending(target) -- the latest options for a target win, as above
+			table.insert(pendingPoints, { target = target, options = options })
+		end
 		return
 	end
 
@@ -427,6 +449,8 @@ function ObjectiveIndicatorController.Point(target: Target, options: Options?)
 end
 
 function ObjectiveIndicatorController.Stop(target: Target)
+	forgetPending(target)
+
 	local indicator = active[target]
 	if not indicator then
 		return
@@ -442,19 +466,28 @@ function ObjectiveIndicatorController.Stop(target: Target)
 end
 
 function ObjectiveIndicatorController.StopAll()
+	forgetPending(nil)
+
 	for target in active do
 		ObjectiveIndicatorController.Stop(target)
 	end
 end
 
 function ObjectiveIndicatorController.IsPointing(target: Target): boolean
-	return active[target] ~= nil
+	if active[target] ~= nil then
+		return true
+	end
+	-- A request waiting on the gui counts: it's going to be pointed at, and Stop
+	-- is the only thing that takes it back.
+	for _, entry in pendingPoints do
+		if entry.target == target then
+			return true
+		end
+	end
+	return false
 end
 
--- Init (synchronous) rather than Start so gui/template are set before any other
--- controller's Start can call Point - same reasoning as DangerCornersController. A
--- missing gui disables the API with a warning instead of hanging the bootstrap.
-function ObjectiveIndicatorController.Init()
+local function Resolve()
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	local found = playerGui:WaitForChild("ObjectiveIndicator", 10)
 	if not found or not found:IsA("ScreenGui") then
@@ -486,6 +519,24 @@ function ObjectiveIndicatorController.Init()
 	else
 		warn("ObjectiveIndicatorController: ObjectiveIndicator.Focus is missing - re-run tools/GenerateObjectiveIndicatorGui.lua. Options.Focus disabled.")
 	end
+end
+
+-- Resolved off the main bootstrap thread: Init is called inline for every
+-- controller, so the wait below (up to 10 seconds of it, when PlayerGui is slow to
+-- replicate) froze every other controller's Init and Start behind it. Point stays
+-- callable from the first frame - anything asked for before the gui lands is
+-- queued and replayed here, so a tutorial step firing during the join isn't lost.
+function ObjectiveIndicatorController.Init()
+	task.spawn(function()
+		Resolve()
+		resolving = false
+
+		local replay = pendingPoints
+		pendingPoints = {}
+		for _, entry in replay do
+			ObjectiveIndicatorController.Point(entry.target, entry.options)
+		end
+	end)
 end
 
 return ObjectiveIndicatorController

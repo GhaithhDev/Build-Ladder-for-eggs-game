@@ -21,6 +21,12 @@
 	which grants the level's Wood, and starts the RespawnTime timer. Everything
 	visual (wobble, chips, poofs, sounds) is the mining system's effect modules.
 
+	The VIP grove is the same machine with a second spawn folder: every part under
+	Workspace.Functional.VIPTreeLocations (flat, one marker per area) is a
+	TreesConfig.Levels.VIP tree, which borrows Level4's stage models, wears a gold
+	outline of its own and is gated behind the VIP pass - a swing by anyone else
+	bounces off and asks for the purchase (Hit -> VIPController).
+
 	Crossing into the Animals zone (ZoneController) resets every tree to pristine
 	- health, stage and model, any respawn timer dropped - so the base is fully
 	regrown for the return trip. Done silently: the trees are on the far side of
@@ -49,20 +55,25 @@ local TreeChips = require(script.Parent.TreeChips)
 local TreeHighlighter = require(script.Parent.TreeHighlighter)
 local TreePoof = require(script.Parent.TreePoof)
 local TreeSounds = require(script.Parent.TreeSounds)
+local VIPController = require(script.Parent.Parent.Monetization.VIPController)
 local ZoneController = require(script.Parent.Parent.Zones.ZoneController)
 
 local ASSET_WAIT_TIMEOUT = 10
 local REMOVE_SLACK = 0.25 -- extra seconds after the break animation before the model goes, so it always finishes
 local LEVEL_ATTRIBUTE = "TreeLevel"
 local LAST_BREAK_MAX_AGE = 3 -- seconds a break stays "recent" for LastBreakPosition (covers the server round trip with slack)
+-- The level every part under TreesConfig.VIPSpawnLocationsPath spawns, since that
+-- folder is flat and has no Level{N} folder name to take it from.
+local VIP_LEVEL = "VIP"
+local OUTLINE_NAME = "TreeOutline" -- the permanent Highlight a level's Outline asks for
 
-export type HitOutcome = "hit" | "swap" | "break"
+export type HitOutcome = "hit" | "swap" | "break" | "locked"
 
 --//Cache
 type TreeState = {
 	spawnPart: BasePart,
 	levelName: string, -- "Level1"
-	stats: { Health: number, Wood: number },
+	stats: TreesConfig.Level,
 	templates: { Model }, -- Assets.Trees[levelName] children by stage: [1] = "1" (last stump) .. [#] = pristine
 	health: number,
 	stage: number, -- index into templates
@@ -132,6 +143,20 @@ local function TrunkOf(model: Model): BasePart?
 	return trunk
 end
 
+function TreeController.TrunkOf(model: Model): BasePart?
+	local trunk: BasePart? = nil
+	local lowest = math.huge
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local bottom = part.Position.Y - WorldHalfHeight(part)
+			if bottom < lowest then
+				trunk, lowest = part, bottom
+			end
+		end
+	end
+	return trunk
+end
+
 -- Moves `model` so the bottom centre of its trunk sits on `spawnPosition`. The stage
 -- models share one trunk footprint but their canopies hang off it differently, so
 -- aligning the bounding box (whose centre wanders with each canopy) would shift the
@@ -146,6 +171,21 @@ local function PlaceOnSpawn(model: Model, spawnPosition: Vector3)
 	model:PivotTo(model:GetPivot() + (spawnPosition - trunkBottom))
 end
 
+-- The outline a level wears all the time (TreesConfig.Levels[...].Outline), marking
+-- a VIP tree out from a normal one. Parented to the model, so it goes with the
+-- stage swap that replaces it; TreeHighlighter switches it off while the axe is
+-- aimed here, since two Highlights sharing an adornee is undefined.
+local function AddOutline(model: Model, outline: { Color: Color3, Transparency: number })
+	local highlight = Instance.new("Highlight")
+	highlight.Name = OUTLINE_NAME
+	highlight.Adornee = model
+	highlight.FillTransparency = 1
+	highlight.OutlineColor = outline.Color
+	highlight.OutlineTransparency = outline.Transparency
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Parent = model
+end
+
 -- Clones the current stage's template onto the spawn part, trunk-aligned so every
 -- stage (and the respawn) stands in exactly the same spot.
 local function SpawnModel(state: TreeState)
@@ -155,6 +195,9 @@ local function SpawnModel(state: TreeState)
 	ModelUtils.AnchorModel(clone)
 	CollectionService:AddTag(clone, Tags.Tree)
 	clone:SetAttribute(LEVEL_ATTRIBUTE, state.levelName)
+	if state.stats.Outline then
+		AddOutline(clone, state.stats.Outline)
+	end
 	PlaceOnSpawn(clone, state.spawnPart.Position)
 	clone.Parent = treesFolder
 
@@ -195,6 +238,7 @@ local function Break(state: TreeState, direction: Vector3)
 
 	local removeAfter = 0.1
 	TreeSounds.Play("LastHit") -- instead of the normal hit sound
+	TreeSounds.Play("StageSwap") -- the chips too: the model is going away, one-hit break or not
 
 	if TreesConfig.Break.Enabled then
 		TreeBounce.Break(model)
@@ -253,6 +297,18 @@ function TreeController.Hit(model: Model, direction: Vector3, damage: number?): 
 		return nil
 	end
 
+	-- A pass-gated level (VIP) we don't own: the axe bounces off. RequirePass has
+	-- asked the server for the purchase dialog. Checked here rather than in
+	-- IsChoppable so the tree still outlines and can still be aimed at and swung
+	-- at - that swing is the upsell. TreesService checks the same pass before it
+	-- pays out, since a tree is only ever this client's own clone.
+	local passCategory, passId = state.stats.PassCategory, state.stats.PassId
+	if passCategory and passId and not VIPController.RequirePass(passCategory, passId) then
+		TreeBounce.Hit(model, direction)
+		TreeHighlighter.Flash(model)
+		return "locked"
+	end
+
 	state.health -= damage or TreesConfig.Axe.Damage
 
 	if state.health <= 0 then
@@ -281,10 +337,18 @@ function TreeController.LastBreakPosition(): Vector3?
 end
 
 -- Whether the axe can aim at this tree right now (it's ours, not breaking, and not
--- still growing in).
+-- still growing in). Pass-gated trees are aimable either way - see Hit.
 function TreeController.IsChoppable(model: Model): boolean
 	local state = modelToState[model]
 	return state ~= nil and not state.breaking and state.model == model and not TreeBounce.IsHidden(model)
+end
+
+-- Whether this tree's level is gated behind a pass, whether or not the local
+-- player owns it (TutorialController, so a new player is never pointed at a tree
+-- they may not be able to chop).
+function TreeController.RequiresPass(model: Model): boolean
+	local state = modelToState[model]
+	return state ~= nil and state.stats.PassCategory ~= nil
 end
 
 -- Every tree back to pristine, instantly and without the respawn effects (see the
@@ -312,6 +376,14 @@ function TreeController.ResetAll()
 	end
 end
 
+-- Which Shared.Assets.Trees folder a level's stage models come from: its own name,
+-- unless it borrows another level's (TreesConfig.Levels.VIP does, until VIP trees
+-- of their own are authored).
+local function AssetsKeyOf(levelName: string): string
+	local stats = TreesConfig.Levels[levelName]
+	return (stats and stats.Assets) or levelName
+end
+
 local function OnSpawnPartAdded(part: Instance, levelName: string)
 	if not part:IsA("BasePart") then
 		warn(`[Trees] {part:GetFullName()} is a {part.ClassName}, not a BasePart - no tree spawned for it`)
@@ -322,7 +394,7 @@ local function OnSpawnPartAdded(part: Instance, levelName: string)
 	end
 
 	local stats = TreesConfig.Levels[levelName]
-	local templates = templatesByLevel[levelName]
+	local templates = templatesByLevel[AssetsKeyOf(levelName)]
 	local state: TreeState = {
 		spawnPart = part,
 		levelName = levelName,
@@ -355,34 +427,38 @@ local function OnSpawnPartRemoved(part: Instance)
 	DestroyModel(state)
 end
 
-local function WatchLevelFolder(levelFolder: Instance)
-	local levelName = levelFolder.Name
+-- Every BasePart child of `folder` (now and as they stream in) spawns one
+-- `levelName` tree. The Level{N} folders pass their own name; the flat VIP folder
+-- passes VIP_LEVEL, since its name isn't a level.
+local function WatchSpawnFolder(folder: Instance, levelName: string)
 	if not TreesConfig.Levels[levelName] then
-		warn(`[Trees] {levelFolder:GetFullName()} has no entry in TreesConfig.Levels - no trees spawned for it`)
+		warn(`[Trees] {folder:GetFullName()} has no entry in TreesConfig.Levels - no trees spawned for it`)
 		return
 	end
-	if not templatesByLevel[levelName] then
-		warn(`[Trees] {levelFolder:GetFullName()} has no stage models under Shared.Assets.Trees.{levelName} - no trees spawned for it`)
+	if not templatesByLevel[AssetsKeyOf(levelName)] then
+		warn(
+			`[Trees] {folder:GetFullName()} has no stage models under Shared.Assets.Trees.{AssetsKeyOf(levelName)} - no trees spawned for it`
+		)
 		return
 	end
 
-	for _, part in levelFolder:GetChildren() do
+	for _, part in folder:GetChildren() do
 		OnSpawnPartAdded(part, levelName)
 	end
-	levelFolder.ChildAdded:Connect(function(part)
+	folder.ChildAdded:Connect(function(part)
 		OnSpawnPartAdded(part, levelName)
 	end)
-	levelFolder.ChildRemoved:Connect(OnSpawnPartRemoved)
+	folder.ChildRemoved:Connect(OnSpawnPartRemoved)
 end
 
 -- Walks `segments` down from `root` with WaitForChild, warning with the full dotted
--- path if a segment never shows up.
-local function ResolvePath(root: Instance, segments: { string }, label: string): Instance?
+-- path if a segment never shows up. `missing` says what won't happen without it.
+local function ResolvePath(root: Instance, segments: { string }, label: string, missing: string): Instance?
 	local instance = root
 	for _, segment in segments do
 		local child = instance:WaitForChild(segment, ASSET_WAIT_TIMEOUT)
 		if not child then
-			warn(`[Trees] {label}.{table.concat(segments, ".")} not found - no trees will spawn`)
+			warn(`[Trees] {label}.{table.concat(segments, ".")} not found - {missing}`)
 			return nil
 		end
 		instance = child
@@ -392,8 +468,8 @@ end
 
 function TreeController.Start()
 	local assets = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Assets")
-	local assetsFolder = ResolvePath(assets, TreesConfig.AssetsPath, "Shared.Assets")
-	local spawnFolder = ResolvePath(Workspace, TreesConfig.SpawnLocationsPath, "Workspace")
+	local assetsFolder = ResolvePath(assets, TreesConfig.AssetsPath, "Shared.Assets", "no trees will spawn")
+	local spawnFolder = ResolvePath(Workspace, TreesConfig.SpawnLocationsPath, "Workspace", "no trees will spawn")
 	if not (assetsFolder and spawnFolder) then
 		return
 	end
@@ -410,10 +486,21 @@ function TreeController.Start()
 	folder.Parent = Workspace
 	treesFolder = folder
 
+	local function WatchLevelFolder(levelFolder: Instance)
+		WatchSpawnFolder(levelFolder, levelFolder.Name)
+	end
 	for _, levelFolder in spawnFolder:GetChildren() do
 		WatchLevelFolder(levelFolder)
 	end
 	spawnFolder.ChildAdded:Connect(WatchLevelFolder)
+
+	-- The VIP grove is one flat folder of markers instead of a folder per level,
+	-- so it's watched separately and every part in it is a VIP_LEVEL tree. Absent
+	-- (an older place file) just means no VIP trees.
+	local vipFolder = ResolvePath(Workspace, TreesConfig.VIPSpawnLocationsPath, "Workspace", "no VIP trees will spawn")
+	if vipFolder then
+		WatchSpawnFolder(vipFolder, VIP_LEVEL)
+	end
 
 	ZoneController.ZoneChanged:Connect(function(newZone: string)
 		if newZone == ZoneConfig.Zones.Animals then
