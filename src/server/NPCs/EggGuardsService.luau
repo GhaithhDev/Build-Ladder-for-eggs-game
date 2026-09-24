@@ -8,10 +8,11 @@
 	  WakingUp         -> just spotted an intruder/dropped egg from Idle;
 	                      stands still playing a one-shot wake-up animation
 	                      before it actually starts moving.
-	  Chasing          -> some alive player is standing inside this guard's
-	                      territory - carrying an egg or not; chase the closest
-	                      one, and drop the chase the instant they step out
-	                      (the leash in moveChasingGuard).
+	  Chasing          -> some alive player carrying an egg (from any area) is
+	                      standing inside this guard's territory; chase the
+	                      closest one, and drop the chase the instant they
+	                      step out or stop carrying (the leash in
+	                      moveChasingGuard). Empty-handed players are ignored.
 	  RetrievingEgg    -> no intruder, but a dropped egg is currently sitting
 	                      inside this guard's own territory (judged by live
 	                      position against the same floor part, not the egg's
@@ -44,10 +45,10 @@
 	Catching an intruder force-drops every egg they're carrying, wherever
 	they came from (CarryEggsService.ForceDropEggs), briefly stuns/knocks them
 	back, and puts them on this guard's CATCH_COOLDOWN so they aren't
-	re-acquired the frame they hit the ground. The chase itself ends because
-	the territory bounds it, not because an egg went away - a carrier who
-	makes it to the Bases border (where ZoneTrackerService banks the egg)
-	left the floor several studs earlier. Any egg (voluntarily dropped or
+	re-acquired the frame they hit the ground. The chase ends when the target
+	leaves the territory or stops carrying - a carrier who makes it to the
+	Bases border (where ZoneTrackerService banks the egg) left the floor
+	several studs earlier anyway. Any egg (voluntarily dropped or
 	force-dropped by a catch) that lands back inside the guard's own
 	territory gets picked up on a later think() and carried home - restocked
 	into the exact nest slot it originally came from via a "NestSlotIndex"
@@ -158,8 +159,9 @@ end
 -- The one definition of "someone this guard should be after", shared by
 -- think() (acquire / keep) and the per-frame leash in moveChasingGuard so the
 -- two can never disagree about a target: alive, not just caught by this
--- guard, and standing in its territory (with exit slack if it's the current
--- target).
+-- guard, carrying at least one egg, and standing in its territory (with exit
+-- slack if it's the current target). Dropping or banking every egg mid-chase
+-- fails the carry check, so the leash ends the chase that same frame.
 local function isValidTarget(state, root: BasePart, isCurrentTarget: boolean, now: number): boolean
 	local rig = root.Parent
 	if not rig then
@@ -170,6 +172,10 @@ local function isValidTarget(state, root: BasePart, isCurrentTarget: boolean, no
 		return false
 	end
 	if isOnCatchCooldown(state, rig, now) then
+		return false
+	end
+	-- Any egg from any area counts - not just this guard's own.
+	if AreaEggsService.GetCarriedCount(rig) <= 0 then
 		return false
 	end
 	return isInGuardArea(state, root.Position, isCurrentTarget)
@@ -381,9 +387,9 @@ local function setMode(state, newMode: string)
 	end
 end
 
--- Every alive player currently standing in this guard's territory, minus
--- anyone it caught within the last CATCH_COOLDOWN. Carrying an egg has
--- nothing to do with it - a guard defends its ground, not its eggs. The
+-- Every alive egg carrier currently standing in this guard's territory, minus
+-- anyone it caught within the last CATCH_COOLDOWN. The egg can come from any
+-- area - a guard goes after thieves on its ground, not just its own eggs. The
 -- current target is judged with exit slack (root == state.target) so think()
 -- keeps hold of someone standing in the padding band that the per-frame
 -- leash is still allowing.
@@ -483,10 +489,9 @@ end
 
 -- Ragdolls/knocks the target back, force-drops whatever egg they're carrying,
 -- puts them on this guard's catch cooldown and sends the guard straight home
--- - called once a Chasing guard gets within CATCH_DISTANCE. Trespassing is
--- the offence, not theft: an empty-handed intruder takes the same hit, and a
--- carrier drops every egg wherever it came from (ForceDropEggs is a no-op on
--- an empty rig). A foreign-area egg then just lies there for a player to pick
+-- - called once a Chasing guard gets within CATCH_DISTANCE. Only carriers are
+-- ever chased, and the carrier drops every egg wherever it came from. A
+-- foreign-area egg then just lies there for a player to pick
 -- back up - getClosestDroppedEggInArea's origin check means this guard never
 -- tries to restock it into a nest that isn't its own.
 local function catchTarget(state, target: BasePart)

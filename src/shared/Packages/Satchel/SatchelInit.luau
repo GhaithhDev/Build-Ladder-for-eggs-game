@@ -70,10 +70,9 @@ local TOOLTIP_BACKGROUND_COLOR: Color3 = targetScript:GetAttribute("BackgroundCo
 local TOOLTIP_HEIGHT: number = 16
 local TOOLTIP_OFFSET: number = -5 -- From to
 
--- Topbar icons
-local ARROW_IMAGE_OPEN: string = "rbxassetid://128794614696413"
-local ARROW_IMAGE_CLOSE: string = "rbxassetid://128794614696413"
--- local ARROW_HOTKEY: { Enum.KeyCode } = { Enum.KeyCode.Backquote, Enum.KeyCode.DPadUp } --TODO: Hookup '~' too?
+-- Backpack button (sits left of the hotbar, styled like a hotbar slot)
+local BACKPACK_BUTTON_IMAGE: string = "rbxassetid://128794614696413"
+local BACKPACK_HOTKEY_VALUE: number = Enum.KeyCode.Backquote.Value
 
 -- Hotbar slots
 local HOTBAR_SLOTS_FULL: number = 10 -- 10 is the max
@@ -131,26 +130,7 @@ local GAMEPAD_INPUT_TYPES: { [Enum.UserInputType]: boolean } =
 		[Enum.UserInputType.Gamepad8] = true,
 	}
 
--- Topbar logic
 local BackpackEnabled: boolean = true
-
-local Icon: any = require(ReplicatedStorage.Shared.Packages.topbarplus)
-
-local inventoryIcon: any = Icon.new()
-	:setName("Inventory")
-	:setImage(ARROW_IMAGE_OPEN, "Selected")
-	:setImage(ARROW_IMAGE_CLOSE, "Deselected")
-	:setImageScale(.8)
-	:setCaption("Inventory")
-	:bindToggleKey(Enum.KeyCode.Backquote)
-	:autoDeselect(false)
-	:setOrder(-1)
-
-inventoryIcon.toggled:Connect(function(): ()
-	if not GuiService.MenuIsOpen then
-		BackpackScript.OpenClose()
-	end
-end)
 
 -- BackpackGui and all of its chrome are authored once in Studio under StarterGui (see
 -- tools/GenerateBackpackGui.lua) and replicate to PlayerGui automatically like any other
@@ -179,6 +159,7 @@ local Player: Player = Players.LocalPlayer
 
 local MainFrame: Frame = nil
 local HotbarFrame: Frame = nil
+local BackpackButton: GuiButton = nil
 local InventoryFrame: Frame = nil
 local VRInventorySelector: any = nil
 local ScrollingFrame: ScrollingFrame = nil
@@ -215,7 +196,7 @@ local BackpackPanel = nil
 local lastEquippedSlot: any = nil
 
 local function EvaluateBackpackPanelVisibility(enabled: boolean): boolean
-	return enabled and inventoryIcon.enabled and BackpackEnabled and VRService.VREnabled
+	return enabled and BackpackEnabled and VRService.VREnabled
 end
 
 local function ShowVRBackpackPopup(): ()
@@ -250,10 +231,21 @@ local function UseGazeSelection(): boolean
 	return false -- disabled in new VR system
 end
 
+-- Position of the visualIndex-th of visualTotal cells in the hotbar row, centered in HotbarFrame
+local function HotbarCellPosition(visualIndex: number, visualTotal: number): UDim2
+	local centered: number = HotbarFrame.Size.X.Offset / 2
+	local sizePlus: number = ICON_BUFFER_PIXELS + ICON_SIZE_PIXELS
+	local midpointish: number = (visualTotal / 2) + 0.5
+	local factor: number = visualIndex - midpointish
+	return UDim2.fromOffset(centered - (ICON_SIZE_PIXELS / 2) + (sizePlus * factor), ICON_BUFFER_PIXELS)
+end
+
 local function AdjustHotbarFrames(): ()
 	local inventoryOpen: boolean = InventoryFrame.Visible -- (Show all)
-	local visualTotal: number = inventoryOpen and NumberOfHotbarSlots or FullHotbarSlots
-	local visualIndex: number = 0
+	-- +1 for the backpack button, which always takes the first (leftmost) cell
+	local visualTotal: number = (inventoryOpen and NumberOfHotbarSlots or FullHotbarSlots) + 1
+	local visualIndex: number = 1
+	BackpackButton.Position = HotbarCellPosition(visualIndex, visualTotal)
 
 	for i: number = 1, NumberOfHotbarSlots do
 		local slot: any = Slots[i]
@@ -414,12 +406,7 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 
 	-- Adjust the slots to the centered
 	function slot:Readjust(visualIndex: number, visualTotal: number): ...any --NOTE: Only used for Hotbar slots
-		local centered: number = HotbarFrame.Size.X.Offset / 2
-		local sizePlus: number = ICON_BUFFER_PIXELS + ICON_SIZE_PIXELS
-		local midpointish: number = (visualTotal / 2) + 0.5
-		local factor: number = visualIndex - midpointish
-		SlotFrame.Position =
-			UDim2.fromOffset(centered - (ICON_SIZE_PIXELS / 2) + (sizePlus * factor), ICON_BUFFER_PIXELS)
+		SlotFrame.Position = HotbarCellPosition(visualIndex, visualTotal)
 	end
 
 	-- Fill the slot with a tool
@@ -795,7 +782,6 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			startPoint = dragPoint
 
 			SlotFrame.BorderSizePixel = 2
-			inventoryIcon:lock()
 
 			-- Raise above other slots
 			SlotFrame.ZIndex = 2
@@ -844,7 +830,6 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			SlotFrame.Parent = startParent
 
 			SlotFrame.BorderSizePixel = 0
-			inventoryIcon:unlock()
 
 			-- Restore height
 			SlotFrame.ZIndex = 1
@@ -1147,7 +1132,7 @@ local function OnInputBegan(input: InputObject, isProcessed: boolean): ()
 	if not isProcessed then
 		if inputType == Enum.UserInputType.MouseButton1 or inputType == Enum.UserInputType.Touch then
 			if InventoryFrame.Visible then
-				inventoryIcon:deselect()
+				BackpackScript.OpenClose()
 			end
 		end
 	end
@@ -1462,7 +1447,7 @@ function enableGamepadInventoryControl(): ()
 				return
 			end
 		elseif InventoryFrame.Visible then
-			inventoryIcon:deselect()
+			BackpackScript.OpenClose()
 		end
 	end
 
@@ -1596,6 +1581,50 @@ MainFrame.Visible = false
 
 -- Make the HotbarFrame, which holds only the Hotbar Slots
 HotbarFrame = MainFrame:WaitForChild("Hotbar") :: Frame
+
+-- Make the Backpack button, which opens/closes the Inventory. Cloned from the same
+-- SlotTemplate as the hotbar slots so it matches their look; AdjustHotbarFrames keeps it
+-- in the cell left of the first slot.
+do
+	BackpackButton = SlotTemplate:Clone() :: GuiButton
+	BackpackButton.Name = "BackpackButton"
+	BackpackButton.BackgroundColor3 = BACKGROUND_COLOR
+	BackpackButton.BackgroundTransparency = SLOT_LOCKED_TRANSPARENCY
+	BackpackButton.Size = UDim2.fromOffset(ICON_SIZE_PIXELS, ICON_SIZE_PIXELS)
+	BackpackButton.Active = true
+	BackpackButton.Draggable = false
+	BackpackButton.Visible = true
+	BackpackButton.LayoutOrder = 0
+	;(BackpackButton:WaitForChild("Corner") :: UICorner).CornerRadius = SLOT_CORNER_RADIUS
+
+	local buttonIcon: ImageLabel = BackpackButton:WaitForChild("Icon") :: ImageLabel
+	buttonIcon.Image = BACKPACK_BUTTON_IMAGE
+	;(buttonIcon:WaitForChild("Corner") :: UICorner).CornerRadius = SLOT_CORNER_RADIUS
+	;(BackpackButton:WaitForChild("ToolName") :: TextLabel).Text = ""
+	;(BackpackButton:WaitForChild("ToolTip") :: TextLabel).Visible = false
+	;(BackpackButton:WaitForChild("Number") :: TextLabel).Visible = false
+
+	-- Same border an equipped slot gets, shown while the Inventory is open
+	local openBorder: UIStroke = Instance.new("UIStroke")
+	openBorder.Name = "Border"
+	openBorder.Thickness = SLOT_EQUIP_THICKNESS
+	openBorder.Color = SLOT_EQUIP_COLOR
+	openBorder.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	openBorder.Enabled = false
+	openBorder.Parent = BackpackButton
+
+	BackpackScript.StateChanged.Event:Connect(function(isNowOpen: boolean): ()
+		openBorder.Enabled = isNowOpen
+	end)
+
+	BackpackButton.MouseButton1Click:Connect(function(): ()
+		if not GuiService.MenuIsOpen then
+			BackpackScript.OpenClose()
+		end
+	end)
+
+	BackpackButton.Parent = HotbarFrame
+end
 
 -- Make all the Hotbar Slots
 for index: number = 1, NumberOfHotbarSlots do
@@ -1950,13 +1979,11 @@ end
 -- When menu is opend, disable backpack
 GuiService.MenuOpened:Connect(function(): ()
 	BackpackGui.Enabled = false
-	inventoryIcon:setEnabled(false)
 end)
 
 -- When menu is closed, enable backpack
 GuiService.MenuClosed:Connect(function(): ()
 	BackpackGui.Enabled = true
-	inventoryIcon:setEnabled(true)
 end)
 
 do -- Make the Inventory expand/collapse arrow (unless TopBar)
@@ -2019,6 +2046,11 @@ do -- Make the Inventory expand/collapse arrow (unless TopBar)
 
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 	BackpackScript.OpenClose = openClose -- Exposed
+	HotkeyFns[BACKPACK_HOTKEY_VALUE] = function(): ()
+		if not GuiService.MenuIsOpen then
+			openClose()
+		end
+	end
 end
 
 -- Now that we're done building the GUI, we Connect to all the major events
@@ -2110,6 +2142,7 @@ local function OnPreferredTransparencyChanged(): ()
 	for _, slot in ipairs(Slots) do
 		slot.Frame.BackgroundTransparency = SLOT_LOCKED_TRANSPARENCY
 	end
+	BackpackButton.BackgroundTransparency = SLOT_LOCKED_TRANSPARENCY
 
 	SEARCH_BACKGROUND_TRANSPARENCY = SEARCH_BACKGROUND_TRANSPARENCY_DEFAULT * preferredTransparency
 	searchFrame.BackgroundTransparency = SEARCH_BACKGROUND_TRANSPARENCY

@@ -18,7 +18,7 @@ ClimbPartsGenerationConfig.GeneratedPartsFolderName = "ClientClimbParts"
 ClimbPartsGenerationConfig.Padding = Vector2.new(0, 0)
 
 -- Safety cap so a mis-sized marker can't freeze the client with 100k clones.
-ClimbPartsGenerationConfig.MaxPartsPerWall = 600
+ClimbPartsGenerationConfig.MaxPartsPerWall = 1000
 
 -- Clones per frame while filling a wall, so a big grid doesn't hitch on spawn.
 ClimbPartsGenerationConfig.PartsPerFrame = 40

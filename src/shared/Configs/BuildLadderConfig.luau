@@ -32,6 +32,11 @@ BuildLadderConfig.NotEnoughWoodCooldown = 3
 -- charges Wood for - two columns at once (X = 5 did that ~half the time).
 BuildLadderConfig.BuildRadius = Vector3.new(1, 20, 30)
 
+-- Seconds a built tile stays built before reverting to unbuilt on its own,
+-- timed per tile from the moment it was built. Escaping with eggs still resets
+-- every tile at once regardless (Climb.ResetLadder).
+BuildLadderConfig.TileLifetime = 90
+
 -- Seconds between proximity scans.
 BuildLadderConfig.CheckInterval = 0.1
 

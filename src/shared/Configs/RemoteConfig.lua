@@ -231,6 +231,10 @@ return {
 		-- AlignPosition on the client's own root part would drag it straight back
 		-- through a server PivotTo. Fired by TeleportPrep.Prepare.
 		ForceStop = { Name = "ForceStopClimb", Type = "Event" },
+		-- Server to client (no args): the player just banked eggs in Bases, so
+		-- their built ladder goes back to unbuilt. Fired by ZoneTrackerService
+		-- only on a real claim - crossing empty-handed keeps the ladder.
+		ResetLadder = { Name = "ResetClimbLadder", Type = "Event" },
 	},
 
 	Gifting = {

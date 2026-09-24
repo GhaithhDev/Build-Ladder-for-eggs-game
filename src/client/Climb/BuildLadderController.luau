@@ -36,14 +36,23 @@
 	spatial queries always see the tile where it actually is, and a tile
 	destroyed mid-flight (Studio regeneration) just drops its clones.
 
-	A built ladder lives for one trip. The walls are all on the Animals side of
-	the border (ZoneController), and crossing back into Bases resets every tile
-	to unbuilt (ToggleClimbPartController.ResetAll) and drops any fly-in still
-	in the air, so the next run starts from a bare wall. The scan itself only
-	runs while the player is in Animals: the first wall is a few studs past the
-	border and BuildRadius reaches 15 studs in Z, so without that gate a player
-	pacing the border would build, reset and rebuild the same tiles, paying Wood
-	each time.
+	Each built tile also expires on its own BuildLadderConfig.TileLifetime
+	seconds after it went up (ExpireTiles, on the scan loop); an expired tile
+	is unbuilt again, so standing next to it rebuilds it for Wood.
+
+	Otherwise a built ladder lives until the player escapes with eggs. The
+	walls are all on the Animals side of the border (ZoneController); when the
+	server claims
+	carried eggs on an Animals -> Bases crossing it fires Climb.ResetLadder,
+	which resets every tile to unbuilt (ToggleClimbPartController.ResetAll) and
+	drops any fly-in still in the air, so the next run starts from a bare wall.
+	Crossing empty-handed keeps the ladder. The reset is server-driven rather
+	than read off the client's carry state because the server destroys the
+	eggs on the crossing, often before the client's own zone poll notices it.
+	The scan itself only runs while the player is in Animals: the first wall is
+	a few studs past the border and BuildRadius reaches 15 studs in Z, so
+	without that gate a player pacing the border could build the same tiles
+	again right after a reset.
 ]]
 
 --//Services
@@ -92,6 +101,7 @@ type Build = {
 local localPlayer: Player
 local effectsFolder: Folder
 local activeBuilds: { [Model]: Build } = {}
+local builtAt: { [Model]: number } = {} -- os.clock() each built tile went up, for TileLifetime
 
 -- Wood prediction (see the header). serverWood only ever takes values the
 -- server wrote; pending only ever moves by what this controller sent.
@@ -157,6 +167,7 @@ end
 local function StartBuild(tile: Model, origin: Vector3, delay: number)
 
     ToggleClimbPartController.SetClimbable(tile, true)
+	builtAt[tile] = os.clock()
 	local visibleParts = ToggleClimbPartController.GetVisibleParts(tile)
 	if #visibleParts == 0 then
 		--ToggleClimbPartController.SetClimbable(tile, true) -- nothing to fly, just build it
@@ -259,12 +270,35 @@ local function CancelBuilds()
 	table.clear(activeBuilds)
 end
 
--- The player crossed back into Bases: the whole ladder goes back to unbuilt.
+-- The player banked eggs in Bases (Climb.ResetLadder from ZoneTrackerService):
+-- the whole ladder goes back to unbuilt, and every per-tile timer with it.
 -- Wood already spent on a tile stays spent (the server settled it), so
 -- serverWood / pending are left alone.
 local function ResetTiles()
 	CancelBuilds()
+	table.clear(builtAt)
 	ToggleClimbPartController.ResetAll()
+end
+
+-- Reverts each tile that has been built for TileLifetime seconds, one at a
+-- time - the other half of a tile's lifetime next to ResetTiles. Runs on the
+-- scan loop, so expiry lands within one CheckInterval. Like ResetTiles, no
+-- Wood comes back.
+local function ExpireTiles()
+	local now = os.clock()
+	for tile, time in builtAt do -- nil-ing the current key mid-traversal is fine in Luau
+		if not tile.Parent then
+			builtAt[tile] = nil -- destroyed by a generation refill
+		elseif now - time >= BuildLadderConfig.TileLifetime then
+			builtAt[tile] = nil
+			local build = activeBuilds[tile]
+			if build then
+				build.trove:Destroy()
+				activeBuilds[tile] = nil
+			end
+			ToggleClimbPartController.SetClimbable(tile, false)
+		end
+	end
 end
 
 local function ScanForBuilds()
@@ -360,11 +394,7 @@ function BuildLadderController.Start(controllers)
 
 	Net:Connect(RemoteConfig.Climb.BuildTilesAck.Name, OnBuildTilesAck)
 
-	ZoneController.ZoneChanged:Connect(function(newZone: string)
-		if newZone == ZoneConfig.Zones.Bases then
-			ResetTiles()
-		end
-	end)
+	Net:Connect(RemoteConfig.Climb.ResetLadder.Name, ResetTiles)
 
 	effectsFolder = Instance.new("Folder")
 	effectsFolder.Name = EFFECTS_FOLDER_NAME
@@ -374,6 +404,7 @@ function BuildLadderController.Start(controllers)
 
 	task.spawn(function()
 		while true do
+			ExpireTiles()
 			ScanForBuilds()
 			task.wait(BuildLadderConfig.CheckInterval)
 		end

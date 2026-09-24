@@ -70,8 +70,7 @@ EggGuardsConfig.RETRIEVE_DISTANCE = 3
 
 -- Catch: while Chasing, a guard within this distance (studs) of its target
 -- ragdolls/knocks the player back and force-drops whatever egg they're
--- carrying - trespassing is the offence, so an empty-handed intruder gets
--- knocked back just the same.
+-- carrying. Guards only chase players carrying an egg (from any area).
 EggGuardsConfig.CATCH_DISTANCE = 4
 EggGuardsConfig.STUN_DURATION = .5
 EggGuardsConfig.KNOCKBACK_FORCE = 145

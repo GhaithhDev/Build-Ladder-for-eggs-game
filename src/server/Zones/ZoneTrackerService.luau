@@ -1,6 +1,7 @@
 --This service tracks which side of the map (Animals area or Bases area) each
 --player is on, and notifies the inventory service when a player crosses from
---Animals into Bases while carrying an egg, so that egg gets claimed.
+--Animals into Bases while carrying an egg, so that egg gets claimed (and the
+--player's built ladder is reset client-side via Climb.ResetLadder).
 
 --//Services
 local Players = game:GetService("Players")
@@ -62,6 +63,10 @@ local function ClaimCarriedEggIfAny(player: Player, rig: Model)
 	Notify.Send(player, "success", message)
 	Net:RemoteEvent(RemoteConfig.UIEffects.FlashScreen.Name):FireClient(player, "Green")
 	Net:RemoteEvent(RemoteConfig.Notifications.Confetti.Name):FireClient(player)
+
+	-- A successful escape is what uses up the built ladder; an empty-handed
+	-- crossing never gets here, so the ladder survives it.
+	Net:RemoteEvent(RemoteConfig.Climb.ResetLadder.Name):FireClient(player)
 end
 
 -- Snapshot of every player currently tracked as being in `zoneName` - used by

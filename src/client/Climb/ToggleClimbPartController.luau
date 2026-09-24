@@ -16,9 +16,10 @@
 	cue on the unbuilt -> built flip (throttled by BuildMinInterval, since one
 	proximity scan can build a whole column). ClimbGenerationController calls
 	SetClimbable(tile, false) as it places each tile, BuildLadderController plays
-	its fly-in and calls SetClimbable(tile, true), and calls ResetAll when the
-	player crosses back into the Bases zone so the next trip starts from a bare
-	wall. The hitbox -> tile registry exists because those callers hold
+	its fly-in and calls SetClimbable(tile, true), reverts single tiles with
+	SetClimbable(tile, false) once their TileLifetime runs out, and calls
+	ResetAll when the player escapes into Bases with eggs so the next trip
+	starts from a bare wall. The hitbox -> tile registry exists because those callers hold
 	different ends of the tile: generation has the Model, the proximity scan
 	only ever gets the hitbox back from a spatial query, and the reset needs
 	every tile at once.
