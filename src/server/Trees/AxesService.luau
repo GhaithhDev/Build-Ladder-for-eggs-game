@@ -164,10 +164,44 @@ local function giveAxe(player: Player)
 	TreesService.PrepareAxe(tool)
 	tool.Parent = backpack
 
-	if wasHolding then
+	-- The tutorial's first step is "chop a tree", which reads as broken with the
+	-- axe sitting unselected in the hotbar - so that step gets the axe put in
+	-- the hand the same way a mid-chop shop switch does. The check lives here
+	-- rather than only in TutorialService's hook so a death mid-step doesn't
+	-- drop it back to the backpack: this runs again on every CharacterAdded.
+	if wasHolding or TutorialService.GetActiveSection(player) == "ChopTrees" then
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid.Health > 0 then
 			humanoid:EquipTool(tool)
+		end
+	end
+end
+
+-- Puts the axe they already have into their hand, for TutorialService's
+-- ChopTrees hook. Separate from giveAxe because the hook can land either side
+-- of it: whichever of the two resumes second is the one that equips.
+function AxesService.EquipToHand(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not (humanoid and humanoid.Health > 0) then
+		return -- no character yet; giveAxe's CharacterAdded pass covers it
+	end
+
+	-- Already in hand: re-equipping would only re-fire AxeController.Equip.
+	for _, tool in character:GetChildren() do
+		if isAxe(tool) then
+			return
+		end
+	end
+
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return
+	end
+	for _, tool in backpack:GetChildren() do
+		if isAxe(tool) then
+			humanoid:EquipTool(tool)
+			return
 		end
 	end
 end

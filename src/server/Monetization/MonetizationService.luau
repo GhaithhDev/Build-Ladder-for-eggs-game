@@ -69,9 +69,30 @@ end
 
 -- Generic prompt with no MonetizationConfig lookup - usable for both GamePasses
 -- and Consumables, since callers already resolve their own ProductId directly.
+--
+-- The prompt is requested before the overlay is announced, and a placeholder or
+-- rejected ProductId turns the call into a no-op. Only a prompt that actually
+-- opens can fire PromptProductPurchaseFinished, which is the one thing that
+-- takes the client's loading overlay back down - announcing it first meant a
+-- prompt that never opened left the player's screen dimmed for the session.
+-- Every caller already screens out 0 placeholders; this is the backstop for the
+-- ones reading MonetizationConfig straight (GrowingEggsService) and for ids
+-- Roblox itself refuses.
 function MonetizationService.PromptPurchaseById(player: Player, productId: number)
+	if typeof(productId) ~= "number" or productId <= 0 then
+		warn(`MonetizationService: PromptPurchaseById called with an invalid ProductId ({tostring(productId)}) - ignoring`)
+		return
+	end
+
+	local ok, err = pcall(function()
+		MarketplaceService:PromptProductPurchase(player, productId)
+	end)
+	if not ok then
+		warn(`MonetizationService: PromptProductPurchase failed for ProductId {productId} - {err}`)
+		return
+	end
+
 	Net:RemoteEvent("ShowPurchaseLoading"):FireClient(player, productId)
-	MarketplaceService:PromptProductPurchase(player, productId)
 end
 
 -- Registers a fulfillment callback for a raw Developer Product ID, called once

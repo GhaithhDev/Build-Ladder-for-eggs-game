@@ -4,9 +4,12 @@
 	Everything about trees and the axe that chops them. Trees are spawned and
 	tracked purely on each client (TreeController): one tree per TreePosition part
 	under Workspace.Functional.TreeSpawnLocations.Level{N}, built from the stage
-	models under ReplicatedStorage.Shared.Assets.Trees.Level{N}["1".."4"]. A tree
-	exists exactly while its TreePosition part is streamed in on that client - it
-	streams out, the tree and its state are dropped; it streams back in, a fresh
+	models under ReplicatedStorage.Shared.Assets.Trees.Type{T}.Level{N}["1".."4"].
+	The level says how tough the tree is and what it pays; the type is the look it
+	wears, picked per spawn part from its TreeType attribute - two types of the
+	same level stand side by side in one folder and are worth exactly the same. A
+	tree exists exactly while its TreePosition part is streamed in on that client -
+	it streams out, the tree and its state are dropped; it streams back in, a fresh
 	full-health tree spawns.
 
 	The axe half (AxeController + the Tree* effect modules) is a port of the
@@ -21,19 +24,41 @@
 local TreesConfig = {}
 
 -- Path under Workspace to the folder holding one Level{N} folder per tree level;
--- every BasePart child of a level folder is a spawn point.
+-- every BasePart child of a level folder is a spawn point. There can be more than
+-- one folder of a given name - they're read as instances, not looked up by name.
 TreesConfig.SpawnLocationsPath = { "Functional", "TreeSpawnLocations" }
 
 -- The VIP grove: a flat folder of marker parts (no Level{N} sub-folders), every
 -- BasePart child spawning one TreesConfig.Levels.VIP tree. The markers carry an
 -- Area attribute copied from EggGuardsSpawnPositions; nothing reads it - a VIP
--- tree is the same tree in every area.
+-- tree is the same tree in every area. They carry no TreeType either: VIP names
+-- its type in the Levels entry below (AssetsType) rather than per marker.
 TreesConfig.VIPSpawnLocationsPath = { "Functional", "VIPTreeLocations" }
 
--- Path under ReplicatedStorage.Shared.Assets to the folder holding one Level{N}
--- folder per tree level, each with stage Models named "1", "2", ... The highest
--- number is the pristine tree; "1" is the last stump before it breaks.
+-- Nudge on the sign a level's Billboard hangs (only Levels.VIP has one). Its base
+-- position is the axe's impact point before HitVFX.ImpactOffset - the trunk's X
+-- and Z, the model's top Y - which puts the bottom edge of the sign level with the
+-- highest leaf; the Y here lifts it clear of the canopy. World space, so it stays
+-- put however the tree is rotated, and it rides the top down through every stage.
+TreesConfig.VIPGuiOffset = Vector3.new(0, 3, 0)
+
+-- Path under ReplicatedStorage.Shared.Assets to the folder holding one Type{T}
+-- folder per tree look, each holding one Level{N} folder per tree level, each with
+-- stage Models named "1", "2", ... The highest number is the pristine tree; "1" is
+-- the last stump before it breaks. Every Type folder is expected to carry the same
+-- Level{N} folders, since a level's spawn parts are free to ask for any type.
 TreesConfig.AssetsPath = { "Trees" }
+
+-- Attribute on each TreeSpawnLocations marker part naming the look its tree wears:
+-- a number T, cloned from the Assets.Trees.Type{T} folder. Purely visual - Health
+-- and Wood come from the level, so two types of one level are worth the same.
+TreesConfig.TypeAttribute = "TreeType"
+
+-- The type used when a marker part has no TypeAttribute, or names a Type folder
+-- that doesn't exist. Both cases are authoring mistakes and warn, but still spawn
+-- a tree: a hole in the forest is worse than the wrong-looking tree (the tutorial
+-- points a new player at the nearest one it can find).
+TreesConfig.DefaultType = 1
 
 -- Name of the client-only Workspace folder the local tree clones live in.
 TreesConfig.ClientFolderName = "ClientTrees"
@@ -49,13 +74,20 @@ export type Level = {
 	-- MonetizationConfig.GamePasses category and key to check ownership of.
 	PassCategory: string?,
 	PassId: string?,
-	Assets: string?, -- Shared.Assets.Trees folder to clone stages from (default: this level's own name)
+	Assets: string?, -- Shared.Assets.Trees.Type{T} level folder to clone stages from (default: this level's own name)
+	-- Type folder to clone stages from, for a level whose spawn parts carry no
+	-- TypeAttribute (only VIP, whose grove is flat). nil = read it off each part.
+	AssetsType: number?,
 	Outline: { Color: Color3, Transparency: number }?, -- permanent outline; nil = only the aiming one
+	-- Name of a Shared.Assets.BillBoards child, cloned above every tree of this
+	-- level (nil = no sign). See TreeController.AddBillboard for where it hangs.
+	Billboard: string?,
 }
 
 -- Per level: the numbers a tree of it is worth. Keys are the level folder names,
--- shared by the spawn-location folders and the asset folders (bar VIP, which has
--- its own flat spawn folder and borrows another level's models). Wood per Health
+-- shared by the spawn-location folders and the folders inside every Assets.Trees
+-- Type{T} (bar VIP, which has its own flat spawn folder and borrows another
+-- level's models). Nothing here is per type - the type is a look. Wood per Health
 -- rises with level (0.10 -> 0.14), so bigger trees - and the better axe that
 -- makes them quick - are worth it; a Level4 fills most late capacities.
 TreesConfig.Levels = {
@@ -66,12 +98,12 @@ TreesConfig.Levels = {
 
 	-- The VIP grove (VIPSpawnLocationsPath): one tree standing in each area,
 	-- choppable only by owners of the VIP pass. Small and quick on purpose - its
-	-- draw is a 30-Wood top-up where the player already is, no walk back across
+	-- draw is a 8-Wood top-up where the player already is, no walk back across
 	-- the border, rather than a bigger payout than Level4 (2.0 Wood per landed
 	-- swing against Level4's 1.4).
 	VIP = {
 		Health = 150,
-		Wood = 30,
+		Wood = 8,
 		-- Gate: MonetizationConfig.GamePasses[PassCategory][PassId]. The client
 		-- refuses the swing and prompts the purchase (VIPController); TreesService
 		-- checks it again before paying, since trees are client-authoritative. Any
@@ -79,14 +111,21 @@ TreesConfig.Levels = {
 		PassCategory = "Passes",
 		PassId = "VIP",
 		-- Which Shared.Assets.Trees folder the stage models are cloned from, when
-		-- it isn't a folder of this level's own name. Level4's for now - author
-		-- Shared.Assets.Trees.VIP and change this one string.
+		-- it isn't a folder of this level's own name: Type2's Level4 for now.
+		-- Named here rather than read off the markers, since the flat VIP grove
+		-- carries no TypeAttribute. Author Shared.Assets.Trees.Type{T}.VIP and
+		-- change these two.
 		Assets = "Level4",
+		AssetsType = 2,
 		-- Outline worn all the time, so a VIP tree reads as special from across the
 		-- area (and the colour the aiming outline takes on it). The Level{N} entries
 		-- have none: they only light up while the axe is aimed at them, in
 		-- TreesConfig.Highlight's colour.
 		Outline = { Color = Color3.fromRGB(255, 196, 54), Transparency = 0.35 },
+		-- The sign over it, so the grove reads as VIP from further out than the
+		-- gold outline carries - and says why the axe bounces off, for a player
+		-- who doesn't own the pass.
+		Billboard = "VIP",
 	},
 } :: { [string]: Level }
 
@@ -106,6 +145,10 @@ TreesConfig.Axe = {
 	Cooldown = 0.5, -- seconds between swings
 	Range = 15, -- studs from your character to the tree's surface (at most 60)
 	HoldToSwing = true, -- keep swinging while the click / tap / trigger is held down
+	-- Keyboard shortcut for the HUD's Auto Swing toggle, alongside clicking the
+	-- icon itself. Must match the "[R]" the icon's Shortcut label is authored
+	-- with in Studio (HUD.LeftIcons.LeftIconsFrame.AutoSwing.Shortcut).
+	AutoSwingKey = Enum.KeyCode.R,
 }
 
 TreesConfig.Swing = {
@@ -236,6 +279,13 @@ TreesConfig.Server = {
 ------------------------------------------------------------------------
 -- Numbers the client and the server have to agree on (mining's Rules)
 ------------------------------------------------------------------------
+
+-- The Shared.Assets.Trees folder a TypeAttribute value names. A formatter rather
+-- than a list of the types that exist, so authoring a Type3 folder and pointing
+-- some spawn parts at it needs no code change here.
+function TreesConfig.TypeFolderName(treeType: number): string
+	return `Type{treeType}`
+end
 
 -- Seconds from the click until the axe lands on the tree.
 function TreesConfig.ImpactTime(): number

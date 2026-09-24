@@ -9,7 +9,7 @@ GrowingEggsConfig.EDGE_PADDING = 3
 -- (edge to edge, not center to center, accounting for each egg's full-grown
 -- footprint radius) - a placement too close to an already-growing egg is
 -- rejected.
-GrowingEggsConfig.MIN_EGG_GAP = 3
+GrowingEggsConfig.MIN_EGG_GAP = .5
 
 -- Place-down juice: jump up then fall/jiggle into its resting CFrame.
 GrowingEggsConfig.PLACE_JUMP_HEIGHT = 4

@@ -33,14 +33,13 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 
 --//Packages
+local AnimalStatsGui = require(ReplicatedStorage.Shared.Packages.AnimalStatsGui)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
 --//Modules
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween)
-local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
-local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 
 --//Services
 local AnimationService = require(ServerScriptService.Server.Animation.AnimationService)
@@ -48,6 +47,9 @@ local DataManager = require(ServerScriptService.Server.Data.Manager)
 local EquipService = require(ServerScriptService.Server.Inventory.EquipService)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
 local MonetizationService = require(ServerScriptService.Server.Monetization.MonetizationService)
+-- Safe to require outright: MoneyBoostService takes AnimalsService through its
+-- Start(Services) injection rather than requiring it back, so this stays one-way.
+local MoneyBoostService = require(ServerScriptService.Server.Currency.MoneyBoostService)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
@@ -316,7 +318,13 @@ end
 --
 -- Money2x is confined to this passive pet income on purpose - the shop tile
 -- promises "Double your obtained Cash from Pets", so CurrencyService.Add (index
--- rewards, money packs) stays unmultiplied.
+-- rewards, money packs) stays unmultiplied. MoneyBoostService's timed x2 is
+-- scoped to match it, and applies here for the same reason.
+--
+-- Because the timed boost lands here, the sum of this over a player's animals
+-- (CurrencyService.GetIncomePerSecond) is boosted too - and that figure sizes
+-- every progress-scaled reward and pack. CurrencyService.GetBaseIncomePerSecond
+-- is what divides it back out; see the note there.
 function AnimalsService.GetAnimalMoneyPerSecond(player: Player, animalName: string, scale: number): number
 	local petConfig = AnimalsConfig.Pets[animalName]
 	if not petConfig then
@@ -329,6 +337,8 @@ function AnimalsService.GetAnimalMoneyPerSecond(player: Player, animalName: stri
 	if MonetizationService.OwnsPass(player, "Boosts", money2x.PassId) then
 		perSecond *= money2x.Multiplier
 	end
+
+	perSecond *= MoneyBoostService.GetMultiplierForPlayer(player)
 
 	return perSecond
 end
@@ -434,30 +444,11 @@ local function locomote(state)
 	end
 end
 
+-- A base animal's own billboard reads its own MoneyPerSecond attribute, so the
+-- model is both the thing measured and the rate source. The held-Tool twin
+-- (InventoryService.BuildAnimalModel) passes the Tool instead.
 local function AddStatsGui(model: Model, animalName: string)
-	--//Setup model stats gui
-	local newStatsGui = ReplicatedStorage.Shared.Assets.BillBoards.StatsGui:Clone()
-	newStatsGui.Frame.AnimalName.Text = animalName
-	local rarity = AnimalsConfig.GetRarity(animalName)
-	newStatsGui.Frame.Rarity.Text = rarity
-	ReplicatedStorage.Shared.Assets.Gradients[rarity]:Clone().Parent = newStatsGui.Frame.Rarity
-	local rateLabel = newStatsGui.Frame.Rate
-	local function RefreshRate()
-		local moneyPerSecond = model:GetAttribute("MoneyPerSecond")
-		rateLabel.Text = if moneyPerSecond then `${NumberFormat.Format(moneyPerSecond)}` else ""
-	end
-	RefreshRate()
-	model:GetAttributeChangedSignal("MoneyPerSecond"):Connect(RefreshRate)
-
-	local guiRoot = PartUtils.createInvisiblePart()
-	guiRoot.Anchored = false
-	guiRoot.Position = ModelUtils.GetModelTop(model)
-	newStatsGui.Adornee = guiRoot
-	newStatsGui.Parent = guiRoot
-	local newWeld = Instance.new("WeldConstraint",guiRoot)
-	newWeld.Part0 = model.PrimaryPart
-	newWeld.Part1 = guiRoot
-	guiRoot.Parent = model
+	AnimalStatsGui.Attach(model, animalName, model)
 
 	local humanoid = model:FindFirstChildWhichIsA("Humanoid")
 	if humanoid then
@@ -746,11 +737,24 @@ function AnimalsService.RestoreBaseAnimals(plotFolder: Instance, player: Player)
 end
 
 -- Rewrites the cached MoneyPerSecond attribute on every animal already standing
--- in this player's base. Needed because the attribute is baked at spawn: buying
--- Money2x changes what CurrencyService.Tick pays immediately, and without this
--- the client's popups would keep showing the old rate until those animals were
--- respawned. Registered on the pass grant in Start().
+-- in this player's base, plus the one in their hand. Needed because the
+-- attribute is baked at spawn/equip: buying Money2x changes what
+-- CurrencyService.Tick pays immediately, and without this the client's popups
+-- and both stats billboards would keep showing the old rate until those animals
+-- were respawned. Registered on the pass grant in Start().
 function AnimalsService.RefreshMoneyPerSecond(player: Player)
+	-- Ahead of the plot lookup below: a player holding an animal is not
+	-- necessarily a player with a base to refresh.
+	local rig = GetRig(player)
+	local heldTool = rig and EquipService.GetEquippedTool(rig)
+	local heldAnimalName = heldTool and heldTool:GetAttribute("AnimalName")
+	if heldAnimalName then
+		heldTool:SetAttribute(
+			"MoneyPerSecond",
+			AnimalsService.GetAnimalMoneyPerSecond(player, heldAnimalName, heldTool:GetAttribute("Scale"))
+		)
+	end
+
 	local plotFolder = FindOwnedPlotFolder(player)
 	local baseAnimals = plotFolder and DataManager.Get(player, "BaseAnimals")
 	if not (plotFolder and baseAnimals) then

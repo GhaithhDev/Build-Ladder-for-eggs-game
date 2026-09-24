@@ -46,6 +46,13 @@ local Template = {
 
 	TutorialCompleted = false,
 
+	-- The HUD's Auto Swing toggle (LeftIcons.AutoSwing, AutoSwingController):
+	-- with it on, AxeController keeps swinging at whatever tree is in reach
+	-- instead of waiting for clicks. On by default, so Reconcile backfills true
+	-- for everyone who predates it - and because the test there is `== nil` and
+	-- not falsiness, a player who turns it off stays off.
+	AutoSwing = true,
+
 	-- Days claimed in the current 7-day cycle (0..7) and os.time() of the last
 	-- claim (0 = never). Both scalar so they replicate to Player.PlayerData.
 	DailyRewardStreak = 0,

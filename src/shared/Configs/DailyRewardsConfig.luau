@@ -22,10 +22,20 @@ local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 --   AreaEgg / AreaPet - rolled from their best area; RareOdds multiplies the
 --     weight of its two rarest eggs (EggsConfig.GetRandomEgg)
 -- Resolve turns a scaled reward into the fixed one it pays right now.
+--
+-- The two area kinds are rolled once, up front, by RewardsService.RollReward
+-- and handed to the client as plain Egg / Pet rewards, so a card shows the
+-- exact creature the claim will pay. The Cash and Speed kinds stay scaled and
+-- are resolved client-side every time PlayerProgress moves.
+-- MoneyBoost is the odd one out: it pays no stat at all, it starts a timed
+-- multiplier on passive pet income (MoneyBoostService). Resolve leaves it alone
+-- since its worth is a duration, not an amount.
 export type DailyReward = {
-	Type: "Cash" | "Speed" | "Egg" | "Pet" | "CashMinutes" | "SpeedMinutes" | "AreaEgg" | "AreaPet",
+	Type: "Cash" | "Speed" | "Egg" | "Pet" | "CashMinutes" | "SpeedMinutes" | "AreaEgg" | "AreaPet" | "MoneyBoost",
 	Amount: number?, -- Cash / Speed; the minimum for CashMinutes / SpeedMinutes
 	Minutes: number?, -- CashMinutes / SpeedMinutes
+	DurationMinutes: number?, -- MoneyBoost; how long the multiplier runs
+	Multiplier: number?, -- MoneyBoost; label only - MoneyBoostService owns the real factor
 	RareOdds: number?, -- AreaEgg / AreaPet; nil = normal odds
 	Area: string?, -- AreaEgg / AreaPet, filled in by Resolve
 	Name: string?, -- Egg: key of EggsConfig.Eggs, Pet: key of AnimalsConfig.Pets
@@ -88,6 +98,8 @@ function DailyRewardsConfig.GetDisplay(reward: DailyReward): (string, string)
 		return reward.Image or "", `{reward.Minutes} min of Cash`
 	elseif reward.Type == "SpeedMinutes" then
 		return reward.Image or "", `{reward.Minutes} min of Speed`
+	elseif reward.Type == "MoneyBoost" then
+		return reward.Image or "", `x{reward.Multiplier or 2} Money for {reward.DurationMinutes or 0} min`
 	elseif reward.Type == "Egg" then
 		local egg = reward.Name and EggsConfig.Eggs[reward.Name]
 		return (egg and egg.Image) or reward.Image or "", reward.Name or "Egg"
@@ -95,16 +107,20 @@ function DailyRewardsConfig.GetDisplay(reward: DailyReward): (string, string)
 		local pet = reward.Name and AnimalsConfig.Pets[reward.Name]
 		return (pet and pet.Image) or reward.Image or "", reward.Name or "Pet"
 	elseif reward.Type == "AreaEgg" or reward.Type == "AreaPet" then
-		-- The card shows the area's rarest egg / pet - what a lucky roll can land.
+		-- Fallback only: these are decided up front by RewardsService.RollReward
+		-- and reach the cards as plain Egg / Pet rewards, so this runs only
+		-- before a roll has arrived. It names the area's rarest egg / pet rather
+		-- than the area itself - an area key ("OceanDepths") is not a label, and
+		-- a card must never picture one creature while naming something else.
 		local area = reward.Area or PlayerProgress.DEFAULT_AREA
 		local rarestEgg = EggsConfig.GetRarestEggs(area, 1)[1]
-		local lucky = if reward.RareOdds and reward.RareOdds > 1 then "Lucky " else ""
 		if reward.Type == "AreaEgg" then
 			local egg = rarestEgg and EggsConfig.Eggs[rarestEgg]
-			return (egg and egg.Image) or "", `{lucky}{area} Egg`
+			return (egg and egg.Image) or "", rarestEgg or "Egg"
 		end
-		local pet = rarestEgg and AnimalsConfig.Pets[AnimalsConfig.PetForEgg[rarestEgg]]
-		return (pet and pet.Image) or "", `{lucky}{area} Pet`
+		local petName = rarestEgg and AnimalsConfig.PetForEgg[rarestEgg]
+		local pet = petName and AnimalsConfig.Pets[petName]
+		return (pet and pet.Image) or "", petName or "Pet"
 	end
 	return "", "?"
 end

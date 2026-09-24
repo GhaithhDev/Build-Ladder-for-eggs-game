@@ -6,8 +6,8 @@
 	Wood point bursts out around the tree that just broke (TreeController's
 	LastBreakPosition projected to the screen; screen centre if there isn't one), hops
 	up with a Back ease, then flies along a quadratic bezier - dropping fading ghost
-	copies of the icon as a trail - into HUD.Stats.Wood, which pops (UIScale) and
-	shakes (position jitter) every time one lands.
+	copies of the icon as a trail - into HUD.Stats.Wood, which pops (a UIScale on the
+	frame) and shakes (its icon and number jittering inside it) every time one lands.
 
 	The counter ticks up per landing rather than jumping: WoodDisplayController shows
 	Wood minus InFlight(), and listens to Changed, which this module fires only after
@@ -63,9 +63,14 @@ type Particle = {
 local gui: ScreenGui
 local woodFrame: Frame
 local woodIcon: ImageLabel
+local woodText: TextLabel
 local amountLabel: TextLabel
 local woodScale: UIScale
-local woodBasePosition: UDim2
+
+-- What the counter's two visible pieces are laid out at, so the shake has
+-- something to offset from. See StepShake.
+local iconBasePosition: UDim2
+local textBasePosition: UDim2
 
 local particles: { Particle } = {}
 local inFlight = 0
@@ -139,7 +144,7 @@ local function BuildFrame(): (Frame, UIScale, ImageLabel)
 	frame.Name = "WoodCollect"
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.AutomaticSize = Enum.AutomaticSize.X
-	frame.Size = UDim2.fromOffset(0, height)
+	frame.Size = UDim2.fromScale(0, WoodCollectConfig.FrameHeightScale)
 	frame.BackgroundTransparency = 1
 	frame.BorderSizePixel = 0
 	frame.ZIndex = FRAME_Z_INDEX
@@ -234,13 +239,23 @@ local function PopAndShake()
 	shakeUntil = os.clock() + WoodCollectConfig.ShakeTime
 end
 
+-- The icon and the number are jittered rather than the Stats.Wood frame around
+-- them, which looks the same and keeps the effect to instances nothing else
+-- writes. The frame itself belongs to HUDSlideController, which slides it off
+-- screen whenever a panel opens and reads its Position to know where to put it
+-- back - shaking it there left the counter permanently a few pixels adrift,
+-- because a jittered Position is what got captured as its resting spot. Children
+-- are positioned within the frame, so they come along with the slide for free.
 local function StepShake(now: number)
 	if now < shakeUntil then
 		local pixels = WoodCollectConfig.ShakePixels
-		woodFrame.Position = woodBasePosition
-			+ UDim2.fromOffset(random:NextNumber(-pixels, pixels), random:NextNumber(-pixels, pixels))
-	elseif woodFrame.Position ~= woodBasePosition then
-		woodFrame.Position = woodBasePosition
+		local offset =
+			UDim2.fromOffset(random:NextNumber(-pixels, pixels), random:NextNumber(-pixels, pixels))
+		woodIcon.Position = iconBasePosition + offset
+		woodText.Position = textBasePosition + offset
+	elseif woodIcon.Position ~= iconBasePosition then
+		woodIcon.Position = iconBasePosition
+		woodText.Position = textBasePosition
 	end
 end
 
@@ -375,9 +390,14 @@ end
 function WoodCollect.Start()
 	woodFrame = UIRef.Await({ "HUD", "Stats", "Wood" }) :: Frame
 	woodIcon = woodFrame:WaitForChild("WoodIcon") :: ImageLabel
-	amountLabel = woodFrame:WaitForChild("TextBackground"):WaitForChild("Amount") :: TextLabel
+	woodText = woodFrame:WaitForChild("TextBackground") :: TextLabel
+	amountLabel = woodText:WaitForChild("Amount") :: TextLabel
 	woodScale = EnsureUIScale(woodFrame)
-	woodBasePosition = woodFrame.Position
+
+	-- Read once: these two are laid out in Studio and nothing else ever moves
+	-- them, which is exactly why the shake uses them (see StepShake).
+	iconBasePosition = woodIcon.Position
+	textBasePosition = woodText.Position
 
 	-- Own ScreenGui so the frames draw over the whole HUD and, with IgnoreGuiInset,
 	-- viewport coordinates (WorldToViewportPoint) line up with absolute gui pixels.

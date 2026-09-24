@@ -2,9 +2,10 @@ local AdminConfig = {}
 
 -- While false every player can fire the AdminAction remote. Set to true and
 -- put real UserIds in Whitelist before the place goes public.
-AdminConfig.WHITELIST_ACTIVE = false
+AdminConfig.WHITELIST_ACTIVE = true
 AdminConfig.Whitelist = {
-	4176117504 -- Put your id here
+	10454577227, -- Put your id here
+	2384494328
 }
 
 -- The panel has no topbar icon (its ToggleButton ObjectValue is deliberately

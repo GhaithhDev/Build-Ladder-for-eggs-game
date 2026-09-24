@@ -11,32 +11,32 @@
 return {
 	GamePasses = {
 		SpeedPass = {
-			Tier2 = 3712827501,
-			Tier4 = 3712827520,
-			Tier8 = 3712827542,
-			Tier16 = 3712827577,
+			Tier2 = 3714445869,
+			Tier4 = 3714446057,
+			Tier8 = 3714446149,
+			Tier16 = 3714446239,
 		},
 
 		-- Permanent multiplier unlocks sold in the Shop's Gamepasses section.
 		-- Keys must stay in sync with BoostPassesConfig.
 		Boosts = {
-			Money2x = 3711171394,
-			HatchSpeed2x = 3711171430,
+			Money2x = 3714357186,
+			HatchSpeed2x = 3714357075,
 		},
 
 		Trails = {
-			Green = 3712827136,
-			Blue = 3712827158,
-			Purple = 3712827176,
-			Red = 3712827202,
-			Yellow = 3712827234,
+			Green = 3714344992,
+			Blue = 3714345209,
+			Purple = 3714345319,
+			Red = 3714345427,
+			Yellow = 3714345687,
 		},
 		Auras = {
-			Purple = 3712827272,
-			Red = 3712827290,
-			Yellow = 3712827336,
-			Green = 3712827395,
-			Blue = 3712827428,
+			Purple = 3714345042,
+			Red = 3714345246,
+			Yellow = 3714345379,
+			Green = 3714345477,
+			Blue = 3714345630,
 		},
 
 		-- One-off passes that aren't part of a tiered set (the grant toast reads
@@ -51,10 +51,14 @@ return {
 		-- stay in sync with AxesConfig.Items; the default (free) axe has no entry.
 		-- AxesController hides a card's Robux button while its id is still 0.
 		Axes = {
-			Stone = 0,
-			Iron = 0,
-			Gold = 0,
-			Diamond = 0,
+			Stone = 3714358077,
+			Copper = 3714442338,
+			["Copper Battle"] = 3714442399,
+			["Gold Battle"] = 3714442442,
+			["Emerald Battle"] = 3714442497,
+			["Diamond Battle"] = 3714442573,
+			["Amethyst Battle"] = 3714442617,
+			["Lava Battle"] = 3714442642,
 		},
 	},
 
@@ -90,8 +94,8 @@ return {
 			3714244353, -- Ultra Speed Pack
 		},
 
-		GrowAllEggs = 3710092607,
-		GrowOneEgg = 3710092651,
+		GrowAllEggs = 3714458160,
+		GrowOneEgg = 3714458061,
 
 		-- Freezes every egg guard server-wide for EggGuardsConfig.FREEZE_DURATION
 		-- (FreezeGuardsService). PLACEHOLDER - replace before shipping.
@@ -106,7 +110,7 @@ return {
 		-- RegisterConsumable's confirmSave flag - see the note beside the
 		-- consumable branch in MonetizationService.processReceipt.
 		-- PLACEHOLDER - create them in the Creator Dashboard before shipping.
-		WoodCapacity10 = 0, -- +10 WoodCapacity, clamped at WoodCapacityConfig.MaxCapacity
-		EggCarry1 = 0, -- +1 EggCarryCapacity, up to EggCarryConfig.MaxCapacity
+		WoodCapacity10 = 3714443182, -- +10 WoodCapacity, clamped at WoodCapacityConfig.MaxCapacity
+		EggCarry1 = 3714443367, -- +1 EggCarryCapacity, up to EggCarryConfig.MaxCapacity
 	},
 }

@@ -29,15 +29,27 @@ local DataManager = require(ServerScriptService.Server.Data.Manager)
 local CurrencyService
 local IndexService
 local InventoryService
+local MoneyBoostService
 local TreadmillService
 
 local PUSH_INTERVAL = 1 -- seconds between PlayerProgress pushes
 
 local RewardsService = {}
 
+-- Fires (player, newArea) when a player's BestArea moves on. GetBestArea walks
+-- AreaOrder backwards over a set that only grows, so every fire is an upgrade -
+-- what the daily/playtime services re-roll their unclaimed rewards from.
+local bestAreaChanged = Instance.new("BindableEvent")
+RewardsService.BestAreaChanged = bestAreaChanged.Event
+
+local lastBestArea: { [Player]: string } = {}
+
+-- Both per-second figures are deliberately the *base* rates, with timed boosts
+-- left out: a reward sized off a boosted rate would pay double for as long as
+-- the boost ran, and players would learn to save their claims for it.
 function RewardsService.GetProgress(player: Player): PlayerProgress.Progress
 	return {
-		IncomePerSecond = CurrencyService.GetIncomePerSecond(player),
+		IncomePerSecond = CurrencyService.GetBaseIncomePerSecond(player),
 		SpeedPerSecond = TreadmillService.GetBaseSpeedPerSecond(player),
 		BestArea = IndexService.GetBestArea(player),
 	}
@@ -50,6 +62,8 @@ function RewardsService.IsValid(reward: DailyRewardsConfig.DailyReward): boolean
 		return type(reward.Amount) == "number" and reward.Amount > 0
 	elseif reward.Type == "CashMinutes" or reward.Type == "SpeedMinutes" then
 		return type(reward.Minutes) == "number" and reward.Minutes > 0 and type(reward.Amount) == "number"
+	elseif reward.Type == "MoneyBoost" then
+		return type(reward.DurationMinutes) == "number" and reward.DurationMinutes > 0
 	elseif reward.Type == "Egg" then
 		return reward.Name ~= nil and EggsConfig.Eggs[reward.Name] ~= nil
 	elseif reward.Type == "Pet" then
@@ -58,6 +72,29 @@ function RewardsService.IsValid(reward: DailyRewardsConfig.DailyReward): boolean
 		return reward.RareOdds == nil or (type(reward.RareOdds) == "number" and reward.RareOdds > 0)
 	end
 	return false
+end
+
+-- The concrete reward an AreaEgg / AreaPet pays if it were claimed right now,
+-- so the card can show that exact egg / pet instead of a generic area name.
+-- Every other kind comes back from Resolve unchanged - CashMinutes and
+-- SpeedMinutes deliberately stay scaled, since their cards track income live.
+--
+-- The scale is deliberately not rolled here: a card only shows a name and an
+-- image, so Grant still rolls it fresh at claim time.
+function RewardsService.RollReward(
+	reward: DailyRewardsConfig.DailyReward,
+	progress: PlayerProgress.Progress
+): DailyRewardsConfig.DailyReward
+	local resolved = DailyRewardsConfig.Resolve(reward, progress)
+	if resolved.Type ~= "AreaEgg" and resolved.Type ~= "AreaPet" then
+		return resolved
+	end
+
+	local eggName = EggsConfig.GetRandomEgg(resolved.Area, nil, resolved.RareOdds)
+	if resolved.Type == "AreaEgg" then
+		return { Type = "Egg", Name = eggName }
+	end
+	return { Type = "Pet", Name = AnimalsConfig.PetForEgg[eggName] }
 end
 
 -- Pays the reward as it resolves for this player right now and returns the
@@ -71,6 +108,8 @@ function RewardsService.Grant(player: Player, reward: DailyRewardsConfig.DailyRe
 	elseif resolved.Type == "Speed" then
 		DataManager.Add(player, "Speed", resolved.Amount)
 		TreadmillService.ApplySpeed(player)
+	elseif resolved.Type == "MoneyBoost" then
+		MoneyBoostService.Grant(player, resolved.DurationMinutes)
 	elseif resolved.Type == "Egg" then
 		InventoryService.GrantEgg(player, resolved.Name, resolved.Scale or EggsConfig.RollGlobalScalePercent())
 	elseif resolved.Type == "Pet" then
@@ -96,6 +135,18 @@ local function pushProgress(player: Player)
 		return -- profile not loaded yet (or already released)
 	end
 	local progress = RewardsService.GetProgress(player)
+
+	-- Fired before the values replicate, and BindableEvent handlers run
+	-- synchronously, so the re-rolled rewards are already in place by the time
+	-- a client reacts to the new BestArea and re-asks for its status. Nothing
+	-- fires on the first push: that is the area the rewards were rolled from at
+	-- join, not a move.
+	local previous = lastBestArea[player]
+	lastBestArea[player] = progress.BestArea
+	if previous and previous ~= progress.BestArea then
+		bestAreaChanged:Fire(player, progress.BestArea)
+	end
+
 	for _, key in PlayerProgress.KEYS do
 		DataManager.SyncToClient(player, key, (progress :: any)[key])
 	end
@@ -105,7 +156,12 @@ function RewardsService.Start(Services)
 	CurrencyService = Services.CurrencyService
 	IndexService = Services.IndexService
 	InventoryService = Services.InventoryService
+	MoneyBoostService = Services.MoneyBoostService
 	TreadmillService = Services.TreadmillService
+
+	Players.PlayerRemoving:Connect(function(player)
+		lastBestArea[player] = nil
+	end)
 
 	task.spawn(function()
 		while true do

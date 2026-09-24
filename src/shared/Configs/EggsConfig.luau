@@ -368,7 +368,7 @@ EggsConfig.EGG_PLACEMENT_PADDING = 0.5
 
 -- Centre-to-centre distance (studs) between egg spots on a SpawnEggFloors part.
 -- A floor part can override this with an "EggSpacing" number attribute.
-EggsConfig.EGG_GRID_SPACING = 60
+EggsConfig.EGG_GRID_SPACING = 45
 
 -- Max random offset applied to each spot, as a fraction of EGG_GRID_SPACING (0 = exact grid)
 EggsConfig.EGG_GRID_JITTER = 0.25
@@ -387,7 +387,7 @@ EggsConfig.SECRET_HIGHLIGHT_OUTLINE_TRANSPARENCY = 0
 
 -- Carrying
 EggsConfig.CARRY_PROMPT_ACTION_TEXT = "Carry"
-EggsConfig.CARRY_PROMPT_HOLD_DURATION = 0.5
+EggsConfig.CARRY_PROMPT_HOLD_DURATION = 0.1
 EggsConfig.CARRY_PROMPT_MAX_DISTANCE = 8
 -- Centre of the carried-egg grid, relative to the rig's HumanoidRootPart. With
 -- one egg on board that is exactly where it sits; past that, EggCarryConfig's

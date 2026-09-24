@@ -36,6 +36,11 @@ local PlaytimeRewardsService = {}
 
 local sessionStartedAt: { [Player]: number } = {}
 local claimed: { [Player]: { [number]: boolean } } = {}
+-- The concrete egg / pet each AreaEgg / AreaPet tier will pay, decided up front
+-- so the card can show exactly what is coming. Session-only like the two above:
+-- a new join re-rolls everything. Only the area kinds appear here - Cash and
+-- Speed tiers stay scaled and are resolved client-side against PlayerProgress.
+local rolled: { [Player]: { [number]: PlaytimeRewardsConfig.PlaytimeReward } } = {}
 
 local function getStartedAt(player: Player): number?
 	local startedAt = sessionStartedAt[player]
@@ -53,20 +58,55 @@ local function getElapsed(player: Player): number
 	return startedAt and Workspace:GetServerTimeNow() - startedAt or 0
 end
 
+local function isAreaReward(reward: PlaytimeRewardsConfig.PlaytimeReward): boolean
+	return reward.Type == "AreaEgg" or reward.Type == "AreaPet"
+end
+
+-- (Re)rolls every area tier the player hasn't claimed yet, from the area they
+-- are in right now. Claimed tiers keep the roll they were paid from, and a tier
+-- that fails to roll is simply left out - claim() falls back to the config
+-- entry, so a bad roll can never block a reward.
+local function rollTiers(player: Player)
+	local playerRolls = rolled[player]
+	local playerClaims = claimed[player]
+	if not playerRolls or not playerClaims or not DataManager.GetData(player) then
+		return
+	end
+
+	local progress = RewardsService.GetProgress(player)
+	for tierIndex, tier in PlaytimeRewardsConfig.Tiers do
+		if isAreaReward(tier.Reward) and not playerClaims[tierIndex] then
+			local ok, reward = pcall(RewardsService.RollReward, tier.Reward, progress)
+			if ok then
+				playerRolls[tierIndex] = reward
+			else
+				warn(`PlaytimeRewardsService: couldn't roll tier {tierIndex} for {player.Name}: {reward}`)
+			end
+		end
+	end
+end
+
 local function getStatus(player: Player)
 	local startedAt = getStartedAt(player)
 	if not startedAt or not DataManager.GetData(player) then
 		return nil
 	end
-	-- Sent as a plain array; sparse numeric keys don't survive the remote.
+	-- Sent as plain arrays; sparse numeric keys don't survive the remote.
 	local claimedTiers = {}
 	for tierIndex in claimed[player] or {} do
 		table.insert(claimedTiers, tierIndex)
+	end
+	-- Only the name travels - the client already knows from the config whether
+	-- a tier is an egg or a pet.
+	local rolledTiers = {}
+	for tierIndex, reward in rolled[player] or {} do
+		table.insert(rolledTiers, { Tier = tierIndex, Name = reward.Name })
 	end
 	return {
 		StartedAt = startedAt,
 		ElapsedSeconds = Workspace:GetServerTimeNow() - startedAt,
 		ClaimedTiers = claimedTiers,
+		RolledTiers = rolledTiers,
 	}
 end
 
@@ -92,7 +132,11 @@ local function claim(player: Player, tierIndex: any): boolean
 		Notify.Send(player, "error", "That reward isn't ready yet!")
 		return false
 	end
-	if not RewardsService.IsValid(tier.Reward) then
+	-- The roll the card has been showing all session is what gets paid, so the
+	-- two can't disagree. Only area tiers are rolled; the rest use the config
+	-- entry and stay progress-scaled at grant time.
+	local reward = (rolled[player] or {})[tierIndex] or tier.Reward
+	if not RewardsService.IsValid(reward) then
 		warn(`PlaytimeRewardsService: Tiers[{tierIndex}] has an invalid reward - fix PlaytimeRewardsConfig`)
 		Notify.Send(player, "error", "That reward isn't available yet!")
 		return false
@@ -100,7 +144,7 @@ local function claim(player: Player, tierIndex: any): boolean
 
 	-- Marked before granting so a yielding grant can't be claimed twice.
 	playerClaims[tierIndex] = true
-	local label = RewardsService.Grant(player, tier.Reward)
+	local label = RewardsService.Grant(player, reward)
 
 	Notify.Send(player, "success", `{tier.Minutes} min reward claimed: {label}!`)
 	Net:RemoteEvent(RemoteConfig.Notifications.Confetti.Name):FireClient(player)
@@ -118,12 +162,15 @@ local function setupPlayer(player: Player)
 	-- Recorded before the profile loads so a slow load doesn't cost playtime.
 	sessionStartedAt[player] = Workspace:GetServerTimeNow()
 	claimed[player] = {}
+	rolled[player] = {}
 
 	DataManager.YieldUntilLoadedOrReleased(player)
 	if not player:IsDescendantOf(Players) then
 		return
 	end
 
+	-- Needs the profile: the roll is made from the area the player has reached.
+	rollTiers(player)
 	pushStartedAt(player)
 	if IS_STUDIO then
 		player:GetAttributeChangedSignal(DEBUG_OFFSET_ATTRIBUTE):Connect(function()
@@ -144,7 +191,12 @@ function PlaytimeRewardsService.Start(Services)
 	Players.PlayerRemoving:Connect(function(player)
 		sessionStartedAt[player] = nil
 		claimed[player] = nil
+		rolled[player] = nil
 	end)
+
+	-- Reaching a new area upgrades everything still to come, so the cards never
+	-- offer a reward from an area the player has already left behind.
+	RewardsService.BestAreaChanged:Connect(rollTiers)
 
 	Net:Handle(RemoteConfig.PlaytimeRewards.GetStatus.Name, getStatus)
 	Net:Handle(RemoteConfig.PlaytimeRewards.Claim.Name, claim)

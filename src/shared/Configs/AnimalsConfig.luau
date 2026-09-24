@@ -134,7 +134,7 @@ AnimalsConfig.Pets = {
 	["Big Foot"] = {
 		MoneyPerSecond = 3000,
 		HatchesFrom = "Big Foot Egg",
-		Image = "rbxassetid://129733658519141 ",
+		Image = "rbxassetid://129733658519141",
 	},
 
 	--FrozenLands

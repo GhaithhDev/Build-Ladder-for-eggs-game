@@ -287,6 +287,18 @@ local function OnTreeBroken(player: Player, levelName: any)
 	Notify.Send(player, "success", if granted < level.Wood then `+{granted} Wood (Full)` else `+{granted} Wood`)
 end
 
+-- The HUD's Auto Swing toggle. Nothing on the server acts on this - swings
+-- still arrive as ordinary TreeSwing events and go through the same TakeSwing
+-- allowance - it's stored only so the choice survives a rejoin, and so the
+-- client's icon has one value to follow instead of guessing.
+local function OnSetAutoSwing(player: Player, enabled: any)
+	if typeof(enabled) ~= "boolean" then
+		return
+	end
+	-- No profile check: DataManager.Set already no-ops on an unloaded profile.
+	DataManager.Set(player, "AutoSwing", enabled)
+end
+
 ------------------------------------------------------------------------
 
 local function WatchPlayer(player: Player)
@@ -316,6 +328,7 @@ function TreesService.Start()
 
 	Net:Connect(RemoteConfig.Trees.Swing.Name, OnSwing)
 	Net:Connect(RemoteConfig.Trees.TreeBroken.Name, OnTreeBroken)
+	Net:Connect(RemoteConfig.Trees.SetAutoSwing.Name, OnSetAutoSwing)
 
 	Players.PlayerRemoving:Connect(function(player)
 		allowances[player] = nil

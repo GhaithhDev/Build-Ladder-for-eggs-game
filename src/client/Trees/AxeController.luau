@@ -58,6 +58,7 @@ local targetTree: Model? = nil
 local targetPart: BasePart? = nil
 local lastSwing = -math.huge
 local holding = false -- the click / tap / trigger is held down
+local autoSwing = false -- mirrors PlayerData.AutoSwing; pushed in by AutoSwingController
 
 local AxeController = {}
 
@@ -253,8 +254,13 @@ local function Equip(tool: Tool, character: Model)
 		end
 		TreeHighlighter.SetTarget(targetTree)
 
-		-- held down: swing again as soon as the cooldown allows, at whatever is in reach now
-		if holding and os.clock() - lastSwing >= CooldownOf(tool, character) then
+		-- Held down, or Auto Swing with a tree actually in reach: swing again as soon as
+		-- the cooldown allows, at whatever is in reach now. Auto Swing is the stricter of
+		-- the two - holding swings into empty air, which still banks a swing server-side
+		-- (Swing sends the relay before it checks the target), so an idle auto-swinger
+		-- must not do the same.
+		local shouldRepeat = holding or (autoSwing and targetTree ~= nil)
+		if shouldRepeat and os.clock() - lastSwing >= CooldownOf(tool, character) then
 			Swing(tool, character)
 		end
 	end)
@@ -279,6 +285,16 @@ local function OnCharacterAdded(character: Model)
 	characterTrove:Connect(character.ChildAdded, Refresh)
 	characterTrove:Connect(character.ChildRemoved, Refresh)
 	Refresh()
+end
+
+-- Driven by AutoSwingController, which owns the HUD toggle and follows
+-- PlayerData.AutoSwing. Held here rather than read back out of that controller so the
+-- swing loop keeps no dependency on the UI layer.
+--
+-- Deliberately not cleared in Unequip the way `holding` is: `holding` is transient input
+-- state, this is a saved preference that has to outlive unequipping, dying and respawning.
+function AxeController.SetAutoSwing(enabled: boolean)
+	autoSwing = enabled
 end
 
 function AxeController.Start()

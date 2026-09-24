@@ -158,7 +158,12 @@ function PopupController.Open(frame: Frame)
 	local startPositionOverwrite = frame:GetAttribute("ClosePosition")
 	frame.Position = startPositionOverwrite and startPositionOverwrite or restingPosition - BOUNCE_OFFSET
 	frame.Visible = true
-	SoundController.PlayLocalSound(SoundService.SFX.PopupOpen)
+	-- "NoSound" is for a panel that wants its own arrival sound instead of the
+	-- generic one every other panel shares (LeaveReward plays a reward fanfare).
+	-- Same per-frame attribute convention as NoBlur / KeepHUD.
+	if not frame:GetAttribute("NoSound") then
+		SoundController.PlayLocalSound(SoundService.SFX.PopupOpen)
+	end
 
 	local overwriteOpenPosition = frame:GetAttribute("OpenPosition")
 	local bounceTween = TweenService:Create(
@@ -193,7 +198,9 @@ function PopupController.Close(frame: Frame)
 	cancelTweens(frame)
 
 	local restingPosition = restingOf(frame)
-	SoundController.PlayLocalSound(SoundService.SFX.PopupClose)
+	if not frame:GetAttribute("NoSound") then
+		SoundController.PlayLocalSound(SoundService.SFX.PopupClose)
+	end
 
 	local overWriteSpawnPosition = frame:GetAttribute("ClosePosition")
 	local bounceTween = TweenService:Create(

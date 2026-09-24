@@ -1,10 +1,14 @@
 --[[
 	HideHUDController
 
-	Tab (or the topbarplus "hideHud" icon) toggles StarterGui.HUD.Enabled, so the
-	whole HUD ScreenGui - icons, stats, boosts, events - goes away in one flip.
-	The icon's selected state reads as "HUD hidden", and ToggleHUD keeps the two
-	in step whichever side started the toggle.
+	Tab (or the topbarplus "hideHud" icon) takes the whole HUD away - icons,
+	stats, boosts, events. The icon's selected state reads as "HUD hidden", and
+	ToggleHUD keeps the two in step whichever side started the toggle.
+
+	What that looks like is HUDSlideController's: each group slides off its
+	nearest screen edge and back. This decides *whether* the HUD is up; it owns
+	none of the animation, and every reason to hide goes through the same call,
+	so there is no second way for the HUD to leave.
 
 	On top of the player's own toggle sit named *holds*, for things that need the
 	HUD out of the way whatever the player wants: PopupController takes one while
@@ -29,6 +33,7 @@ local FORCED_HOLD = "Forced"
 
 --//Pacakges
 local TopBarPlusIcon: any = require(ReplicatedStorage.Shared.Packages.topbarplus)
+local HUDSlideController = require(script.Parent.HUDSlideController)
 local UIRef = require(script.Parent.UIRef)
 local isHidden = false -- the player's own toggle, not what's on screen (see IsHidden)
 local holds: { [string]: true } = {}
@@ -38,8 +43,9 @@ local hud: ScreenGui? = nil
 local hideIcon: any = nil
 local HideHUDController = {}
 
--- Resolved on first use rather than only in Start: controllers Start in whatever
--- order task.spawn lands them, and the tutorial may force-hide before we're up.
+-- Only Start needs this now, to read what the HUD was authored as - hiding it is
+-- HUDSlideController's, and that resolves the HUD on its own. Kept lazy anyway:
+-- Start is the one place here that may yield, so nothing else has to wait on it.
 local function GetHud(): ScreenGui
 	if not hud then
 		hud = UIRef.HUD()
@@ -48,7 +54,7 @@ local function GetHud(): ScreenGui
 end
 
 local function applyVisibility()
-	GetHud().Enabled = not (isHidden or holdCount > 0)
+	HUDSlideController.SetShown(not (isHidden or holdCount > 0))
 end
 
 -- Pass nothing to flip, or true/false to set it outright. The icon connects its
@@ -122,8 +128,10 @@ end
 
 function HideHUDController.Start(Controllers)
 	-- Whatever the HUD was authored as, unless a hold already took it away before
-	-- we got here (see GetHud) - reading Enabled then would mistake someone
-	-- else's hold for the player having pressed Tab, and make it stick.
+	-- we got here - reading Enabled then would mistake someone else's hold for
+	-- the player having pressed Tab, and make it stick. With no hold up, nothing
+	-- has asked for a slide yet, so Enabled is still what Studio set: the icon
+	-- that drives ToggleHUD is built further down, so there is no earlier caller.
 	if holdCount == 0 then
 		isHidden = not GetHud().Enabled
 	end

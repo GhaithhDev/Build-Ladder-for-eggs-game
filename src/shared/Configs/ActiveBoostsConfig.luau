@@ -24,6 +24,12 @@ return {
 		ValueName = "SpeedBoostRemainingSeconds",
 	},
 	{
+		Id = "MoneyBoost",
+		DisplayName = "2x Money",
+		Scope = "Player",
+		ValueName = "MoneyBoostRemainingSeconds",
+	},
+	{
 		Id = "ServerBoost",
 		DisplayName = "Server Boost",
 		Scope = "Server",

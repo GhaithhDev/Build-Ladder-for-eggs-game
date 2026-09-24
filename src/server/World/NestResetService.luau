@@ -59,6 +59,35 @@ local activeBarrierCFrame: CFrame
 local barrierHiddenCFrame: CFrame
 
 
+-- Replaces the scheduled loop's single task.wait: yields until nextResetAt,
+-- stopping at each NestResetConfig.WARNING_MARKS second mark to warn whoever is
+-- in the Animals zone right then. Each wait is computed from the absolute
+-- deadline rather than chained, so task.wait's overshoot can't drift the marks
+-- (or the event) away from the NextResetAt the HUD counts down to. The zone is
+-- re-read per mark: someone who walks in with 6s left still gets 5/4/3/2/1.
+local function WaitForNightWithWarnings(nextResetAt: number)
+	for _, mark in NestResetConfig.WARNING_MARKS do
+		local secondsUntilMark = (nextResetAt - mark) - Workspace:GetServerTimeNow()
+		-- A mark already behind us is dropped, never fired late - that's a
+		-- RESET_INTERVAL shorter than the first marks, or a server hitch.
+		if secondsUntilMark <= 0 then
+			continue
+		end
+		task.wait(secondsUntilMark)
+
+		local message = `Night falls in {mark} second{mark == 1 and "" or "s"}!`
+		for _, player in ZoneTrackerService.GetPlayersInZone(ZoneConfig.Zones.Animals) do
+			Notify.Send(player, "info", message)
+		end
+	end
+
+	local remaining = nextResetAt - Workspace:GetServerTimeNow()
+	if remaining > 0 then
+		task.wait(remaining)
+	end
+end
+
+
 local function PullPlayersBack(borderPart: BasePart, groundY: number)
 	local targetZ = borderPart.Position.Z + NestResetConfig.TELEPORT_BUFFER
 	local players = ZoneTrackerService.GetPlayersInZone(ZoneConfig.Zones.Animals)
@@ -197,8 +226,9 @@ function NestResetService.Start()
 
 	task.spawn(function()
 		while true do
-			resetState:SetAttribute("NextResetAt", Workspace:GetServerTimeNow() + NestResetConfig.RESET_INTERVAL)
-			task.wait(NestResetConfig.RESET_INTERVAL)
+			local nextResetAt = Workspace:GetServerTimeNow() + NestResetConfig.RESET_INTERVAL
+			resetState:SetAttribute("NextResetAt", nextResetAt)
+			WaitForNightWithWarnings(nextResetAt)
 			NestResetService.RunNightEvent()
 		end
 	end)

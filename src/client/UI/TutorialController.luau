@@ -235,11 +235,10 @@ local function NextAxeButton(frame: Instance): GuiObject?
 	return id and cashButton(id)
 end
 
--- Aura/Trail.Trails.Trails.<trailId>.BuywithCash.<TextButton> (TrailsAndAurasController
+-- Aura/Trail.Trails.<trailId>.BuywithCash.<TextButton> (TrailsAndAurasController
 -- hides the BuywithCash frame once owned).
 local function NextTrailButton(frame: Instance): GuiObject?
-	local panel = frame:FindFirstChild("Trails")
-	local list = panel and panel:FindFirstChild("Trails")
+	local list = frame:FindFirstChild("Trails")
 	local function buyFrame(id: string): GuiObject?
 		local card = list and list:FindFirstChild(id)
 		local buy = card and card:FindFirstChild("BuywithCash")

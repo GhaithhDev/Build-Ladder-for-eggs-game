@@ -93,6 +93,13 @@ end
 -- Runs once when the section becomes the player's active one. A hook may complete
 -- its own section when there is nothing to do, which moves activation on again.
 local sectionActivated: { [string]: (Player) -> () } = {
+	ChopTrees = function(player)
+		-- "Chop a tree to get wood!" with the axe still in the backpack reads as
+		-- a broken step, so hand it to them. AxesService.giveAxe makes the same
+		-- check itself, for the respawn case and for the boot ordering where the
+		-- axe is created after this hook has already run.
+		AxesService.EquipToHand(player)
+	end,
 	BuyAxe = function(player)
 		local axeId, cost = AxesService.GetCheapestUnowned(player)
 		if not axeId then
@@ -142,6 +149,14 @@ local function RefreshActiveSection(player: Player)
 end
 
 ------------------------------------------------------------------------
+
+-- The section whose activation hook last ran, or nil before the client has
+-- asked for its tutorial data (and for anyone who has finished the tutorial).
+-- Read by AxesService.giveAxe, which keeps the axe in hand while ChopTrees is
+-- the active step.
+function TutorialService.GetActiveSection(player: Player): string?
+	return PlayersActiveSection[player.UserId]
+end
 
 function GiveTutorialData(player: Player)
 	Manager.YieldUntilLoadedOrReleased(player)

@@ -9,7 +9,7 @@ return {
 	SpawnStagger = 0.03, -- seconds between one frame appearing and the next
 	ScatterRadius = 90, -- px around the origin the frames scatter into
 	FrameHeight = 80, -- px height of a "+1 [icon]" frame (width follows the text)
-
+	FrameHeightScale = .08,
 	-- Hop: each frame scales in with a Back ease while rising this many px and settling back.
 	HopHeight = 50,
 	HopTime = 0.35,

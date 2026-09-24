@@ -10,6 +10,7 @@ local InventoryConfig = require(ReplicatedStorage.Shared.Configs.InventoryConfig
 local WeightConfig = require(ReplicatedStorage.Shared.Configs.WeightConfig)
 
 --//Packages
+local AnimalStatsGui = require(ReplicatedStorage.Shared.Packages.AnimalStatsGui)
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
@@ -23,6 +24,10 @@ local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialServ
 -- would cycle. Only read from GrantAnimal, which can't run before a profile
 -- has loaded, well after every Start has assigned it.
 local IndexService
+-- Same reason, same injection: AnimalsService sits on the far side of that
+-- cycle. Only read from BuildAnimalModel, which needs a Tool in a player's
+-- hand and so likewise can't run before Start.
+local AnimalsService
 
 local AnimalModels = ReplicatedStorage.Shared.Assets.Animals
 
@@ -111,7 +116,6 @@ local function BuildAnimalModel(tool: Tool)
 	end
 
 	local animalModel = template:Clone()
-	animalModel:ScaleTo(scale)
 
 	local primaryPart = animalModel.PrimaryPart or animalModel:FindFirstChild("HumanoidRootPart")
 	if not primaryPart then
@@ -119,6 +123,29 @@ local function BuildAnimalModel(tool: Tool)
 		warn(`Animal {animalName} doesn't have a primary part therefore it can't be turned into a tool`)
 		return
 	end
+
+	-- The same billboard a placed animal wears, so a pet reads the same in hand
+	-- as it does standing in the base - including its size, which is why this
+	-- has to happen before the ScaleTo below: ScaleTo scales a BillboardGui's
+	-- Size and StudsOffset along with the parts, and attaching afterwards is
+	-- what left a giant pet wearing a normal-sized label. Measuring the model
+	-- here, still unposed and upright, is also what makes the label sit square
+	-- over the animal's head: GetBoundingBox is oriented to the model's pivot,
+	-- so measuring it after the PivotTo into a tilted hand put the label a stud
+	-- or more off.
+	--
+	-- Equipping is what reparents the Tool onto the character, the same
+	-- assumption EquipService.GetEquippedTool makes - but read defensively,
+	-- since a missing rate only blanks one label whereas an error here would
+	-- abandon a half-built animal on the Handle.
+	local character = tool.Parent
+	local player = character and Players:GetPlayerFromCharacter(character)
+	if player and AnimalsService then
+		tool:SetAttribute("MoneyPerSecond", AnimalsService.GetAnimalMoneyPerSecond(player, animalName, scale))
+	end
+	local guiRoot = AnimalStatsGui.Attach(animalModel, animalName, tool, primaryPart)
+
+	animalModel:ScaleTo(scale)
 
 	--Weld model to itself
     for _, part in animalModel:GetDescendants() do
@@ -149,7 +176,12 @@ local function BuildAnimalModel(tool: Tool)
 		strayHumanoid:Destroy()
 	end
 
+	-- Lifted out for the measurement: the gui root is a real part inside the
+	-- model now, and letting it into this bounding box would skew the Handle
+	-- offset below - the animal would sit wrong in the hand.
+	guiRoot.Parent = nil
 	local _, size = animalModel:GetBoundingBox()
+	guiRoot.Parent = animalModel
 
 	for _, part in animalModel:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -169,6 +201,10 @@ local function BuildAnimalModel(tool: Tool)
 	-- facing, and the animal comes out rotated differently every time. Reduces
 	-- to exactly the old expression when the Handle is at the origin unrotated.
 	animalModel:PivotTo(handle.CFrame * CFrame.new(0, size.y / 2, -size.z / 2))
+
+	-- Carries the gui root onto the Tool along with the animal's own parts,
+	-- which is what lets DestroyAnimalModel - everything but the Handle - tear
+	-- the billboard down again on unequip.
 	for _, part in animalModel:GetChildren() do
 		part.Parent = tool
 	end
@@ -411,6 +447,7 @@ end
 
 function InventoryService.Start(Services)
 	IndexService = Services.IndexService
+	AnimalsService = Services.AnimalsService
 
 	for _, player in Players:GetPlayers() do
 		InventoryService.SetupPlayer(player)

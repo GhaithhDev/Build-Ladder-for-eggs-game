@@ -163,6 +163,18 @@ return {
 		Claim = { Name = "ClaimPlaytimeReward", Type = "Function" },
 	},
 
+	LeaveReward = {
+		-- Client to server (no args): "the player just came back from the Roblox
+		-- menu". Function, because the reply is the offer itself - nil when the
+		-- server refuses (tutorial unfinished, session too short, already offered)
+		-- and the client then shows nothing. Eligibility is never the client's to
+		-- decide; it only reports the menu event.
+		Request = { Name = "RequestLeaveReward", Type = "Function" },
+		-- Function (no args) -> boolean success, so the popup can wait for the
+		-- grant before closing itself.
+		Claim = { Name = "ClaimLeaveReward", Type = "Function" },
+	},
+
 	Trees = {
 		-- Client to server (no args): "I swung my axe". Server to nearby clients
 		-- (swingerUserId) so they play the arm swing too - joints moved from code
@@ -172,6 +184,11 @@ return {
 		-- way down; TreesService checks it against the swings it has seen and
 		-- grants that level's Wood.
 		TreeBroken = { Name = "TreeBroken", Type = "Event" },
+		-- Client to server (enabled: boolean): the HUD's Auto Swing toggle. The
+		-- server doesn't act on it, it only persists it so the choice survives a
+		-- rejoin; the client's icon follows PlayerData.AutoSwing rather than its
+		-- own guess about whether the write took.
+		SetAutoSwing = { Name = "SetAutoSwing", Type = "Event" },
 	},
 
 	Wood = {
