@@ -113,7 +113,7 @@ local function ShowToast(eggName: string, areaName: string)
 	notif.Visible = true
 	notif.Parent = notificationsFrame
 
-	SoundController.PlayLocalSound(SoundService.SFX:FindFirstChild("Success"))
+	SoundController.PlayLocalSound(SoundService.SFX:FindFirstChild("Secret/Eternal Spawning"))
 
 	local enterTween = TweenService:Create(
 		uiScale,

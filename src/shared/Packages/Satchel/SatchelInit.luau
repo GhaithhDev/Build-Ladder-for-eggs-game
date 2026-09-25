@@ -79,6 +79,8 @@ local HOTBAR_SLOTS_FULL: number = 10 -- 10 is the max
 local HOTBAR_SLOTS_VR: number = 6
 local HOTBAR_SLOTS_MINI: number = 6 -- Mobile gets 6 slots instead of default 3 it had before
 local HOTBAR_SLOTS_WIDTH_CUTOFF: number = 1024 -- Anything smaller is MINI
+local ICON_SIZE_PHONE_FRACTION: number = 0.11 -- Phone slot size as a fraction of viewport height
+local ICON_SIZE_PHONE_MIN: number = 40 -- Keep a usable tap target on tiny screens
 
 local INVENTORY_ROWS_FULL: number = 4
 local INVENTORY_ROWS_VR: number = 3
@@ -154,6 +156,17 @@ local GamepadActionsBound: boolean = false
 
 local IS_PHONE: boolean = UserInputService.TouchEnabled
 	and workspace.CurrentCamera.ViewportSize.X < HOTBAR_SLOTS_WIDTH_CUTOFF
+
+-- Slots are sized in pixels, so a fixed 60px fills far more of a phone's ~390px-tall
+-- viewport than a PC's. Scale them to the viewport there, never larger than on PC.
+if IS_PHONE then
+	ICON_SIZE_PIXELS = math.clamp(
+		math.floor(workspace.CurrentCamera.ViewportSize.Y * ICON_SIZE_PHONE_FRACTION),
+		ICON_SIZE_PHONE_MIN,
+		ICON_SIZE_PIXELS
+	)
+	ICON_BUFFER_PIXELS = 4
+end
 
 local Player: Player = Players.LocalPlayer
 

@@ -92,10 +92,18 @@ function AutoSwingController.Start()
 		label = frame:WaitForChild("On/Off") :: TextLabel
 		onGradient = frame:WaitForChild("ON") :: UIGradient
 		offGradient = frame:WaitForChild("OFF") :: UIGradient
+		local shortcut = frame:WaitForChild("Shortcut") :: GuiObject
 
 		button.Activated:Connect(function()
 			AutoSwingController.Toggle()
 		end)
+
+		-- The "[R]" hint only means something with a keyboard; follows device switches live.
+		local function UpdateShortcut()
+			shortcut.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+		end
+		UpdateShortcut()
+		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(UpdateShortcut)
 
 		-- Catch up with whatever already replicated before the icon got here.
 		ApplyVisuals()

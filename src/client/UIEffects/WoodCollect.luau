@@ -57,6 +57,7 @@ type Particle = {
 	hopEnd: number,
 	flyEnd: number,
 	bend: number, -- signed CurveBend for this one's control point
+	hopHeight: number, -- HopHeight in real px for the screen it was spawned on
 	lastTrail: number,
 }
 
@@ -104,6 +105,17 @@ local function EnsureUIScale(instance: GuiObject): UIScale
 	return uiScale :: UIScale
 end
 
+-- Config px are tuned for ReferenceViewportHeight; this converts them to real px so
+-- the effect is the same share of the screen on a phone as on desktop. The gui
+-- ignores the inset, so its height is the whole viewport.
+local function PixelScale(): number
+	local height = gui.AbsoluteSize.Y
+	if height <= 0 then
+		return 1
+	end
+	return height / WoodCollectConfig.ReferenceViewportHeight
+end
+
 -- Absolute screen px -> a Position inside our gui.
 local function ToGuiPosition(absolute: Vector2): UDim2
 	local origin = gui.AbsolutePosition
@@ -137,14 +149,14 @@ end
 -- Frame build
 ------------------------------------------------------------------------
 
-local function BuildFrame(): (Frame, UIScale, ImageLabel)
-	local height = WoodCollectConfig.FrameHeight
+local function BuildFrame(pixelScale: number): (Frame, UIScale, ImageLabel)
+	local height = WoodCollectConfig.FrameHeight * pixelScale
 
 	local frame = Instance.new("Frame")
 	frame.Name = "WoodCollect"
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.AutomaticSize = Enum.AutomaticSize.X
-	frame.Size = UDim2.fromScale(0, WoodCollectConfig.FrameHeightScale)
+	frame.Size = UDim2.fromOffset(0, height)
 	frame.BackgroundTransparency = 1
 	frame.BorderSizePixel = 0
 	frame.ZIndex = FRAME_Z_INDEX
@@ -248,7 +260,7 @@ end
 -- are positioned within the frame, so they come along with the slide for free.
 local function StepShake(now: number)
 	if now < shakeUntil then
-		local pixels = WoodCollectConfig.ShakePixels
+		local pixels = WoodCollectConfig.ShakePixels * PixelScale()
 		local offset =
 			UDim2.fromOffset(random:NextNumber(-pixels, pixels), random:NextNumber(-pixels, pixels))
 		woodIcon.Position = iconBasePosition + offset
@@ -286,7 +298,7 @@ local function StepParticle(particle: Particle, now: number): boolean
 	if now < particle.hopEnd then
 		local alpha = (now - particle.spawnAt) / WoodCollectConfig.HopTime
 		particle.scale.Scale = TweenService:GetValue(alpha, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		local rise = -WoodCollectConfig.HopHeight * math.sin(math.pi * alpha)
+		local rise = -particle.hopHeight * math.sin(math.pi * alpha)
 		frame.Position = ToGuiPosition(particle.start + Vector2.new(0, rise))
 		return true
 	end
@@ -359,10 +371,11 @@ function WoodCollect.Play(count: number, originWorld: Vector3?)
 
 	local origin = OriginFor(originWorld)
 	local now = os.clock()
+	local pixelScale = PixelScale()
 	for index = 1, frames do
-		local frame, uiScale, icon = BuildFrame()
+		local frame, uiScale, icon = BuildFrame(pixelScale)
 		local angle = random:NextNumber(0, math.pi * 2)
-		local radius = math.sqrt(random:NextNumber(0, 1)) * WoodCollectConfig.ScatterRadius -- sqrt: even fill, not centre-heavy
+		local radius = math.sqrt(random:NextNumber(0, 1)) * WoodCollectConfig.ScatterRadius * pixelScale -- sqrt: even fill, not centre-heavy
 		local spawnAt = now + (index - 1) * WoodCollectConfig.SpawnStagger
 		local hopEnd = spawnAt + WoodCollectConfig.HopTime
 		local variance = WoodCollectConfig.FlyTimeVariance
@@ -376,7 +389,8 @@ function WoodCollect.Play(count: number, originWorld: Vector3?)
 			start = origin + Vector2.new(math.cos(angle), math.sin(angle)) * radius,
 			hopEnd = hopEnd,
 			flyEnd = hopEnd + flyTime,
-			bend = random:NextNumber(-1, 1) * WoodCollectConfig.CurveBend,
+			bend = random:NextNumber(-1, 1) * WoodCollectConfig.CurveBend * pixelScale,
+			hopHeight = WoodCollectConfig.HopHeight * pixelScale,
 			lastTrail = hopEnd,
 		})
 	end

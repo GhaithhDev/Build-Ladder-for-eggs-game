@@ -88,10 +88,8 @@ local function Show()
 	cancelTweens()
 
 	local offset = X2Boost.SPAWN_OFFSET
-	button.Position = UDim2.fromScale(
-		0.5 + random:NextNumber(-offset.X, offset.X),
-		0.5 + random:NextNumber(-offset.Y, offset.Y)
-	)
+	button.Position =
+		UDim2.fromScale(0.5 + random:NextNumber(-offset.X, offset.X), 0.5 + random:NextNumber(-offset.Y, offset.Y))
 	button.Rotation = -X2Boost.ROTATION_ANGLE
 	uiScale.Scale = 0
 	button.Visible = true
@@ -159,6 +157,10 @@ local function OnPressed()
 		return
 	end
 	SoundController.PlayLocalSound(SoundService.SFX.Click)
+	task.delay(0.1, function()
+		SoundController.PlayLocalSound(SoundService.SFX.SpeedBoost)
+	end)
+
 	Net:RemoteEvent(RemoteConfig.Treadmill.RequestX2Boost.Name):FireServer()
 	Hide()
 	-- If the server accepts, TreadmillX2Active flips on and this is a no-op;

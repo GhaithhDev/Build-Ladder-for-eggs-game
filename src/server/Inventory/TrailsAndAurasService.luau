@@ -180,8 +180,6 @@ local function applyEquippedVisuals(player: Player)
 	if not humanoidRootPart then
 		warn(`Didn't apply the trail and aura for {player.Name} because his root part wasn't loaded yet`)
 		return
-	else 
-		warn(`Applying trail and aura for {player.Name}`)
 	end
 
 	for _, name in TRAIL_PART_NAMES do

@@ -27,6 +27,17 @@ local function FormatCountdown(secondsLeft: number): string
 	return `{secondsLeft}s`
 end
 
+local function RenderCountdown(eggModel: Model, billboard: BillboardGui, now: number)
+	local textLabel = billboard.Frame:FindFirstChild("TimeToHatch") :: TextLabel?
+	local readyTime = eggModel:GetAttribute("ReadyTime")
+	if textLabel and readyTime then
+		local secondsLeft = math.ceil(readyTime - now)
+		lastSecondsLeft[eggModel] = secondsLeft
+		textLabel.Text = FormatCountdown(secondsLeft)
+		textLabel.Visible = true
+	end
+end
+
 local function TrackEgg(eggModel: Model)
 	if trackedBillboards[eggModel] then
 		return
@@ -41,19 +52,29 @@ local function TrackEgg(eggModel: Model)
 	local distanceToTop = (ModelUtils.GetModelTop(eggModel) - eggModel:GetPivot().Position).Magnitude
 	billboard.StudsOffset = Vector3.new(0,distanceToTop,0)
 	billboard.Enabled = not eggModel:GetAttribute("IsHatching")
-	billboard.Parent = eggModel
 
-	billboard.Frame.EggName.Text = eggModel.Name 
+	billboard.Frame.EggName.Text = eggModel.Name
 	local eggRarity = EggsConfig.GetEggRarity(eggModel.Name)
-	if eggRarity then 
+	if eggRarity then
 		billboard.Frame.Rarity.Text = eggRarity
 		ReplicatedStorage.Shared.Assets.Gradients[eggRarity]:Clone().Parent = billboard.Frame.Rarity
 	end
-	
+
+	-- Everything is filled in before parenting: the template holds placeholder
+	-- text (e.g. TimeToHatch) that would otherwise show until the next
+	-- GUI_REFRESH_INTERVAL tick.
+	RenderCountdown(eggModel, billboard, Workspace:GetServerTimeNow())
+	billboard.Parent = eggModel
+
 	trackedBillboards[eggModel] = billboard
 
 	eggModel:GetAttributeChangedSignal("IsHatching"):Connect(function()
 		billboard.Enabled = not eggModel:GetAttribute("IsHatching")
+	end)
+
+	-- Instant grow and growth boosts shift ReadyTime - reflect it right away.
+	eggModel:GetAttributeChangedSignal("ReadyTime"):Connect(function()
+		RenderCountdown(eggModel, billboard, Workspace:GetServerTimeNow())
 	end)
 
 	eggModel.Destroying:Connect(function()
@@ -93,14 +114,7 @@ local function Update()
 			continue
 		end
 
-		local textLabel = billboard.Frame:FindFirstChild("TimeToHatch") :: TextLabel?
-		local readyTime = eggModel:GetAttribute("ReadyTime")
-		if textLabel and readyTime then
-			local secondsLeft = math.ceil(readyTime - now)
-			lastSecondsLeft[eggModel] = secondsLeft
-			textLabel.Text = FormatCountdown(secondsLeft)
-			textLabel.Visible = true
-		end
+		RenderCountdown(eggModel, billboard, now)
 	end
 end
 

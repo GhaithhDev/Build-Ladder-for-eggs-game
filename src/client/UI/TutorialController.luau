@@ -55,6 +55,8 @@ local UIRef = require(script.Parent.UIRef)
 
 local localPlayer = Players.LocalPlayer
 local sectionsOrder = TutorialConfig.Sections
+-- How long the ChopTrees teleport waits for Functional.StartTutorialCFrame to stream in.
+local MARKER_WAIT_SECONDS = 10
 
 local TutorialController = {}
 
@@ -467,8 +469,10 @@ end
 -- Drops the player at Functional.StartTutorialCFrame and turns the camera toward the
 -- nearest tree, so the first thing a new player sees is what the arrow points at.
 local function TeleportToTutorialStart()
-	local functional = Workspace:FindFirstChild("Functional")
-	local marker = functional and functional:FindFirstChild("StartTutorialCFrame")
+	-- Waited on, not looked up: with streaming the marker (130 studs from spawn) is
+	-- often not in yet when ChopTrees starts, and a lookup silently skipped the teleport.
+	local functional = Workspace:WaitForChild("Functional", MARKER_WAIT_SECONDS)
+	local marker = functional and functional:WaitForChild("StartTutorialCFrame", MARKER_WAIT_SECONDS)
 	local root = character and character:WaitForChild("HumanoidRootPart", 5)
 	if not (marker and marker:IsA("BasePart") and character and root and root:IsA("BasePart")) then
 		return

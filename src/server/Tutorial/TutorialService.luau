@@ -97,7 +97,8 @@ local sectionActivated: { [string]: (Player) -> () } = {
 		-- "Chop a tree to get wood!" with the axe still in the backpack reads as
 		-- a broken step, so hand it to them. AxesService.giveAxe makes the same
 		-- check itself, for the respawn case and for the boot ordering where the
-		-- axe is created after this hook has already run.
+		-- axe is created after this hook has already run. Both hold the equip until
+		-- the avatar has loaded - equipped any earlier, the axe can fall out of the hand.
 		AxesService.EquipToHand(player)
 	end,
 	BuyAxe = function(player)

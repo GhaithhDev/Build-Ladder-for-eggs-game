@@ -44,6 +44,9 @@ local BackpackGui = Instance.new("ScreenGui")
 BackpackGui.Name = "BackpackGui"
 BackpackGui.DisplayOrder = 120
 BackpackGui.IgnoreGuiInset = true
+-- The hotbar is centered, so side notches never cover it; the device safe inset would only
+-- lift it off the bottom edge on phones (home-indicator strip).
+BackpackGui.ScreenInsets = Enum.ScreenInsets.None
 BackpackGui.ResetOnSpawn = false
 
 -- Backpack (MainFrame) --------------------------------------------------

@@ -32,7 +32,9 @@ local HOLD_TIME = 3
 local EXIT_TIME = 0.3
 local SHRUNK_SCALE = 0.6
 
-local MODE_NAMES = { error = "Error", success = "Success", info = "Info" }
+local MODE_NAMES = { error = "Error", success = "Success", info = "Info", count = "Info" }
+-- Modes whose sound differs from their gradient name; the rest play SFX[modeName].
+local MODE_SOUNDS = { count = "CountdownBeep" }
 
 local NotiifcationGradientsContainer = nil
 local notificationsFrame: Frame
@@ -84,7 +86,7 @@ local function ShowNotification(mode: string, message: string)
 	notif.Visible = true
 	notif.Parent = notificationsFrame
 
-	local sound = SoundService.SFX:FindFirstChild(modeName)
+	local sound = SoundService.SFX:FindFirstChild(MODE_SOUNDS[mode] or modeName)
 	SoundController.PlayLocalSound(sound)
 
 	local enterTween = TweenService:Create(

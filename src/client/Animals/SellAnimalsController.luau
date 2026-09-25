@@ -100,6 +100,9 @@ local function ToggleFrame()
 	end
 	sellGui.Enabled = not sellGui.Enabled
 	if sellGui.Enabled then
+		-- Same arrival sound PopupController gives every other panel - this
+		-- billboard is toggled here, not through PopupController.Open.
+		SoundController.PlayLocalSound(SoundService.SFX.PopupOpen)
 		ZoomController.ZoomOut()
 		SetPromptsTextTo("Close")
 		RefreshSellText()

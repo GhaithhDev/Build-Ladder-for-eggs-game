@@ -74,6 +74,12 @@ local AXE_ID_ATTRIBUTE = "AxeId"
 -- Read by the Satchel hotbar (SatchelInit's assignToolData) to pick the
 -- Assets.Gradients gradient for the tool's name.
 local RARITY_ATTRIBUTE = "Rarity"
+-- How long a forced equip waits for the avatar to finish applying before it
+-- equips anyway (see equipWhenReady).
+local APPEARANCE_WAIT_SECONDS = 10
+-- Set on an axe giveAxe is taking back, so its loss watch knows the Destroy
+-- was deliberate and doesn't re-grant.
+local REPLACING_ATTRIBUTE = "AxeReplacing"
 
 local AxesService = {}
 
@@ -121,7 +127,59 @@ local function isAxe(instance: Instance): boolean
 	return instance:IsA("Tool") and instance.Name == TreesConfig.Axe.ToolName
 end
 
-local function giveAxe(player: Player)
+local function hasAxe(player: Player): boolean
+	for _, container in { player:FindFirstChildOfClass("Backpack"), player.Character } do
+		for _, child in container:GetChildren() do
+			if isAxe(child) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- An equipped axe hangs off nothing but the engine's RightGrip on RightHand. If
+-- the avatar's body parts land after the equip, RightHand is replaced, the grip
+-- goes with it and is never rebuilt, and the unanchored axe falls out of the
+-- world - where the engine deletes the whole Tool. That is how new players lost
+-- the axe the tutorial had just put in their hand. So a forced equip waits for
+-- the appearance first (capped, so a failed appearance load still equips), and
+-- only equips if nothing has moved on meanwhile.
+local function equipWhenReady(player: Player, character: Model, tool: Tool)
+	local deadline = os.clock() + APPEARANCE_WAIT_SECONDS
+	while not player:HasAppearanceLoaded() and os.clock() < deadline do
+		task.wait(0.1)
+	end
+
+	if player.Character ~= character or tool.Parent ~= player:FindFirstChildOfClass("Backpack") then
+		return -- respawned, replaced by a newer giveAxe, or already equipped
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Health > 0 then
+		humanoid:EquipTool(tool)
+	end
+end
+
+local giveAxe
+
+-- The backstop for anything else that loses the axe (the grip case above on a
+-- slow-enough appearance, a fall through the map): once it's gone from both the
+-- Backpack and the character, hand a new one over instead of leaving the player
+-- without one until they respawn. giveAxe's own take-backs are marked and skipped.
+local function watchForLoss(player: Player, tool: Tool)
+	tool.AncestryChanged:Connect(function(_, parent)
+		if parent or tool:GetAttribute(REPLACING_ATTRIBUTE) then
+			return
+		end
+		task.defer(function()
+			if player:IsDescendantOf(Players) and not hasAxe(player) then
+				giveAxe(player)
+			end
+		end)
+	end)
+end
+
+function giveAxe(player: Player)
 	DataManager.YieldUntilLoadedOrReleased(player)
 	if not player:IsDescendantOf(Players) then
 		return
@@ -143,6 +201,7 @@ local function giveAxe(player: Player)
 		for _, tool in container:GetChildren() do
 			if isAxe(tool) then
 				wasHolding = wasHolding or container == character
+				tool:SetAttribute(REPLACING_ATTRIBUTE, true)
 				tool:Destroy()
 			end
 		end
@@ -161,25 +220,29 @@ local function giveAxe(player: Player)
 	tool.TextureId = item.Image
 	tool:SetAttribute(AXE_ID_ATTRIBUTE, axeId)
 	tool:SetAttribute(RARITY_ATTRIBUTE, item.Rarity)
+	-- Like the bat: Backspace would otherwise throw it on the ground, and a loose
+	-- axe falls through the map.
+	tool.CanBeDropped = false
 	TreesService.PrepareAxe(tool)
 	tool.Parent = backpack
+	watchForLoss(player, tool)
 
 	-- The tutorial's first step is "chop a tree", which reads as broken with the
 	-- axe sitting unselected in the hotbar - so that step gets the axe put in
 	-- the hand the same way a mid-chop shop switch does. The check lives here
 	-- rather than only in TutorialService's hook so a death mid-step doesn't
 	-- drop it back to the backpack: this runs again on every CharacterAdded.
-	if wasHolding or TutorialService.GetActiveSection(player) == "ChopTrees" then
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if humanoid and humanoid.Health > 0 then
-			humanoid:EquipTool(tool)
-		end
+	-- Spawned: on a fresh character equipWhenReady waits for the appearance, and
+	-- setupPlayer's first grant mustn't hold up its CharacterAdded connect.
+	if character and (wasHolding or TutorialService.GetActiveSection(player) == "ChopTrees") then
+		task.spawn(equipWhenReady, player, character, tool)
 	end
 end
 
 -- Puts the axe they already have into their hand, for TutorialService's
 -- ChopTrees hook. Separate from giveAxe because the hook can land either side
--- of it: whichever of the two resumes second is the one that equips.
+-- of it: whichever of the two resumes second is the one that equips. Through
+-- equipWhenReady for the same appearance reason, since this runs at join.
 function AxesService.EquipToHand(player: Player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -200,7 +263,7 @@ function AxesService.EquipToHand(player: Player)
 	end
 	for _, tool in backpack:GetChildren() do
 		if isAxe(tool) then
-			humanoid:EquipTool(tool)
+			task.spawn(equipWhenReady, player, character, tool)
 			return
 		end
 	end

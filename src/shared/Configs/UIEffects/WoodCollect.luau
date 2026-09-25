@@ -7,15 +7,17 @@
 return {
 	MaxFrames = 30, -- a 25-Wood tree makes 25 frames; anything bigger is capped here
 	SpawnStagger = 0.03, -- seconds between one frame appearing and the next
-	ScatterRadius = 90, -- px around the origin the frames scatter into
-	FrameHeight = 80, -- px height of a "+1 [icon]" frame (width follows the text)
-	FrameHeightScale = .08,
-	-- Hop: each frame scales in with a Back ease while rising this many px and settling back.
+	-- Every px value below is tuned for a viewport this many px tall and scaled to the
+	-- real one at play time, so the effect takes the same share of a phone's screen.
+	ReferenceViewportHeight = 1000,
+	ScatterRadius = 200, -- px (at the reference height) around the origin the frames scatter into
+	FrameHeight = 80, -- px (at the reference height) of a "+1 [icon]" frame (width follows the text)
+	-- Hop: each frame scales in with a Back ease while rising this many px (at the reference height) and settling back.
 	HopHeight = 50,
 	HopTime = 0.35,
 
 	-- Flight: a quadratic bezier from where the hop ended to the Stats.Wood frame,
-	-- with the control point pushed sideways by up to CurveBend px so paths fan out.
+	-- with the control point pushed sideways by up to CurveBend px (at the reference height) so paths fan out.
 	FlyTime = 0.55,
 	FlyTimeVariance = 0.15, -- +/- seconds, per frame, so they don't all land at once
 	CurveBend = 160,
@@ -31,7 +33,7 @@ return {
 	-- Landing feedback on HUD.Stats.Wood.
 	PopScale = 1.25, -- the frame jumps to this scale then eases back to 1
 	PopTime = 0.25,
-	ShakePixels = 4, -- max px the frame jitters from its resting position
+	ShakePixels = 4, -- max px (at the reference height) the frame jitters from its resting position
 	ShakeTime = 0.15, -- seconds of jitter per landing (re-triggers extend it)
 
 	Sounds = {

@@ -21,8 +21,8 @@
 
 	NestResetState (a Configuration replicated under ReplicatedStorage, mirror
 	of ReplicatedTween's ReplicatedStorage.ReplicatedTweens convention) is the
-	client's only window into this service: NextResetAt/EventEndsAt attributes,
-	polled - no remotes needed.
+	client's only window into this service: NextResetAt/EventEndsAt/
+	BarrierFalling attributes - no remotes needed.
 ]]
 
 --//Services
@@ -60,11 +60,10 @@ local barrierHiddenCFrame: CFrame
 
 
 -- Replaces the scheduled loop's single task.wait: yields until nextResetAt,
--- stopping at each NestResetConfig.WARNING_MARKS second mark to warn whoever is
--- in the Animals zone right then. Each wait is computed from the absolute
--- deadline rather than chained, so task.wait's overshoot can't drift the marks
--- (or the event) away from the NextResetAt the HUD counts down to. The zone is
--- re-read per mark: someone who walks in with 6s left still gets 5/4/3/2/1.
+-- stopping at each NestResetConfig.WARNING_MARKS second mark to warn every
+-- player. Each wait is computed from the absolute deadline rather than chained,
+-- so task.wait's overshoot can't drift the marks (or the event) away from the
+-- NextResetAt the HUD counts down to.
 local function WaitForNightWithWarnings(nextResetAt: number)
 	for _, mark in NestResetConfig.WARNING_MARKS do
 		local secondsUntilMark = (nextResetAt - mark) - Workspace:GetServerTimeNow()
@@ -75,10 +74,7 @@ local function WaitForNightWithWarnings(nextResetAt: number)
 		end
 		task.wait(secondsUntilMark)
 
-		local message = `Night falls in {mark} second{mark == 1 and "" or "s"}!`
-		for _, player in ZoneTrackerService.GetPlayersInZone(ZoneConfig.Zones.Animals) do
-			Notify.Send(player, "info", message)
-		end
+		Notify.All("count", `Night falls in {mark} second{mark == 1 and "" or "s"}!`)
 	end
 
 	local remaining = nextResetAt - Workspace:GetServerTimeNow()
@@ -193,9 +189,13 @@ function NestResetService.RunNightEvent(): boolean
 	sealCollider.CanCollide = false
 	TweenService:Create(Lighting, TweenInfo.new(NestResetConfig.BARRIER_FALL_TIME), { ClockTime = originalClockTime }):Play()
 	ReplicatedTween.Tween(barrier, TweenInfo.new(NestResetConfig.BARRIER_FALL_TIME), { CFrame = barrierHiddenCFrame })
+	-- Set in the same frame as the fall tween so it replicates alongside the
+	-- tween's marker - DayNightSoundsController keys the crow off it.
+	resetState:SetAttribute("BarrierFalling", true)
 	Notify.All("info", "All Eggs have been Reset!")
 
 	task.wait(NestResetConfig.BARRIER_FALL_TIME)
+	resetState:SetAttribute("BarrierFalling", false)
 	resetState:SetAttribute("EventEndsAt", 0)
 	nightGrowthEndsAt = 0
 	return true
@@ -222,6 +222,7 @@ function NestResetService.Start()
 	resetState.Name = "NestResetState"
 	resetState:SetAttribute("NextResetAt", 0)
 	resetState:SetAttribute("EventEndsAt", 0)
+	resetState:SetAttribute("BarrierFalling", false)
 	resetState.Parent = ReplicatedStorage
 
 	task.spawn(function()

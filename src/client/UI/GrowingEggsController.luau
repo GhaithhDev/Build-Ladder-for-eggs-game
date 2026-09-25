@@ -91,6 +91,20 @@ local function DestroyCard(eggModel: Model)
 	end
 end
 
+local function RenderCard(eggModel: Model, refs: { fill: Frame, timeLabel: TextLabel }, now: number)
+	local startTime = eggModel:GetAttribute("StartTime")
+	local readyTime = eggModel:GetAttribute("ReadyTime")
+	if not (startTime and readyTime) then
+		return
+	end
+
+	local fraction = if readyTime > startTime
+		then math.clamp((now - startTime) / (readyTime - startTime), 0, 1)
+		else 1
+	refs.fill.Size = UDim2.new(fraction, 0, 1, 0)
+	refs.timeLabel.Text = FormatCountdown(readyTime - now)
+end
+
 local function AddEggCard(eggModel: Instance)
 	if eggCards[eggModel] then
 		return
@@ -143,7 +157,11 @@ local function AddEggCard(eggModel: Instance)
 		local fill = barFrame and barFrame:FindFirstChild("Fill")
 		local timeLabel = barFrame and barFrame:FindFirstChild("TextLabel")
 		if fill and timeLabel then
-			trackedGrowingCards[eggModel] = { fill = fill :: Frame, timeLabel = timeLabel :: TextLabel }
+			local refs = { fill = fill :: Frame, timeLabel = timeLabel :: TextLabel }
+			trackedGrowingCards[eggModel] = refs
+			-- Rendered before parenting so the template's placeholder time
+			-- never shows while waiting for the next refresh tick.
+			RenderCard(eggModel :: Model, refs, Workspace:GetServerTimeNow())
 		end
 
 		local skipFrame = card:FindFirstChild("SkipTime")
@@ -247,17 +265,7 @@ local function UpdateCountdowns()
 			continue
 		end
 
-		local startTime = eggModel:GetAttribute("StartTime")
-		local readyTime = eggModel:GetAttribute("ReadyTime")
-		if not (startTime and readyTime) then
-			continue
-		end
-
-		local fraction = if readyTime > startTime
-			then math.clamp((now - startTime) / (readyTime - startTime), 0, 1)
-			else 1
-		refs.fill.Size = UDim2.new(fraction, 0, 1, 0)
-		refs.timeLabel.Text = FormatCountdown(readyTime - now)
+		RenderCard(eggModel, refs, now)
 	end
 end
 
