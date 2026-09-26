@@ -15,7 +15,8 @@
 	slide out finishes is what keeps this from fighting everyone else who owns a
 	HUD element's Position: EventsController retimes Night/Morning between its
 	two authored attributes whenever an event starts, TeleportController hides
-	its frame when an egg is picked up, and elements replicate at any time. All
+	its frame when an egg is picked up, WoodAnchorController keeps Stats.Wood
+	above the hotbar, and elements replicate at any time. All
 	of that lands normally while the HUD is away, and the next slide out reads
 	each element's live Position as its resting spot - so what comes back is
 	where the owner wants it, not a stale copy taken at boot.
@@ -324,6 +325,28 @@ local function apply(nextShown: boolean)
 			settle(entry)
 		end
 	end)
+end
+
+-- For an owner whose element's resting spot moves at runtime (WoodAnchorController
+-- keeps Stats.Wood above the hotbar). At rest the element is theirs, so the write
+-- lands directly. Mid-transition the Position is ours and settle() would undo a
+-- direct write, so the new spot replaces the held endpoints instead, and a slide in
+-- already under way is retargeted to land on it.
+function HUDSlideController.SetRestingPosition(element: GuiObject, position: UDim2)
+	local entry = entries[element]
+	if not entry or not entry.resting then
+		element.Position = position
+		return
+	end
+
+	entry.resting = position
+	entry.hidden = hiddenPositionFor(entry, position, entry.direction :: string)
+	if shown then
+		cancelTween(entry)
+		local tween = TweenService:Create(entry.element, IN_TWEEN, { Position = position })
+		entry.tween = tween
+		tween:Play()
+	end
 end
 
 -- Deferred rather than run here, because SetHold can be called twice within one

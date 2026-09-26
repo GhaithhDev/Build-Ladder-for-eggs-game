@@ -79,8 +79,13 @@ local HOTBAR_SLOTS_FULL: number = 10 -- 10 is the max
 local HOTBAR_SLOTS_VR: number = 6
 local HOTBAR_SLOTS_MINI: number = 6 -- Mobile gets 6 slots instead of default 3 it had before
 local HOTBAR_SLOTS_WIDTH_CUTOFF: number = 1024 -- Anything smaller is MINI
-local ICON_SIZE_PHONE_FRACTION: number = 0.11 -- Phone slot size as a fraction of viewport height
-local ICON_SIZE_PHONE_MIN: number = 40 -- Keep a usable tap target on tiny screens
+-- Slot size as a fraction of viewport height, so slots look the same on 720p, 1080p and 4K
+local ICON_SIZE_FRACTION: number = 75 / 1080 -- 75px at 1080p
+local ICON_SIZE_FRACTION_PHONE: number = 0.11 -- Phones have short (~390px) viewports
+local ICON_SIZE_FRACTION_TEN_FOOT: number = 100 / 1080 -- Console: 100px at 1080p
+local ICON_SIZE_MIN: number = 40 -- Keep a usable tap target on tiny screens
+local ICON_SIZE_MAX: number = 120
+local HOTBAR_SIDE_MARGIN: number = 16 -- Min gap between the hotbar and the screen edges
 
 local INVENTORY_ROWS_FULL: number = 4
 local INVENTORY_ROWS_VR: number = 3
@@ -148,25 +153,32 @@ local RarityGradients: Folder = ReplicatedStorage.Shared.Assets:WaitForChild("Gr
 
 local IsTenFootInterface: boolean = GuiService:IsTenFootInterface()
 if IsTenFootInterface then
-	ICON_SIZE_PIXELS = 100
 	FONT_SIZE = 24
 end
 
+-- FONT_SIZE (and the tooltip metrics) were tuned for this slot size; slot text is scaled by
+-- ICON_SIZE_PIXELS / FONT_REFERENCE_ICON so it stays proportionate as slots follow the viewport.
+local FONT_REFERENCE_ICON: number = IsTenFootInterface and 100 or 60
+
 local GamepadActionsBound: boolean = false
 
-local IS_PHONE: boolean = UserInputService.TouchEnabled
-	and workspace.CurrentCamera.ViewportSize.X < HOTBAR_SLOTS_WIDTH_CUTOFF
-
--- Slots are sized in pixels, so a fixed 60px fills far more of a phone's ~390px-tall
--- viewport than a PC's. Scale them to the viewport there, never larger than on PC.
-if IS_PHONE then
-	ICON_SIZE_PIXELS = math.clamp(
-		math.floor(workspace.CurrentCamera.ViewportSize.Y * ICON_SIZE_PHONE_FRACTION),
-		ICON_SIZE_PHONE_MIN,
-		ICON_SIZE_PIXELS
-	)
-	ICON_BUFFER_PIXELS = 4
+-- Early in client boot CurrentCamera can be nil and ViewportSize reports a (1, 1) placeholder
+-- until the window is laid out. Yield until it's real (capped, so a bad read can't hang Satchel).
+local function waitForViewportSize(): Vector2
+	local deadline: number = os.clock() + 5
+	repeat
+		local camera: Camera? = workspace.CurrentCamera
+		if camera and camera.ViewportSize.X > 1 and camera.ViewportSize.Y > 1 then
+			return camera.ViewportSize
+		end
+		task.wait()
+	until os.clock() > deadline
+	return workspace.CurrentCamera.ViewportSize
 end
+
+local ViewportSize: Vector2 = waitForViewportSize()
+
+local IS_PHONE: boolean = UserInputService.TouchEnabled and ViewportSize.X < HOTBAR_SLOTS_WIDTH_CUTOFF
 
 local Player: Player = Players.LocalPlayer
 
@@ -205,6 +217,25 @@ local IsVR: boolean = VRService.VREnabled -- Are we currently using a VR device?
 local NumberOfHotbarSlots: number = IsVR and HOTBAR_SLOTS_VR or (IS_PHONE and HOTBAR_SLOTS_MINI or HOTBAR_SLOTS_FULL) -- Number of slots shown at the bottom
 local NumberOfInventoryRows: number = IsVR and INVENTORY_ROWS_VR
 	or (IS_PHONE and INVENTORY_ROWS_MINI or INVENTORY_ROWS_FULL) -- How many rows in the popped-up inventory
+
+-- Slots are sized in pixels, so derive the size from the viewport: a share of its height,
+-- capped so the backpack button plus every hotbar slot still fits across its width.
+-- Rerun on every resize/rotation by the ViewportSize listener near the bottom of this file.
+local function ComputeIconMetrics(viewportSize: Vector2): (number, number)
+	local fraction: number = IsTenFootInterface and ICON_SIZE_FRACTION_TEN_FOOT
+		or (IS_PHONE and ICON_SIZE_FRACTION_PHONE or ICON_SIZE_FRACTION)
+	local size: number = math.floor(viewportSize.Y * fraction)
+	local buffer: number = math.max(3, math.floor(size / 12 + 0.5))
+	local maxByWidth: number = math.floor(
+		(viewportSize.X - 2 * HOTBAR_SIDE_MARGIN) / (NumberOfHotbarSlots + 1)
+	) - buffer
+	size = math.clamp(math.min(size, maxByWidth), ICON_SIZE_MIN, ICON_SIZE_MAX)
+	return size, math.max(3, math.floor(size / 12 + 0.5))
+end
+
+if not IsVR then -- VR keeps the fixed sizes; its backpack lives on a panel, not the screen
+	ICON_SIZE_PIXELS, ICON_BUFFER_PIXELS = ComputeIconMetrics(ViewportSize)
+end
 local BackpackPanel = nil
 local lastEquippedSlot: any = nil
 
@@ -288,7 +319,9 @@ local function AdjustInventoryFrames(): ()
 	UpdateScrollingFrameCanvasSize()
 end
 
-local function UpdateBackpackLayout(): ()
+-- Sizes and positions only; leaves inventory slot order/visibility alone so it can rerun
+-- mid-search when the viewport changes.
+local function LayoutBackpackFrames(): ()
 	HotbarFrame.Size = UDim2.new(
 		0,
 		ICON_BUFFER_PIXELS + (NumberOfHotbarSlots * (ICON_SIZE_PIXELS + ICON_BUFFER_PIXELS)),
@@ -319,6 +352,10 @@ local function UpdateBackpackLayout(): ()
 	)
 	ScrollingFrame.Position = UDim2.fromOffset(0, INVENTORY_HEADER_SIZE + (IsVR and INVENTORY_ARROWS_BUFFER_VR or 0))
 	AdjustHotbarFrames()
+end
+
+local function UpdateBackpackLayout(): ()
+	LayoutBackpackFrames()
 	AdjustInventoryFrames()
 end
 
@@ -362,6 +399,11 @@ local function IsEquipped(tool: Tool): boolean
 end
 
 -- Create a slot
+-- A slot-text measurement (font size, tooltip height, stroke) scaled to the current slot size
+local function ScaledPx(value: number): number
+	return math.max(1, math.floor(value * ICON_SIZE_PIXELS / FONT_REFERENCE_ICON + 0.5))
+end
+
 local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	local index: number = initIndex or (#Slots + 1)
 
@@ -462,8 +504,7 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			-- If there is a tooltip, then show it
 			if ToolTip and tool:IsA("Tool") then --NOTE: HopperBin
 				ToolTip.Text = tool.ToolTip
-				ToolTip.Size = UDim2.fromOffset(0, TOOLTIP_HEIGHT)
-				ToolTip.Position = UDim2.new(0.5, 0, 0, TOOLTIP_OFFSET)
+				slot:ApplyTextScale() -- also places the tooltip box
 			end
 		end
 		assignToolData()
@@ -715,6 +756,10 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 	ToolName.FontFace = Font.new(FONT_FAMILY.Family, Enum.FontWeight.Medium, Enum.FontStyle.Normal)
 	ToolName.TextSize = FONT_SIZE
 
+	-- ToolName is TextScaled in the template, so only its outline needs scaling
+	local toolNameStroke: UIStroke? = ToolName:FindFirstChildOfClass("UIStroke")
+	local baseToolNameStrokeThickness: number = toolNameStroke and toolNameStroke.Thickness or 0
+
 	-- Captured once, before any tool has been assigned, so a HideName tool that later
 	-- gets swapped out for a normal one restores the template's own authored default
 	-- instead of getting stuck hidden.
@@ -730,7 +775,6 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 		ToolTip.TextStrokeTransparency = TEXT_STROKE_TRANSPARENCY
 		ToolTip.TextStrokeColor3 = TEXT_STROKE_COLOR
 		ToolTip.FontFace = Font.new(FONT_FAMILY.Family, Enum.FontWeight.Medium, Enum.FontStyle.Normal)
-		ToolTip.TextSize = FONT_SIZE
 		ToolTip.BackgroundColor3 = TOOLTIP_BACKGROUND_COLOR
 		ToolTip.BackgroundTransparency = SLOT_LOCKED_TRANSPARENCY
 		ToolTip.Visible = false
@@ -777,7 +821,6 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			SlotNumber.TextColor3 = TEXT_COLOR
 			SlotNumber.TextStrokeTransparency = TEXT_STROKE_TRANSPARENCY
 			SlotNumber.TextStrokeColor3 = TEXT_STROKE_COLOR
-			SlotNumber.TextSize = FONT_SIZE
 			SlotNumber.Text = tostring(slotNum)
 			SlotNumber.FontFace = Font.new(FONT_FAMILY.Family, Enum.FontWeight.Heavy, Enum.FontStyle.Normal)
 			SlotNumber.Visible = false
@@ -924,6 +967,23 @@ local function MakeSlot(parent: Instance, initIndex: number?): GuiObject
 			lastUpTime = now
 		end)
 	end
+
+	-- Text sized to the current slot size; rerun by applyIconMetrics whenever that changes
+	function slot:ApplyTextScale(): ()
+		local fontSize: number = ScaledPx(FONT_SIZE)
+		if SlotNumber then
+			SlotNumber.TextSize = fontSize
+		end
+		if ToolTip then
+			ToolTip.TextSize = fontSize
+			ToolTip.Size = UDim2.fromOffset(0, ScaledPx(TOOLTIP_HEIGHT))
+			ToolTip.Position = UDim2.new(0.5, 0, 0, -ScaledPx(-TOOLTIP_OFFSET))
+		end
+		if toolNameStroke then
+			toolNameStroke.Thickness = ScaledPx(baseToolNameStrokeThickness)
+		end
+	end
+	slot:ApplyTextScale()
 
 	-- All ready!
 	SlotFrame.Parent = parent
@@ -1678,7 +1738,7 @@ UIGridFrame = ScrollingFrame:WaitForChild("UIGridFrame") :: Frame
 UIGridFrame.Size = UDim2.new(1, -(ICON_BUFFER_PIXELS * 2), 1, 0)
 UIGridFrame.Position = UDim2.fromOffset(ICON_BUFFER_PIXELS, 0)
 
--- Cell size still tracks ICON_SIZE_PIXELS, which changes on ten-foot interfaces
+-- Cell size tracks ICON_SIZE_PIXELS, which follows the viewport (see applyIconMetrics)
 UIGridLayout = UIGridFrame:WaitForChild("UIGridLayout") :: UIGridLayout
 UIGridLayout.CellSize = UDim2.fromOffset(ICON_SIZE_PIXELS, ICON_SIZE_PIXELS)
 UIGridLayout.CellPadding = UDim2.fromOffset(ICON_BUFFER_PIXELS, ICON_BUFFER_PIXELS)
@@ -1851,6 +1911,57 @@ local function resizeGamepadHintsFrame(): ()
 			-5
 		)
 	end
+end
+
+-- Keep slot sizes in step with the viewport, so resizing the window, changing resolution or
+-- rotating a phone resizes the hotbar and inventory live. The hotbar slot count (IS_PHONE)
+-- stays as decided at boot.
+if not IsVR then
+	local function applyIconMetrics(): ()
+		local camera: Camera? = workspace.CurrentCamera
+		if not camera or camera.ViewportSize.X <= 1 or camera.ViewportSize.Y <= 1 then
+			return
+		end
+		local size: number, buffer: number = ComputeIconMetrics(camera.ViewportSize)
+		if size == ICON_SIZE_PIXELS and buffer == ICON_BUFFER_PIXELS then
+			return
+		end
+		ICON_SIZE_PIXELS, ICON_BUFFER_PIXELS = size, buffer
+
+		local cellSize: UDim2 = UDim2.fromOffset(size, size)
+		for _, slot in Slots do
+			slot.Frame.Size = cellSize
+			slot:ApplyTextScale()
+		end
+		BackpackButton.Size = cellSize
+		UIGridFrame.Size = UDim2.new(1, -(buffer * 2), 1, 0)
+		UIGridFrame.Position = UDim2.fromOffset(buffer, 0)
+		UIGridLayout.CellSize = cellSize
+		UIGridLayout.CellPadding = UDim2.fromOffset(buffer, buffer)
+
+		LayoutBackpackFrames()
+		UpdateScrollingFrameCanvasSize()
+		if gamepadHintsFrame.Visible then
+			resizeGamepadHintsFrame()
+		end
+	end
+
+	-- CurrentCamera can be replaced, so follow whichever camera is current
+	local viewportConnection: RBXScriptConnection? = nil
+	local function watchCurrentCamera(): ()
+		if viewportConnection then
+			viewportConnection:Disconnect()
+			viewportConnection = nil
+		end
+		local camera: Camera? = workspace.CurrentCamera
+		if camera then
+			viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyIconMetrics)
+		end
+		applyIconMetrics()
+	end
+
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCurrentCamera)
+	watchCurrentCamera()
 end
 
 -- Search bar chrome (frame, corner, border, box, clear button) is authored in Studio.
