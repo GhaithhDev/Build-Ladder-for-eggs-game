@@ -18,6 +18,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Manager = require(ServerScriptService.Server.Data.Manager)
+local FunnelAnalytics = require(ServerScriptService.Server.Analytics.FunnelAnalytics)
 
 --//Configs
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
@@ -38,6 +39,15 @@ local TrailsAndAurasService
 local tutorialSectionsTemplate = {}
 for _, sectionName in TutorialConfig.Sections do
 	tutorialSectionsTemplate[sectionName] = false
+end
+
+-- Onboarding funnel (Creator Hub > Analytics > Funnels): step 1 is reaching the
+-- tutorial, then each section is its index + 1. Roblox counts a step once per
+-- user, so re-logging after a rejoin (progress lives in memory) is harmless.
+local FUNNEL_START_STEP = "TutorialStarted"
+local funnelStepBySection = {}
+for index, sectionName in TutorialConfig.Sections do
+	funnelStepBySection[sectionName] = index + 1
 end
 
 local PlayersTutorialProgress = {}
@@ -168,6 +178,7 @@ function GiveTutorialData(player: Player)
 	if didCompleteTutorial then
 		return "Completed"
 	else
+		FunnelAnalytics.LogOnboardingStep(player, 1, FUNNEL_START_STEP)
 		local tutorialProgress = GetPlayerTutorialProgress(player)
 		RefreshActiveSection(player)
 		return tutorialProgress
@@ -188,6 +199,7 @@ function TutorialService.CompleteSection(player, sectionName)
         return
     end
     tutorialProgress[sectionName] = true
+    FunnelAnalytics.LogOnboardingStep(player, funnelStepBySection[sectionName], sectionName)
     if IsAllCompleted(tutorialProgress) then
         Manager.Set(player, "TutorialCompleted", true)
         ClearPlayerTutorialProgress(player)

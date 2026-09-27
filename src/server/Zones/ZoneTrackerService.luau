@@ -19,6 +19,7 @@ local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 
 --//Services
+local FunnelAnalytics = require(ServerScriptService.Server.Analytics.FunnelAnalytics)
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
 
@@ -50,6 +51,7 @@ local function ClaimCarriedEggIfAny(player: Player, rig: Model)
 	for _, egg in eggs do
 		local eggName = egg:GetAttribute("EggName") or egg.Name
 		local eggScale = egg:GetAttribute("EggScale") or 1
+		FunnelAnalytics.LogEggStolen(player, egg:GetAttribute("Area"))
 		egg:Destroy()
 
 		firstName = firstName or eggName
