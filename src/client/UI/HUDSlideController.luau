@@ -13,8 +13,8 @@
 	The hidden state is "disabled, everything back at its resting position", not
 	"disabled, everything parked off screen". Snapping the elements home as the
 	slide out finishes is what keeps this from fighting everyone else who owns a
-	HUD element's Position: EventsController retimes Night/Morning between its
-	two authored attributes whenever an event starts, TeleportController hides
+	HUD element's Position: ActiveIconsBar retimes Night/Morning between its
+	two authored attributes whenever an event or boost icon shows, TeleportController hides
 	its frame when an egg is picked up, WoodAnchorController keeps Stats.Wood
 	above the hotbar, and elements replicate at any time. All
 	of that lands normally while the HUD is away, and the next slide out reads

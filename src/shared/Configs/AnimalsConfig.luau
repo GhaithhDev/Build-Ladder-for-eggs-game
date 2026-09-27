@@ -74,23 +74,23 @@ AnimalsConfig.Pets = {
 
 	--SandLands
 	Camel = {
-		MoneyPerSecond = 150,
+		MoneyPerSecond = 200,
 		HatchesFrom = "Camel Egg",
 		Image = "rbxassetid://127213290198795",
 	},
 	Elephant = {
-		MoneyPerSecond = 200,
+		MoneyPerSecond = 300,
 		HatchesFrom = "Elephant Egg",
 		Image = "rbxassetid://91926676744621",
 	},
 
 	["Fragilo Camilo"] = {
-		MoneyPerSecond = 250,
+		MoneyPerSecond = 400,
 		HatchesFrom = "Fragilo Camilo Egg",
 		Image = "rbxassetid://128948529659427",
 	},
 	["Spider"] = {
-		MoneyPerSecond = 400,
+		MoneyPerSecond = 500,
 		HatchesFrom = "Spider Egg",
 		Image = "rbxassetid://111495451652785",
 	},
@@ -139,7 +139,7 @@ AnimalsConfig.Pets = {
 
 	--FrozenLands
 	Yeti = {
-		MoneyPerSecond = 20_000,
+		MoneyPerSecond = 35_000,
 		HatchesFrom = "Yeti Egg",
 		Image = "rbxassetid://75449331235760",
 	},
@@ -228,7 +228,7 @@ AnimalsConfig.Pets = {
 		Image = "rbxassetid://140390660535394",
 	},
 	["Kraken"] = {
-		MoneyPerSecond = 130_000,
+		MoneyPerSecond = 250_000,
 		HatchesFrom = "Kraken Egg",
 		Image = "rbxassetid://136255739772405",
 	},

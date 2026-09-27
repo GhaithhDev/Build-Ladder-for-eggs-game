@@ -40,15 +40,16 @@
 	seconds after it went up (ExpireTiles, on the scan loop); an expired tile
 	is unbuilt again, so standing next to it rebuilds it for Wood.
 
-	Otherwise a built ladder lives until the player escapes with eggs. The
-	walls are all on the Animals side of the border (ZoneController); when the
-	server claims
-	carried eggs on an Animals -> Bases crossing it fires Climb.ResetLadder,
-	which resets every tile to unbuilt (ToggleClimbPartController.ResetAll) and
-	drops any fly-in still in the air, so the next run starts from a bare wall.
-	Crossing empty-handed keeps the ladder. The reset is server-driven rather
-	than read off the client's carry state because the server destroys the
-	eggs on the crossing, often before the client's own zone poll notices it.
+	Otherwise a built ladder lives until the player escapes with eggs or breaks
+	a non-VIP tree. The walls are all on the Animals side of the border
+	(ZoneController); when the server claims carried eggs on an Animals -> Bases
+	crossing it fires Climb.ResetLadder, which resets every tile to unbuilt
+	(ToggleClimbPartController.ResetAll) and drops any fly-in still in the air,
+	so the next run starts from a bare wall. Crossing empty-handed keeps the
+	ladder. TreesService.OnTreeBroken fires the same remote on a non-VIP break.
+	The escape reset is server-driven rather than read off the client's carry
+	state because the server destroys the eggs on the crossing, often before
+	the client's own zone poll notices it.
 	The scan itself only runs while the player is in Animals: the first wall is
 	a few studs past the border and BuildRadius reaches 15 studs in Z, so
 	without that gate a player pacing the border could build the same tiles
@@ -270,8 +271,8 @@ local function CancelBuilds()
 	table.clear(activeBuilds)
 end
 
--- The player banked eggs in Bases (Climb.ResetLadder from ZoneTrackerService):
--- the whole ladder goes back to unbuilt, and every per-tile timer with it.
+-- The player banked eggs in Bases (Climb.ResetLadder from ZoneTrackerService)
+-- or broke a non-VIP tree (from TreesService): the whole ladder goes back to unbuilt, and every per-tile timer with it.
 -- Wood already spent on a tile stays spent (the server settled it), so
 -- serverWood / pending are left alone.
 local function ResetTiles()

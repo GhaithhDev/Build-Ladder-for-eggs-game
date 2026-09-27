@@ -39,7 +39,7 @@ local UIRef = require(script.Parent.UIRef)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
 
 
-local RARITIES = { "Common", "UnCommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Cosmic" }
+local RARITIES = { "Common", "UnCommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Cosmic", "Eternal" }
 
 local DISCOVERED_COLOR = Color3.new(1, 1, 1)
 local UNDISCOVERED_COLOR = Color3.new(0, 0, 0)

@@ -2,7 +2,7 @@ return {
 	Notifications = {
 		Notify = { Name = "Notify", Type = "Event" },
 		Confetti = { Name = "Conffeti", Type = "Event"},
-		SecretEggSpawned = { Name = "SecretEggSpawned", Type = "Event" }, -- Server to all clients (eggName, areaName)
+		SecretEggSpawned = { Name = "SecretEggSpawned", Type = "Event" }, -- Server to all clients (eggName, areaName) - Secret or Eternal egg
 	},
 
 	Monetization = {
@@ -233,7 +233,8 @@ return {
 		ForceStop = { Name = "ForceStopClimb", Type = "Event" },
 		-- Server to client (no args): the player just banked eggs in Bases, so
 		-- their built ladder goes back to unbuilt. Fired by ZoneTrackerService
-		-- only on a real claim - crossing empty-handed keeps the ladder.
+		-- only on a real claim - crossing empty-handed keeps the ladder - and by
+		-- TreesService when the player breaks a non-VIP tree.
 		ResetLadder = { Name = "ResetClimbLadder", Type = "Event" },
 	},
 

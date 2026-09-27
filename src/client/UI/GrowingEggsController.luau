@@ -32,6 +32,7 @@ local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 local UIRef = require(script.Parent.UIRef)
 
 local localPlayer = Players.LocalPlayer
@@ -57,7 +58,8 @@ local function FormatCountdown(secondsLeft: number): string
 	if secondsLeft <= 0 then
 		return "Ready!"
 	end
-	return `{math.ceil(secondsLeft)}s`
+	-- Ceiled first (FormatClock floors) so it ticks with the egg's billboard.
+	return TimeFormat.FormatClock(math.ceil(secondsLeft))
 end
 
 -- The server drives readiness through the Ready attribute on the egg model

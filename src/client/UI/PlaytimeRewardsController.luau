@@ -14,12 +14,14 @@ local Workspace = game:GetService("Workspace")
 --//Configs
 local PlaytimeRewardsConfig = require(ReplicatedStorage.Shared.Configs.PlaytimeRewardsConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local ZoneConfig = require(ReplicatedStorage.Shared.Configs.ZoneConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 local PlayerProgress = require(ReplicatedStorage.Shared.Modules.PlayerProgress)
 local UIRef = require(script.Parent.UIRef)
 local PlayerDataClient = require(script.Parent.Parent.Data.PlayerDataClient)
+local ZoneController = require(script.Parent.Parent.Zones.ZoneController)
 
 local ICON_IMAGE = "rbxassetid://106702715360422"
 local STARTED_AT_KEY = "PlaytimeSessionStartedAt"
@@ -52,8 +54,13 @@ local minutesToIndex: { [number]: number } = {}
 
 local noticeShown = false
 
+local popupController
 local lastStatus
 local notifiedReady: { [number]: boolean } = {}
+-- Set when a tier becomes ready, cleared once the frame opens (by us or the
+-- player) or nothing is claimable any more. Kept pending rather than dropped
+-- while the tutorial runs or another panel is up, so it opens once it can.
+local autoOpenPending = false
 local claiming = false
 
 -- The concrete egg / pet the server has already decided each area tier will
@@ -160,6 +167,7 @@ local function applyStatus()
 			styleCard(card, true, false, "CLAIM")
 			if not notifiedReady[tierIndex] and notificationController then
 				notifiedReady[tierIndex] = true
+				autoOpenPending = true
 				local progress = PlayerProgress.Read(PlayerDataClient.AwaitFolder())
 				local _, label =
 					PlaytimeRewardsConfig.GetDisplay(PlaytimeRewardsConfig.Resolve(rewardForTier(tierIndex), progress))
@@ -185,6 +193,35 @@ local function applyStatus()
 	end
 
 	setNotice(anyReady)
+	if not anyReady then
+		autoOpenPending = false
+	end
+end
+
+-- Same gates as the daily rewards auto-open: never during the tutorial, and
+-- never over another open panel. Also only in the Bases area, so it never
+-- blurs the screen mid-climb or mid-steal.
+local function tryAutoOpen()
+	if not autoOpenPending or not popupController then
+		return
+	end
+	if frame.Visible then
+		autoOpenPending = false
+		return
+	end
+	if PlayerDataClient.Get("TutorialCompleted") ~= true then
+		return
+	end
+	if ZoneController.GetZone() ~= ZoneConfig.Zones.Bases then
+		return
+	end
+	for otherFrame in popupController.restingPositions do
+		if otherFrame.Visible then
+			return
+		end
+	end
+	autoOpenPending = false
+	popupController.Open(frame)
 end
 
 local function refreshStatus()
@@ -324,6 +361,7 @@ local function startTickLoop()
 			task.wait(TICK_INTERVAL)
 			if lastStatus then
 				applyStatus()
+				tryAutoOpen()
 			end
 		end
 	end)
@@ -331,6 +369,7 @@ end
 
 function PlaytimeRewardsController.Start(Controllers)
 	notificationController = Controllers and Controllers.NotificationController
+	popupController = Controllers and Controllers.PopupController
 
 	frame = UIRef.Await({ "Main", "Frames", "PlaytimeRewards" })
 	frame.Visible = false

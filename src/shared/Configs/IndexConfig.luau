@@ -7,8 +7,8 @@ local IndexConfig = {}
 
 -- Cash/Speed granted once per animal, claimable after it's been discovered.
 -- Derived from the animal's MoneyPerSecond so a new animal needs no entry
--- here: Chicken (10/s) pays 1,500 cash / 100 speed, Kraken (130,000/s) pays
--- 19.5M / 1.3M. Cash is 2.5 min of that animal's base income - a nice bump,
+-- here: Chicken (10/s) pays 1,500 cash / 100 speed, Kraken (250,000/s) pays
+-- 37.5M / 2.5M. Cash is 2.5 min of that animal's base income - a nice bump,
 -- not a skip (at 1,000 GreenFields alone paid more than its first 40 min of
 -- upgrades cost).
 IndexConfig.CASH_PER_MPS = 150

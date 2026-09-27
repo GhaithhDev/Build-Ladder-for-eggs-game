@@ -215,12 +215,12 @@ EggsConfig.Eggs = {
 		Image = "rbxassetid://117793640958086"
 	},
 	["MantaRay Egg"] = {
-		Rarity = "Cosmic",
+		Rarity = "Secret",
 		GrowTime = 480,
 		Image = "rbxassetid://73655970046724"
 	},
 	["Kraken Egg"] = {
-		Rarity = "Secret",
+		Rarity = "Eternal",
 		GrowTime = 600,
 		Image = "rbxassetid://111600213105624"
 	},
@@ -247,12 +247,12 @@ EggsConfig.Eggs = {
 		Image = "rbxassetid://80558211072293"
 	},
 	["Triceratops Egg"] = {
-		Rarity = "Cosmic",
+		Rarity = "Secret",
 		GrowTime = 720,
 		Image = "rbxassetid://88578813898597"
 	},
 	["T-Rex Egg"] = {
-		Rarity = "Secret",
+		Rarity = "Eternal",
 		GrowTime = 900,
 		Image = "rbxassetid://75108051831313"
 	},
@@ -260,7 +260,9 @@ EggsConfig.Eggs = {
 
 -- Spawn weights per area (relative - see GetRandomEgg). Listed common -> rarest;
 -- a rarer egg always hatches a pet that earns more (AnimalsConfig), and from
--- WildWoods on the last one is the area's Secret at 0.05.
+-- WildWoods on the last one is the area's Secret at 0.05. Eternal eggs sit in
+-- their area's pool at Chance 0 - they never roll, EternalEggService places
+-- them - so the AnimalIndex still lists them under their biome.
 EggsConfig.EggsPerArea = {
 	GreenFields = {
 		{ Name = "Chicken Egg", Chance = 1 },
@@ -321,8 +323,8 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Trippi Troppie Egg", Chance = 0.8 },
 		{ Name = "Bananita Dolphinita Egg", Chance = 0.6 },
 		{ Name = "Tralalero Tralala Egg", Chance = 0.4 },
-		{ Name = "MantaRay Egg", Chance = 0.3 },
-		{ Name = "Kraken Egg", Chance = 0.05 },
+		{ Name = "MantaRay Egg", Chance = 0.05 },
+		{ Name = "Kraken Egg", Chance = 0 },
 	},
 
 	AncientLands = {
@@ -330,8 +332,8 @@ EggsConfig.EggsPerArea = {
 		{ Name = "Nuclearo Dinossauro Egg", Chance = 0.8 },
 		{ Name = "Pterodactyl Egg", Chance = 0.6 },
 		{ Name = "Stegosaurus Egg", Chance = 0.4 },
-		{ Name = "Triceratops Egg", Chance = 0.3 },
-		{ Name = "T-Rex Egg", Chance = 0.05 },
+		{ Name = "Triceratops Egg", Chance = 0.05 },
+		{ Name = "T-Rex Egg", Chance = 0 },
 	},
 }
 
@@ -380,8 +382,12 @@ EggsConfig.EGG_BLOCKING_PROP_MIN_HEIGHT = 1.5
 -- How many nests get destroyed / spawned per frame during a full nest reset.
 EggsConfig.NEST_RESET_BATCH_SIZE = 1
 
--- Highlight put on Secret-rarity map eggs so they can be spotted from far away
-EggsConfig.SECRET_HIGHLIGHT_COLOR = Color3.new(0, 0, 0)
+-- Highlight put on map eggs of these rarities so they can be spotted from far
+-- away - also the colour of the rarity word in the spawn chat message.
+EggsConfig.RARITY_HIGHLIGHT_COLORS = {
+	Secret = Color3.new(0, 0, 0),
+	Eternal = Color3.fromRGB(255, 105, 180),
+}
 EggsConfig.SECRET_HIGHLIGHT_FILL_TRANSPARENCY = 0.5
 EggsConfig.SECRET_HIGHLIGHT_OUTLINE_TRANSPARENCY = 0
 
@@ -431,7 +437,14 @@ function EggsConfig.GetRarestEggs(area: string, count: number): { string }
 	if not pool then
 		return {}
 	end
-	local sorted = table.clone(pool)
+	-- Zero-chance entries (Eternal eggs) can't roll, so no odds boost or card
+	-- should ever point at them.
+	local sorted = {}
+	for _, entry in pool do
+		if entry.Chance > 0 then
+			table.insert(sorted, entry)
+		end
+	end
 	table.sort(sorted, function(a, b)
 		return a.Chance < b.Chance
 	end)
@@ -480,6 +493,26 @@ function EggsConfig.GetRandomEgg(area: string, luckMultiplier: number?, rareOdds
 	local chosenScale = EggsConfig.RollGlobalScalePercent(luckMultiplier)
 	--print(`Chosen scale {chosenScale}`)
 	return fallback.Name, chosenScale
+end
+
+-- Eternal eggs never roll in a nest - one is placed at the start of every Nth
+-- morning, N = this / NestResetConfig.RESET_INTERVAL (see EternalEggService).
+EggsConfig.ETERNAL_RARITY = "Eternal"
+EggsConfig.SECONDS_BETWEEN_ETERNAL_SPAWNS = 15 * 60
+
+-- Every Eternal egg with the area whose EggsPerArea pool lists it - where
+-- EternalEggService puts it.
+function EggsConfig.GetEternalEggs(): { { Name: string, Area: string } }
+	local eternalEggs = {}
+	for area, pool in EggsConfig.EggsPerArea do
+		for _, entry in pool do
+			local egg = EggsConfig.Eggs[entry.Name]
+			if egg and egg.Rarity == EggsConfig.ETERNAL_RARITY then
+				table.insert(eternalEggs, { Name = entry.Name, Area = area })
+			end
+		end
+	end
+	return eternalEggs
 end
 
 function EggsConfig.GetEggRarity(eggName: string): string | nil

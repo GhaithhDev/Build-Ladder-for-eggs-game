@@ -39,6 +39,7 @@ local TutorialConfig = require(ReplicatedStorage.Shared.Configs.TutorialConfig)
 
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
+local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 
 --//Controllers
 local DailyRewardsController = require(script.Parent.DailyRewardsController)
@@ -542,7 +543,7 @@ local function Update()
 		if secondsLeft <= 0 then
 			tutorialText.Text = "Egg is ready!"
 		else
-			tutorialText.Text = `{TutorialConfig.Text.WaitEgg} {secondsLeft}s`
+			tutorialText.Text = `{TutorialConfig.Text.WaitEgg} {TimeFormat.FormatClock(secondsLeft)}`
 		end
 	end
 end

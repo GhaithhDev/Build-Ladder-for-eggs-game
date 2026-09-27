@@ -86,11 +86,12 @@ end
 
 -- AlwaysOnTop so the egg reads through terrain and props from across the map.
 -- Only for eggs lying on the ground - CarryEggsService strips it on pickup.
-local function AddSecretHighlight(eggModel: Model)
+-- Named SecretHighlight for every rarity - CarryEggsService strips it by that name.
+local function AddRarityHighlight(eggModel: Model, color: Color3)
     local highlight = Instance.new("Highlight")
     highlight.Name = "SecretHighlight"
-    highlight.FillColor = EggsConfig.SECRET_HIGHLIGHT_COLOR
-    highlight.OutlineColor = EggsConfig.SECRET_HIGHLIGHT_COLOR
+    highlight.FillColor = color
+    highlight.OutlineColor = color
     highlight.FillTransparency = EggsConfig.SECRET_HIGHLIGHT_FILL_TRANSPARENCY
     highlight.OutlineTransparency = EggsConfig.SECRET_HIGHLIGHT_OUTLINE_TRANSPARENCY
     highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
@@ -155,8 +156,9 @@ function SpawnsEggsService.SpawnEgg(eggName: string, eggScale: number, spawnPosi
         SpawnNest(eggModel)
     end
 
-    if EggsConfig.Eggs[eggName].Rarity == "Secret" then
-        AddSecretHighlight(eggModel)
+    local highlightColor = EggsConfig.RARITY_HIGHLIGHT_COLORS[EggsConfig.Eggs[eggName].Rarity]
+    if highlightColor then
+        AddRarityHighlight(eggModel, highlightColor)
     end
     AddCarryPrompt(eggModel)
 

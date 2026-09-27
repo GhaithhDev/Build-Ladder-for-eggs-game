@@ -266,6 +266,12 @@ local function OnTreeBroken(player: Player, levelName: any)
 	swingBank[player] = banked - required
 	-- The tree really was chopped, whatever happens to the wood below.
 	TutorialService.CompleteSection(player, "ChopTrees")
+	-- Breaking a regular tree uses up the built ladder, like escaping with eggs
+	-- does; the VIP tree (a pass-gated level) leaves it standing. Ahead of the
+	-- wood-capacity return below, so a break with full wood still counts.
+	if not level.PassCategory then
+		Net:RemoteEvent(RemoteConfig.Climb.ResetLadder.Name):FireClient(player)
+	end
 
 	local wood = DataManager.Get(player, "Wood")
 	if wood == nil then

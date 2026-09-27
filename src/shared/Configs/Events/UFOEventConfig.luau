@@ -18,49 +18,13 @@ UFOEventConfig.TotalSequenceDuration = UFOEventConfig.CharacterMovingUpDuration
 	+ UFOEventConfig.ApplyingRewardDuration
 	+ UFOEventConfig.CharacterMovingDownDuration
 
--- Humanoid.WalkSpeed -> Speed stat granted per abduction. GetSpeedReward
--- linearly interpolates between consecutive breakpoints and clamps outside
--- the table's range. Keyed on WalkSpeedConfig's per-area breakpoints: one
--- abduction is ~1% of the Speed the NEXT area needs, so a whole event is a
--- solid boost at any stage without skipping one.
-UFOEventConfig.SpeedStatPerWalkSpeed = {
-	[50] = 400,
-	[74] = 4_000,
-	[108] = 50_000,
-	[146] = 400_000,
-	[185] = 1_500_000,
-	[218] = 10_000_000,
-	[252] = 100_000_000,
-}
+-- Seconds of the player's base Speed/s (TreadmillService.GetBaseSpeedPerSecond:
+-- treadmill level, Speed Pass, trail/aura - no timed boosts) granted per
+-- abduction, so the reward scales with progress like packs and daily rewards.
+UFOEventConfig.RewardSeconds = 60
 
-local sortedBreakpoints = {}
-for walkSpeed, reward in UFOEventConfig.SpeedStatPerWalkSpeed do
-	table.insert(sortedBreakpoints, { WalkSpeed = walkSpeed, Reward = reward })
-end
-table.sort(sortedBreakpoints, function(a, b)
-	return a.WalkSpeed < b.WalkSpeed
-end)
-
-function UFOEventConfig.GetSpeedReward(walkSpeed: number): number
-	local first = sortedBreakpoints[1]
-	if walkSpeed <= first.WalkSpeed then
-		return first.Reward
-	end
-
-	local last = sortedBreakpoints[#sortedBreakpoints]
-	if walkSpeed >= last.WalkSpeed then
-		return last.Reward
-	end
-
-	for i = 1, #sortedBreakpoints - 1 do
-		local lower, upper = sortedBreakpoints[i], sortedBreakpoints[i + 1]
-		if walkSpeed <= upper.WalkSpeed then
-			local progress = (walkSpeed - lower.WalkSpeed) / (upper.WalkSpeed - lower.WalkSpeed)
-			return math.floor(lower.Reward + (upper.Reward - lower.Reward) * progress)
-		end
-	end
-
-	return last.Reward
+function UFOEventConfig.GetSpeedReward(speedPerSecond: number): number
+	return math.max(1, math.floor(speedPerSecond * UFOEventConfig.RewardSeconds))
 end
 
 return UFOEventConfig

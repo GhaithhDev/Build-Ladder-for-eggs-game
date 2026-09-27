@@ -8,7 +8,9 @@
 	in sync with the fall, every wild nest is cleared and respawned once
 	sealed, and (via GetGrowthTimeScale, polled by GrowingEggsService's growth
 	loop) every growing egg on the server grows NIGHT_GROWTH_MULTIPLIER times
-	faster for the whole window.
+	faster for the whole window. Every Nth scheduled night also places an
+	Eternal egg (EternalEggService), and all of a night's spawn announcements
+	go out together as the barrier finishes falling.
 
 	The seal is two separate Parts, deliberately: sealCollider is invisible
 	and toggled instantly (CanCollide flipped, no tween) before anyone gets
@@ -43,6 +45,7 @@ local ReplicatedTween = require(ReplicatedStorage.Shared.Modules.ReplicatedTween
 --//Services
 local AreaEggsService = require(ServerScriptService.Server.Eggs.AreaEggsService)
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
+local EternalEggService = require(ServerScriptService.Server.Eggs.EternalEggService)
 local TeleportPrep = require(ServerScriptService.Server.World.TeleportPrep)
 local ZoneTrackerService = require(ServerScriptService.Server.Zones.ZoneTrackerService)
 
@@ -50,6 +53,9 @@ local NestResetService = {}
 
 local resetState: Configuration
 local nightGrowthEndsAt = 0
+-- Set for a night's whole run, teleport grace included, so a second one
+-- (admin Instant Night) can't start on top of it.
+local nightRunning = false
 
 -- Built once in Start, but read by RunNightEvent, which the scheduled loop and
 -- the admin panel's Instant Night command both call.
@@ -153,18 +159,19 @@ end
 -- second one on top of a running one (two overlapping barrier tweens would
 -- fight over the same Part and leave the border in whichever state finished
 -- last). Returns false if an event was already in progress.
-function NestResetService.RunNightEvent(): boolean
-	if nightGrowthEndsAt > Workspace:GetServerTimeNow() then
+--
+-- scheduled is only true from the loop below - only those nights count
+-- towards the next Eternal egg (EternalEggService). eternalEggName, when set,
+-- is placed by the nest reset. Every spawn announcement (Secrets, Eternal)
+-- goes out as the barrier finishes falling, the moment EventEndsAt and the
+-- EternalTimer sign count down to.
+function NestResetService.RunNightEvent(scheduled: boolean?, eternalEggName: string?): boolean
+	if nightRunning then
 		return false
 	end
+	nightRunning = true
 
 	local originalClockTime = Lighting.ClockTime
-	local eventEndsAt = Workspace:GetServerTimeNow()
-		+ NestResetConfig.BARRIER_RISE_TIME
-		+ NestResetConfig.BARRIER_HOLD_TIME
-		+ NestResetConfig.BARRIER_FALL_TIME
-	resetState:SetAttribute("EventEndsAt", eventEndsAt)
-	nightGrowthEndsAt = eventEndsAt
 
 	-- Seal first, teleport second: closing this instantly (a direct
 	-- CanCollide flip, not a tween) before anyone gets pulled back means
@@ -173,18 +180,46 @@ function NestResetService.RunNightEvent(): boolean
 	sealCollider.CanCollide = true
 	PullPlayersBack(sealCollider, sealCollider.Position.Y)
 
+	-- Stamped after the teleport grace, when the rise actually starts, so the
+	-- countdowns to it (HUD, EternalTimer) match when the night really ends.
+	local eventEndsAt = Workspace:GetServerTimeNow()
+		+ NestResetConfig.BARRIER_RISE_TIME
+		+ NestResetConfig.BARRIER_HOLD_TIME
+		+ NestResetConfig.BARRIER_FALL_TIME
+	resetState:SetAttribute("EventEndsAt", eventEndsAt)
+	nightGrowthEndsAt = eventEndsAt
+	if scheduled then
+		EternalEggService.SetScheduledNightEndsAt(eventEndsAt, false)
+	end
+
 	barrier.CFrame = barrierHiddenCFrame -- defensive: guarantees the rise always starts from hidden
 	TweenService:Create(Lighting, TweenInfo.new(NestResetConfig.BARRIER_RISE_TIME), { ClockTime = 0 }):Play()
 	ReplicatedTween.Tween(barrier, TweenInfo.new(NestResetConfig.BARRIER_RISE_TIME), { CFrame = activeBarrierCFrame })
 
 	task.wait(NestResetConfig.BARRIER_RISE_TIME)
 	print("starting to reset the nests at ")
-	AreaEggsService.ResetAllNests()
+	AreaEggsService.ResetAllNests(eternalEggName)
 	print("done resetting the nests at ")
 	task.wait()
 	AreaEggsService.ClearDroppedEggs()
 
-	task.wait(NestResetConfig.BARRIER_HOLD_TIME)
+	-- The hold runs to an absolute deadline, not a flat wait after the reset:
+	-- the reset spreads its spawns over many frames and eats into the hold, so
+	-- chaining the two made every night overrun the EventEndsAt everyone
+	-- counts down to. A reset slower than the whole hold still delays the
+	-- fall - then EventEndsAt is re-stamped so the countdowns stay honest.
+	local fallAt = eventEndsAt - NestResetConfig.BARRIER_FALL_TIME
+	local untilFall = fallAt - Workspace:GetServerTimeNow()
+	if untilFall > 0 then
+		task.wait(untilFall)
+	else
+		eventEndsAt = Workspace:GetServerTimeNow() + NestResetConfig.BARRIER_FALL_TIME
+		resetState:SetAttribute("EventEndsAt", eventEndsAt)
+		nightGrowthEndsAt = eventEndsAt
+	end
+	if scheduled then
+		EternalEggService.SetScheduledNightEndsAt(eventEndsAt, true)
+	end
 
 	sealCollider.CanCollide = false
 	TweenService:Create(Lighting, TweenInfo.new(NestResetConfig.BARRIER_FALL_TIME), { ClockTime = originalClockTime }):Play()
@@ -195,9 +230,14 @@ function NestResetService.RunNightEvent(): boolean
 	Notify.All("info", "All Eggs have been Reset!")
 
 	task.wait(NestResetConfig.BARRIER_FALL_TIME)
+	AreaEggsService.FlushSpawnAnnouncements()
+	if scheduled then
+		EternalEggService.ScheduledNightFinished()
+	end
 	resetState:SetAttribute("BarrierFalling", false)
 	resetState:SetAttribute("EventEndsAt", 0)
 	nightGrowthEndsAt = 0
+	nightRunning = false
 	return true
 end
 
@@ -229,8 +269,10 @@ function NestResetService.Start()
 		while true do
 			local nextResetAt = Workspace:GetServerTimeNow() + NestResetConfig.RESET_INTERVAL
 			resetState:SetAttribute("NextResetAt", nextResetAt)
+			EternalEggService.SetNextNightAt(nextResetAt)
 			WaitForNightWithWarnings(nextResetAt)
-			NestResetService.RunNightEvent()
+			local eternalEggName = if EternalEggService.IsEternalNight() then EternalEggService.PickEternalEgg() else nil
+			NestResetService.RunNightEvent(true, eternalEggName)
 		end
 	end)
 end

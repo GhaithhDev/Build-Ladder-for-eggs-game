@@ -8,6 +8,7 @@ local EggsConfig = require(ReplicatedStorage.Shared.Configs.EggsConfig)
 local GrowingEggsConfig = require(ReplicatedStorage.Shared.Configs.GrowingEggsConfig)
 local ModelUtils = require(ReplicatedStorage.Shared.Packages.ModelUtils)
 local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
+local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 
 local GrowingEggGuiTemplate = ReplicatedStorage.Shared.Assets.BillBoards.EggGui
 
@@ -24,7 +25,7 @@ local function FormatCountdown(secondsLeft: number): string
 	if secondsLeft <= 0 then
 		return "Ready!"
 	end
-	return `{secondsLeft}s`
+	return TimeFormat.FormatClock(secondsLeft)
 end
 
 local function RenderCountdown(eggModel: Model, billboard: BillboardGui, now: number)

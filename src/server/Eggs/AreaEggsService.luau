@@ -78,6 +78,11 @@ local areaFloors: { [string]: BasePart } = {}
 -- clone/replication cost is spread instead of landing in one frame.
 local spawnedSinceYield = 0
 
+-- Spawn announcements (SecretEggSpawned) waiting for FlushSpawnAnnouncements -
+-- held back so a night reset's Secrets and Eternal all announce together at
+-- the start of the morning rather than mid-night behind the barrier.
+local pendingAnnouncements: { { eggName: string, area: string } } = {}
+
 -- Every BasePart under workspace.Map.Areas[<floor name>] that pokes more than
 -- EGG_BLOCKING_PROP_MIN_HEIGHT above the floor top, as a world-space AABB.
 -- A manual box test rather than a spatial query because many decorations
@@ -181,7 +186,7 @@ local function SpawnEggsInArea(floor: BasePart)
             -- Only fresh rolls announce - RestockNest re-spawns an egg that was
             -- already announced when it first landed in the nest.
             if EggsConfig.Eggs[eggName].Rarity == "Secret" then
-                Net:RemoteEvent(RemoteConfig.Notifications.SecretEggSpawned.Name):FireAllClients(eggName, floor.Name)
+                table.insert(pendingAnnouncements, { eggName = eggName, area = floor.Name })
             end
 
             spawnedSinceYield += 1
@@ -348,11 +353,70 @@ function AreaEggsService.RestockNest(area: string, nestSlotIndex: number?, eggNa
     slot.eggModel = eggModel
 end
 
+-- Swaps whatever egg sits in a random occupied nest of `area` for eggName,
+-- nest and all - the new egg gets a nest sized for itself. Returns false if
+-- the area has no occupied nest.
+local function PlaceInRandomNest(area: string, eggName: string, eggScale: number): boolean
+    local candidates = {}
+    for slotIndex, slot in AreaEggsService.EggsInNests[area] or {} do
+        if slot.eggModel and slot.eggModel.Parent then
+            table.insert(candidates, slotIndex)
+        end
+    end
+    if #candidates == 0 then
+        warn(`AreaEggsService: no occupied nest in {area} to put {eggName} in`)
+        return false
+    end
+
+    local slotIndex = candidates[math.random(#candidates)]
+    local slot = AreaEggsService.EggsInNests[area][slotIndex]
+    local eggModel = SpawnsEggsService.SpawnEgg(eggName, eggScale, slot.position, true, area, EggsConfig.BABY_SCALE_FRACTION)
+    if not eggModel then
+        return false
+    end
+
+    slot.nestModel:Destroy() -- takes the egg it held with it
+    slot.nestModel = eggModel.Parent :: Model
+    slot.eggModel = eggModel
+    eggModel:SetAttribute("NestSlotIndex", slotIndex)
+    return true
+end
+
 -- Clears every nest on the map (destroying whatever egg each one currently
--- holds, if any) and repopulates all of them fresh - the "as if the server
--- just started" reset NestResetService runs on its periodic night event.
-function AreaEggsService.ResetAllNests()
+-- holds, if any - an unstolen Eternal included) and repopulates all of them
+-- fresh - the "as if the server just started" reset NestResetService runs on
+-- its periodic night event.
+--
+-- eternalEggName (an Eternal night) places that Eternal into a random nest of
+-- its area and queues its announcement. Announcements go out on
+-- FlushSpawnAnnouncements, which NestResetService calls when morning starts.
+function AreaEggsService.ResetAllNests(eternalEggName: string?)
     SpawnEggsInAllAreas()
+
+    if eternalEggName then
+        local area
+        for _, eternal in EggsConfig.GetEternalEggs() do
+            if eternal.Name == eternalEggName then
+                area = eternal.Area
+                break
+            end
+        end
+        if not area then
+            warn(`AreaEggsService: {eternalEggName} isn't an Eternal egg in any EggsPerArea pool`)
+        elseif PlaceInRandomNest(area, eternalEggName, EggsConfig.RollGlobalScalePercent()) then
+            table.insert(pendingAnnouncements, { eggName = eternalEggName, area = area })
+        end
+    end
+end
+
+-- Sends every queued spawn announcement to all players.
+function AreaEggsService.FlushSpawnAnnouncements()
+    local announcements = pendingAnnouncements
+    pendingAnnouncements = {}
+    local remote = Net:RemoteEvent(RemoteConfig.Notifications.SecretEggSpawned.Name)
+    for _, announcement in announcements do
+        remote:FireAllClients(announcement.eggName, announcement.area)
+    end
 end
 
 -- Destroys every egg currently lying dropped in the wild (voluntarily dropped
@@ -369,6 +433,7 @@ function AreaEggsService.Start(Services)
     SpawnsEggsService = Services.SpawnsEggsService
     AreaEndAtFolder = workspace.Functional.AreaEndAt
     SpawnEggsInAllAreas()
+    AreaEggsService.FlushSpawnAnnouncements()
 end
 
 return AreaEggsService
