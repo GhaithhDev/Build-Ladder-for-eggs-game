@@ -199,6 +199,7 @@ local function SetupPlayer(player: Player)
 		humanoid.StateChanged:Connect(function(_, newState)
 			if newState == Enum.HumanoidStateType.Jumping and lockedPlayers[player] then
 				TreadmillService.ReleaseLock(player)
+				TutorialService.OnJumpedOffTreadmill(player)
 			end
 		end)
 	end

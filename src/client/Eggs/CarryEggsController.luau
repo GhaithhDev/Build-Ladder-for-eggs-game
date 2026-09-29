@@ -41,7 +41,10 @@ local function CountCarriedEggs(character: Model): number
 	return count
 end
 
+local carrying = false
+
 local function SetCarrying(isCarrying: boolean)
+	carrying = isCarrying
 	dropButton.Visible = isCarrying
 	DangerCornersController.ToggleDangerCorners(isCarrying)
 	TeleportController.SetCarrying(isCarrying)
@@ -78,6 +81,11 @@ local function ListenToCharacter(character: Model)
 	characterTrove:Connect(localPlayer.CharacterRemoving, function()
 		SetCarrying(false)
 	end)
+end
+
+-- Whether the local character is carrying at least one egg right now.
+function CarryEggsController.IsCarrying(): boolean
+	return carrying
 end
 
 function CarryEggsController.Start()

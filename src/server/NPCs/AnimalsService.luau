@@ -50,6 +50,7 @@ local MonetizationService = require(ServerScriptService.Server.Monetization.Mone
 -- Safe to require outright: MoneyBoostService takes AnimalsService through its
 -- Start(Services) injection rather than requiring it back, so this stays one-way.
 local MoneyBoostService = require(ServerScriptService.Server.Currency.MoneyBoostService)
+local FriendBoostService = require(ServerScriptService.Server.Currency.FriendBoostService) -- same one-way injection as MoneyBoostService
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 
@@ -339,6 +340,7 @@ function AnimalsService.GetAnimalMoneyPerSecond(player: Player, animalName: stri
 	end
 
 	perSecond *= MoneyBoostService.GetMultiplierForPlayer(player)
+	perSecond *= FriendBoostService.GetMultiplierForPlayer(player)
 
 	return perSecond
 end

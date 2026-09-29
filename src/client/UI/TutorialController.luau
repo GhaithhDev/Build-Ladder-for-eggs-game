@@ -32,6 +32,7 @@ local tutorialBeam = ReplicatedStorage.Shared.Assets.Tutorial.TutorialBeam
 
 --//Configs
 local AxesConfig = require(ReplicatedStorage.Shared.Configs.AxesConfig)
+local FavoritePromptConfig = require(ReplicatedStorage.Shared.Configs.FavoritePromptConfig)
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
 local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
 local TrailsConfig = require(ReplicatedStorage.Shared.Configs.TrailsConfig)
@@ -43,6 +44,7 @@ local TimeFormat = require(ReplicatedStorage.Shared.Packages.TimeFormat)
 
 --//Controllers
 local DailyRewardsController = require(script.Parent.DailyRewardsController)
+local FavoritePromptController = require(script.Parent.FavoritePromptController)
 local GrowingEggGuiController = require(script.Parent.Parent.Eggs.GrowingEggGuiController)
 local HideHUDController = require(script.Parent.HideHUDController)
 local ObjectiveIndicatorController = require(script.Parent.ObjectiveIndicatorController)
@@ -549,6 +551,7 @@ local function Update()
 end
 
 local function OnSectionCompleted()
+	local previous = activeTutorial
 	activeTutorial = nil
 	for _, sectionName in sectionsOrder do
 		if not tutorialInfo[sectionName] then
@@ -570,6 +573,10 @@ local function OnSectionCompleted()
 		if renderConnection then
 			renderConnection:Disconnect()
 			renderConnection = nil
+		end
+		-- The last step was just finished (not a join with it already done).
+		if previous then
+			FavoritePromptController.Request("TutorialComplete", FavoritePromptConfig.TutorialCompleteDelay)
 		end
 	end
 end

@@ -173,6 +173,17 @@ local function OnRequestTeleport(player: Player, destination: unknown)
 	end
 
 	lastTeleportAt[player] = now
+	PlayerTeleportService.TeleportToCFrame(player, markerCFrame)
+end
+
+-- Moves the player's character onto the floor under `markerCFrame`, facing its
+-- yaw. Also used by the tutorial, which skips the HUD button's cooldown and egg
+-- checks. Returns false if there's no live character to move.
+function PlayerTeleportService.TeleportToCFrame(player: Player, markerCFrame: CFrame): boolean
+	local rig, humanoid, rootPart = GetRig(player)
+	if not (rig and humanoid and rootPart) then
+		return false
+	end
 
 	-- Releases a treadmill lock and tells the client to let go of any ladder.
 	-- The returned grace is deliberately not waited on: 150ms added to every
@@ -183,6 +194,7 @@ local function OnRequestTeleport(player: Player, destination: unknown)
 	rootPart.AssemblyLinearVelocity = Vector3.zero
 	rootPart.AssemblyAngularVelocity = Vector3.zero
 	rig:PivotTo(LandingCFrame(markerCFrame, rig, humanoid, rootPart))
+	return true
 end
 
 function PlayerTeleportService.Start()

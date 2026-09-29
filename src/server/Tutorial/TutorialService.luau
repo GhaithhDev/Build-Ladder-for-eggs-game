@@ -17,6 +17,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
 local Manager = require(ServerScriptService.Server.Data.Manager)
 local FunnelAnalytics = require(ServerScriptService.Server.Analytics.FunnelAnalytics)
 
@@ -32,6 +33,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 local AxesService
 local CurrencyService
 local DailyRewardsService
+local PlayerTeleportService
 local TrailsAndAurasService
 
 -- One false per section in TutorialConfig.Sections, so the server and the client's
@@ -52,6 +54,7 @@ end
 
 local PlayersTutorialProgress = {}
 local PlayersActiveSection = {} -- userId -> the section whose activation hook last ran
+local PendingAxeShopTeleport = {} -- userId -> true from BuyAxe starting until their first jump off the treadmill
 local TutorialService = {}
 
 local function GetPlayerTutorialProgress(player: Player)
@@ -68,6 +71,7 @@ end
 local function ClearPlayerTutorialProgress(player: Player)
     PlayersTutorialProgress[player.UserId] = nil
     PlayersActiveSection[player.UserId] = nil
+    PendingAxeShopTeleport[player.UserId] = nil
 end
 
 local function IsAllCompleted(tutorialProgress)
@@ -100,6 +104,16 @@ local function GrantCash(player: Player, cost: number?, purpose: string)
 	Notify.Send(player, "success", `Here's ${NumberFormat.Format(cost)} for {purpose}!`)
 end
 
+local function TeleportToAxeShop(player: Player)
+	local functional = Workspace:FindFirstChild("Functional")
+	local marker = functional and functional:FindFirstChild(TutorialConfig.AxeShopTeleportMarker)
+	if not (marker and marker:IsA("BasePart")) then
+		warn(`TutorialService: no Workspace.Functional.{TutorialConfig.AxeShopTeleportMarker} part - BuyAxe teleport skipped`)
+		return
+	end
+	PlayerTeleportService.TeleportToCFrame(player, marker.CFrame)
+end
+
 -- Runs once when the section becomes the player's active one. A hook may complete
 -- its own section when there is nothing to do, which moves activation on again.
 local sectionActivated: { [string]: (Player) -> () } = {
@@ -118,6 +132,9 @@ local sectionActivated: { [string]: (Player) -> () } = {
 			return
 		end
 		GrantCash(player, cost, "a new axe")
+		-- BuyAxe starts inside TreadmillService's lock, so the teleport waits for
+		-- them to jump off (OnJumpedOffTreadmill).
+		PendingAxeShopTeleport[player.UserId] = true
 	end,
 	UpgradeCapacity = function(player)
 		local capacity = Manager.Get(player, "WoodCapacity")
@@ -169,6 +186,18 @@ function TutorialService.GetActiveSection(player: Player): string?
 	return PlayersActiveSection[player.UserId]
 end
 
+-- Called by TreadmillService when a jump releases the player from their treadmill.
+-- The first jump off during BuyAxe drops them at the Axe Shop. Only jumping counts,
+-- not other releases like a HUD teleport, so a player heading somewhere else on
+-- purpose isn't redirected.
+function TutorialService.OnJumpedOffTreadmill(player: Player)
+	if not PendingAxeShopTeleport[player.UserId] or PlayersActiveSection[player.UserId] ~= "BuyAxe" then
+		return
+	end
+	PendingAxeShopTeleport[player.UserId] = nil
+	TeleportToAxeShop(player)
+end
+
 function GiveTutorialData(player: Player)
 	Manager.YieldUntilLoadedOrReleased(player)
 	if not player or player.Parent ~= Players then
@@ -216,6 +245,7 @@ function TutorialService.Start(Services)
 	AxesService = Services.AxesService
 	CurrencyService = Services.CurrencyService
 	DailyRewardsService = Services.DailyRewardsService
+	PlayerTeleportService = Services.PlayerTeleportService
 	TrailsAndAurasService = Services.TrailsAndAurasService
 
 	Net:Handle(RemoteConfig.Tutorial.GetTutorialData.Name, GiveTutorialData)

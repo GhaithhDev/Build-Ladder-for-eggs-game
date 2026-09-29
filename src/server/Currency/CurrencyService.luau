@@ -40,9 +40,16 @@ local NumberFormat = require(ReplicatedStorage.Shared.Packages.NumberFormat)
 --//Services
 local AnimalsService = require(ServerScriptService.Server.NPCs.AnimalsService)
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local FriendBoostService = require(ServerScriptService.Server.Currency.FriendBoostService)
 local MoneyBoostService = require(ServerScriptService.Server.Currency.MoneyBoostService)
 
 local CurrencyService = {}
+
+-- The boosts in GetAnimalMoneyPerSecond that depend on the moment rather than on
+-- the player's progress: the timed x2 and the friends currently in the server.
+local function TransientMultiplier(player: Player): number
+	return MoneyBoostService.GetMultiplierForPlayer(player) * FriendBoostService.GetMultiplierForPlayer(player)
+end
 
 local function SyncCash(player: Player, cash: BigNumber.BigNumber)
 	player:SetAttribute("CashMantissa", cash.mantissa)
@@ -130,17 +137,17 @@ function CurrencyService.GetIncomePerSecond(player: Player): number
 	return perSecond
 end
 
--- The same figure with MoneyBoostService's temporary x2 divided back out - the
--- one progress-scaled rewards and packs are sized from (PlayerProgress, via
--- RewardsService.GetProgress).
+-- The same figure with the transient boosts (MoneyBoostService's temporary x2 and
+-- FriendBoostService) divided back out - the one progress-scaled rewards and packs
+-- are sized from (PlayerProgress, via RewardsService.GetProgress).
 --
--- Without this, a five-minute boost would silently double every daily reward,
--- playtime tier and pack offer for as long as it ran, and a player could time
+-- Without this, a five-minute boost or a lobby full of friends would silently
+-- inflate every daily reward, playtime tier and pack offer, and a player could time
 -- their claims around it. It's the same call TreadmillService.GetBaseSpeedPerSecond
--- already makes for Speed. Dividing is exact here: the boost is a single scalar
+-- already makes for Speed. Dividing is exact here: each boost is a single scalar
 -- factor applied to every animal alike in GetAnimalMoneyPerSecond.
 function CurrencyService.GetBaseIncomePerSecond(player: Player): number
-	return CurrencyService.GetIncomePerSecond(player) / MoneyBoostService.GetMultiplierForPlayer(player)
+	return CurrencyService.GetIncomePerSecond(player) / TransientMultiplier(player)
 end
 
 local function Tick()
@@ -151,7 +158,7 @@ local function Tick()
 		-- column back to 0/s instead of leaving the last rate on screen. Dividing
 		-- the figure already in hand is exactly what GetBaseIncomePerSecond does,
 		-- and saves a second walk over BaseAnimals per player per second.
-		SyncIncomePerSecond(player, perSecond / MoneyBoostService.GetMultiplierForPlayer(player))
+		SyncIncomePerSecond(player, perSecond / TransientMultiplier(player))
 
 		if perSecond <= 0 then
 			continue

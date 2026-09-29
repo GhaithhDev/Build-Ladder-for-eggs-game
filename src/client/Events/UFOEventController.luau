@@ -115,6 +115,13 @@ function UFOEventController.UpdateEvent(_secondsLeft: number) end
 -- has its target and the server's reward doesn't depend on the event.
 function UFOEventController.StopEvent() end
 
+-- Whether this client is mid-abduction (lifted, held or being lowered). The Speed
+-- reward lands while this is true, which is how SpeedCollect tells it apart from
+-- other Speed gains.
+function UFOEventController.IsAbducting(): boolean
+	return currentSession ~= nil
+end
+
 function UFOEventController.Start()
 	Net:Connect(RemoteConfig.Events.AbductionStarted.Name, function(targetPosition: Vector3)
 		local character = LocalPlayer.Character

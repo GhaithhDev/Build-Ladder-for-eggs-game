@@ -55,6 +55,11 @@ TutorialConfig.IndicatorLabel = {
 }
 
 
+-- BuyAxe starts the moment the player locks onto the treadmill (that completes the
+-- Treadmill step). When they jump off it, TutorialService drops them at
+-- Workspace.Functional[AxeShopTeleportMarker], so they don't have to walk to the shop.
+TutorialConfig.AxeShopTeleportMarker = "AxesShopTp"
+
 TutorialConfig.TargetRefreshInterval = 0.25 -- seconds between nearest-tree / nearest-egg re-picks
 TutorialConfig.ReopenDelay = 1.5 -- seconds before a frame the tutorial opened itself (DailyRewards) is reopened after being closed early
 
