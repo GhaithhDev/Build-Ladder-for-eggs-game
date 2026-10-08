@@ -19,7 +19,8 @@ WalkSpeedConfig.WALKSPEED_FROM_SPEED = {
 	[185] = 40_000_000, -- LavaLands
 	[218] = 150_000_000, -- OceanDepths
 	[252] = 1_000_000_000, -- AncientLands
-	[300] = 10_000_000_000, -- top speed
+	[300] = 10_000_000_000,
+	[400] = 20_000_000_000, -- top speed
 }
 
 local sortedBreakpoints = {}

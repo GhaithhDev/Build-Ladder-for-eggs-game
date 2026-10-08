@@ -264,6 +264,70 @@ AnimalsConfig.Pets = {
 		HatchesFrom = "T-Rex Egg",
 		Image = "rbxassetid://71112767985698",
 	},
+
+	--CosmicLands
+	["Meteor Axolotl"] = {
+		MoneyPerSecond = 90_000,
+		HatchesFrom = "Meteor Axolotl Egg",
+		Image = "rbxassetid://140041638644777",
+	},
+	["Nebula Owl"] = {
+		MoneyPerSecond = 100_000,
+		HatchesFrom = "Nebula Owl Egg",
+		Image = "rbxassetid://128461489432493",
+	},
+	["Moon Rabbit"] = {
+		MoneyPerSecond = 125_000,
+		HatchesFrom = "Moon Rabbit Egg",
+		Image = "rbxassetid://115368308299747",
+	},
+	["Comet Fox"] = {
+		MoneyPerSecond = 140_000,
+		HatchesFrom = "Comet Fox Egg",
+		Image = "rbxassetid://118400337805841",
+	},
+	["Star Whale"] = {
+		MoneyPerSecond = 200_000,
+		HatchesFrom = "Star Whale Egg",
+		Image = "rbxassetid://83086868901510",
+	},
+	["Saturn Turtle"] = {
+		MoneyPerSecond = 500_000,
+		HatchesFrom = "Saturn Turtle Egg",
+		Image = "rbxassetid://84930764486411",
+	},
+
+	--CherryBlossom
+	["Spring Hedgehog"] = {
+		MoneyPerSecond = 100_000,
+		HatchesFrom = "Spring Hedgehog Egg",
+		Image = "rbxassetid://123148493207758",
+	},
+	["Cherry Crane"] = {
+		MoneyPerSecond = 120_000,
+		HatchesFrom = "Cherry Crane Egg",
+		Image = "rbxassetid://101916969110476",
+	},
+	["Petal Moth"] = {
+		MoneyPerSecond = 150_000,
+		HatchesFrom = "Petal Moth Egg",
+		Image = "rbxassetid://73430533822014",
+	},
+	["Sakura Red Panda"] = {
+		MoneyPerSecond = 180_000,
+		HatchesFrom = "Sakura Red Panda Egg",
+		Image = "rbxassetid://120648945350756",
+	},
+	["Blossom Deer"] = {
+		MoneyPerSecond = 250_000,
+		HatchesFrom = "Blossom Deer Egg",
+		Image = "rbxassetid://83337106169312",
+	},
+	["Sakura Kitsune"] = {
+		MoneyPerSecond = 500_000,
+		HatchesFrom = "Sakura Kitsune Egg",
+		Image = "rbxassetid://113080701977815",
+	},
 }
 
 -- Reverse lookup built once: which pet a given egg name hatches into.

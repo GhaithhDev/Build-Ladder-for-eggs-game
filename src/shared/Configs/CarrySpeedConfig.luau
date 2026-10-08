@@ -33,6 +33,8 @@ CarrySpeedConfig.MODIFIER_PER_AREA = {
 	-- its breakpoint instead of spilling into the next, far steeper segment.
 	OceanDepths = 0.358,
 	AncientLands = 0.31,
+	CosmicLands = 0.25,
+	CherryBlossom = 0.2,
 }
 
 CarrySpeedConfig.DEFAULT_MODIFIER = 1

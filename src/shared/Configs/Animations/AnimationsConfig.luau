@@ -104,6 +104,28 @@ return {
 	["T-RexSleep"] = "rbxassetid://135628195496590",
 	["T-RexWakeup"] = "rbxassetid://136460691300675",
 
+	--CosmicLands
+	["Meteor AxolotlWalk"] = "rbxassetid://105826353177391",
+	["Nebula OwlWalk"] = "rbxassetid://92826904895954",
+	["Moon RabbitWalk"] = "rbxassetid://79258459180577",
+	["Comet FoxWalk"] = "rbxassetid://122223350262119",
+	["Star WhaleWalk"] = "rbxassetid://133875270055988",
+	["Saturn TurtleWalk"] = "rbxassetid://110604300790574",
+	["Saturn TurtleRun"] = "rbxassetid://132603017307602",
+	["Saturn TurtleSleep"] = "rbxassetid://90953337773463",
+	["Saturn TurtleWakeup"] = "rbxassetid://119331562559857",
+
+	--CherryBlossom
+	["Spring HedgehogWalk"] = "rbxassetid://102067113524727",
+	["Cherry CraneWalk"] = "rbxassetid://109819584211787",
+	["Petal MothWalk"] = "rbxassetid://127245429340295",
+	["Sakura Red PandaWalk"] = "rbxassetid://132064047967990",
+	["Blossom DeerWalk"] = "rbxassetid://109272496873667",
+	["Sakura KitsuneWalk"] = "rbxassetid://108227585147635",
+	["Sakura KitsuneRun"] = "rbxassetid://106312645678566",
+	["Sakura KitsuneSleep"] = "rbxassetid://106283564024998",
+	["Sakura KitsuneWakeup"] = "rbxassetid://87938811306171",
+	
 	--Other animations
 	PlayerTreadmillRun = "rbxassetid://913376220",
 	Carry = "rbxassetid://140504368597624",

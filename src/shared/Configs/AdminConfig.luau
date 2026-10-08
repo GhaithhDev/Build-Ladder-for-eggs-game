@@ -2,7 +2,7 @@ local AdminConfig = {}
 
 -- While false every player can fire the AdminAction remote. Set to true and
 -- put real UserIds in Whitelist before the place goes public.
-AdminConfig.WHITELIST_ACTIVE = true
+AdminConfig.WHITELIST_ACTIVE = false
 AdminConfig.Whitelist = {
 	10454577227, -- Put your id here
 	2384494328

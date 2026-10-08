@@ -37,7 +37,9 @@ IndexConfig.BiomeButtonToArea = {
 	FrozenLands = "FrozenLands",
 	LavaLands = "LavaLands",
 	OceanDepths = "OceanDepths",
-	AncientLands = "AncientLands"
+	AncientLands = "AncientLands",
+	CosmicLands = "CosmicLands",
+	CherryBlossom = "CherryBlossom",
 }
 
 -- Dedup'd animal list for a biome, derived from its egg pool - the single
