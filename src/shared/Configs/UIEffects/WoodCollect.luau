@@ -1,6 +1,6 @@
 -- "+1 [wood]" collect effect (see client UIEffects/WoodCollect). When a tree grants
 -- Wood, one small frame per Wood point bursts out around the tree on screen, hops
--- up, then flies along a curve into HUD.Stats.Wood, which pops and shakes as each
+-- up, then flies along a curve into HUD.Wood, which pops and shakes as each
 -- one lands while the counter ticks up. Sounds are SoundService.SFX child names;
 -- "" or a missing child is skipped, so these are safe placeholders until real SFX
 -- exist. Every number is a tunable placeholder, not final polish.
@@ -16,7 +16,7 @@ return {
 	HopHeight = 50,
 	HopTime = 0.35,
 
-	-- Flight: a quadratic bezier from where the hop ended to the Stats.Wood frame,
+	-- Flight: a quadratic bezier from where the hop ended to the Wood frame,
 	-- with the control point pushed sideways by up to CurveBend px (at the reference height) so paths fan out.
 	FlyTime = 0.55,
 	FlyTimeVariance = 0.15, -- +/- seconds, per frame, so they don't all land at once
@@ -30,7 +30,7 @@ return {
 	TrailLifetime = 0.3,
 	TrailScale = 0.8, -- ghost size relative to the frame's icon
 
-	-- Landing feedback on HUD.Stats.Wood.
+	-- Landing feedback on HUD.Wood.
 	PopScale = 1.25, -- the frame jumps to this scale then eases back to 1
 	PopTime = 0.25,
 	ShakePixels = 4, -- max px (at the reference height) the frame jitters from its resting position

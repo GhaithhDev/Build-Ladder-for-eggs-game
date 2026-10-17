@@ -1,7 +1,7 @@
 --[[
 	FreezeGuardsController
 
-	The HUD.LeftIcons.LeftIconsFrame.FreezeGuards icon: click -> ask the server
+	The HUD.Monetization.FreezeGuards button: click -> ask the server
 	to prompt the FreezeGuards dev product (FreezeGuardsService). Nothing on
 	the icon changes after a purchase - the freeze itself is world-visible
 	and the countdown is the "Guards Frozen" row in ActiveBoosts - so unlike

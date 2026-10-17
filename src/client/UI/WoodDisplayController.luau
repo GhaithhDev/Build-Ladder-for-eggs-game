@@ -1,10 +1,7 @@
 --[[
 	WoodDisplayController
 
-	Writes "wood / capacity" into HUD.Stats.Wood. The stat is drawn as two
-	stacked TextLabels - TextBackground (the dark back layer) and its Amount
-	child (the light front layer) - so both get the exact same string, or the
-	layers drift apart.
+	Writes "wood / capacity" into HUD.Wood.Amount.
 
 	The wood shown is PlayerData.Wood minus the "+1" frames still flying in
 	(UIEffects/WoodCollect), so a grant ticks up one per landing instead of
@@ -21,19 +18,15 @@ local WoodCollect = require(script.Parent.Parent.UIEffects.WoodCollect)
 
 local WoodDisplayController = {}
 
-local backgroundLabel: TextLabel
 local amountLabel: TextLabel
 
 local function Refresh(woodValue: NumberValue, capacityValue: NumberValue)
 	local shown = math.max(math.floor(woodValue.Value) - WoodCollect.InFlight(), 0)
-	local text = `{shown} / {math.floor(capacityValue.Value)}`
-	backgroundLabel.Text = text
-	amountLabel.Text = text
+	amountLabel.Text = `{shown} / {math.floor(capacityValue.Value)}`
 end
 
 function WoodDisplayController.Start()
-	backgroundLabel = UIRef.Await({ "HUD", "Stats", "Wood", "TextBackground" }) :: TextLabel
-	amountLabel = UIRef.Await({ "HUD", "Stats", "Wood", "TextBackground", "Amount" }) :: TextLabel
+	amountLabel = UIRef.Await({ "HUD", "Wood", "Amount" }) :: TextLabel
 
 	local woodValue = PlayerDataClient.Await("Wood") :: NumberValue
 	local capacityValue = PlayerDataClient.Await("WoodCapacity") :: NumberValue

@@ -1,7 +1,7 @@
 --[[
 	SpeedDisplayController
 
-	Writes "<speed> Speed" into HUD.SpeedBackground.SpeedAmount. The speed shown is
+	Writes the Speed stat into HUD.Stats.Speed.Amount. The speed shown is
 	PlayerData.Speed minus what's still flying in (UIEffects/SpeedCollect), so a UFO
 	or treadmill gain ticks up as its frames land instead of jumping. It refreshes
 	off SpeedCollect.Changed rather than the raw NumberValue because SpeedCollect
@@ -25,11 +25,11 @@ local amountLabel: TextLabel
 
 local function Refresh(speedValue: NumberValue)
 	local shown = math.max(speedValue.Value - SpeedCollect.InFlightValue(), 0)
-	amountLabel.Text = `{NumberFormat.Format(shown)} Speed`
+	amountLabel.Text = NumberFormat.Format(shown)
 end
 
 function SpeedDisplayController.Start()
-	amountLabel = UIRef.Await({ "HUD", "SpeedBackground", "SpeedAmount" }) :: TextLabel
+	amountLabel = UIRef.Await({ "HUD", "Stats", "Speed", "Amount" }) :: TextLabel
 
 	local speedValue = PlayerDataClient.Await("Speed") :: NumberValue
 

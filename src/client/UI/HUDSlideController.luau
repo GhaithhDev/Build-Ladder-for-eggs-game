@@ -15,7 +15,7 @@
 	slide out finishes is what keeps this from fighting everyone else who owns a
 	HUD element's Position: ActiveIconsBar retimes Night/Morning between its
 	two authored attributes whenever an event or boost icon shows, TeleportController hides
-	its frame when an egg is picked up, WoodAnchorController keeps Stats.Wood
+	its frame when an egg is picked up, WoodAnchorController keeps Wood
 	above the hotbar, and elements replicate at any time. All
 	of that lands normally while the HUD is away, and the next slide out reads
 	each element's live Position as its resting spot - so what comes back is
@@ -89,7 +89,7 @@ local generation = 0
 
 -- Taken from the element's rendered size rather than its authored Size, which is
 -- what makes it right for the ones under a UIAspectRatioConstraint
--- (SpeedBackground, Night/Morning), for ActiveBoosts, whose height is entirely
+-- (Stats, Night/Morning), for ActiveBoosts, whose height is entirely
 -- AutomaticSize, and for anything sized in offsets.
 --
 -- Only meaningful while the HUD is enabled and laid out, so the last good
@@ -328,7 +328,7 @@ local function apply(nextShown: boolean)
 end
 
 -- For an owner whose element's resting spot moves at runtime (WoodAnchorController
--- keeps Stats.Wood above the hotbar). At rest the element is theirs, so the write
+-- keeps Wood above the hotbar). At rest the element is theirs, so the write
 -- lands directly. Mid-transition the Position is ours and settle() would undo a
 -- direct write, so the new spot replaces the held endpoints instead, and a slide in
 -- already under way is retargeted to land on it.

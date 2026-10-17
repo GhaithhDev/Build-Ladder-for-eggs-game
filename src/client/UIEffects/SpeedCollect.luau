@@ -3,7 +3,7 @@
 	SpeedCollect
 
 	The "+X [speed]" collect effect: a Shared.Packages.CollectEffect aimed at
-	HUD.SpeedBackground. When PlayerData.Speed goes up while the player is being
+	HUD.Stats.Speed. When PlayerData.Speed goes up while the player is being
 	abducted by a UFO (UFOEventController.IsAbducting) or running on the treadmill
 	(PlayerData.OnTreadmill), the gain bursts out of its source - the character for
 	the UFO, the top of the treadmill model for the treadmill - and flies into the
@@ -81,17 +81,17 @@ function SpeedCollect.InFlightValue(): number
 end
 
 function SpeedCollect.Start()
-	local speedFrame = UIRef.Await({ "HUD", "SpeedBackground" }) :: ImageLabel
-	local speedAmount = speedFrame:WaitForChild("SpeedAmount") :: TextLabel
+	local speedFrame = UIRef.Await({ "HUD", "Stats", "Speed" }) :: ImageLabel
+	local speedAmount = speedFrame:WaitForChild("Amount") :: TextLabel
 
 	local config = table.clone(SpeedCollectConfig.Effect) :: any
 	config.Name = GUI_NAME
 	config.DisplayOrder = GUI_DISPLAY_ORDER
 	config.LandSoundMinInterval = SpeedCollectConfig.Sounds.LandMinInterval
 
-	-- SpeedBackground is the speed icon itself, so it's both where the frames fly
-	-- and the image they copy. Only the amount shakes: the background belongs to
-	-- HUDSlideController, which reads its Position to know where to slide it back to.
+	-- Stats.Speed is the speed icon itself, so it's both where the frames fly and
+	-- the image they copy. Only the amount shakes, so nothing fights the Stats
+	-- column's layout or HUDSlideController's slide.
 	effect = CollectEffect.new({
 		Target = speedFrame,
 		Icon = speedFrame,

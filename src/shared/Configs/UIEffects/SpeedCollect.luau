@@ -1,6 +1,6 @@
 -- "+X [speed]" collect effect (see client UIEffects/SpeedCollect). When a UFO
 -- abduction or the treadmill grants Speed, frames burst out around the source and
--- fly into HUD.SpeedBackground, which pops and shakes as each one lands while the
+-- fly into HUD.Stats.Speed, which pops and shakes as each one lands while the
 -- counter ticks up. The grant is split evenly between a source's frames, and each
 -- frame shows its share. Other Speed gains play no effect.
 return {

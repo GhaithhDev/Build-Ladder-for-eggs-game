@@ -1,4 +1,4 @@
--- WoodAnchorController: keeps HUD.Stats.Wood centered just above the Satchel hotbar
+-- WoodAnchorController: keeps HUD.Wood centered just above the Satchel hotbar
 -- (or above the inventory panel while it is open), following it through every
 -- resize of the window or the slots.
 return {

@@ -35,7 +35,7 @@ function UIRef.PlayerGui(): Instance
 end
 
 -- Resolves a path under PlayerGui, yielding until every segment exists:
--- UIRef.Await({ "HUD", "Stats", "Wood" }).
+-- UIRef.Await({ "HUD", "Wood", "Amount" }).
 function UIRef.Await(path: { string }): Instance
 	return InstanceUtils.AwaitPath(UIRef.PlayerGui(), path, "UIRef")
 end

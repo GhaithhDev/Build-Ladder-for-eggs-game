@@ -16,10 +16,10 @@
 	                                      clones go under the ScrollingFrame
 	    AxeImage.Image, Title, Damage, Rate, Rarity (+ a rarity UIGradient)
 	    Equip, EquippedLabel, PurchaseButtons.Cash, PurchaseButtons.Robux
-	The buttons share one authored component: a GreenBackground/GreenInner pair
-	and a RedBackground/RedInner pair (gradient + stroke), and a "text" label.
-	Green/red is picked by enabling one pair and disabling the other - used for
-	can-afford vs can't-afford on the Cash button.
+	The buttons are the raised button component (label in Main.TextLabel). Equip
+	and Cash carry both looks - ReadyColor/NotReadyColor on Main plus a matching
+	ReadyShade/NotReadyShade - and Cash flips between them for can-afford vs
+	can't-afford.
 
 	Name, price, damage, cooldown, rarity and image all come from AxesConfig, so
 	a card can't disagree with what the server charges or grants. The Rarity
@@ -65,30 +65,35 @@ end
 
 local AxesController = {}
 
--- The authored button component's two colour states, by the names of the
--- UIGradient/UIStroke pairs inside it.
-local BUTTON_STATES = {
-	Green = { Background = "GreenBackground", Inner = "GreenInner" },
-	Red = { Background = "RedBackground", Inner = "RedInner" },
-}
-
-local function setButtonState(button: GuiButton, stateName: "Green" | "Red")
-	for name, state in BUTTON_STATES do
-		local enabled = name == stateName
-		local background = button:FindFirstChild(state.Background)
-		if background and background:IsA("UIGradient") then
-			background.Enabled = enabled
-		end
-		local inner = button:FindFirstChild(state.Inner)
-		if inner and inner:IsA("UIStroke") then
-			inner.Enabled = enabled
-		end
+-- The raised button carries both looks - a ReadyColor / NotReadyColor gradient
+-- on Main and a matching shade under it - and exactly one of each is on. Green
+-- (can afford) is its Ready look, red its NotReady one.
+local function setButtonReady(button: GuiButton, ready: boolean)
+	local main = button:FindFirstChild("Main")
+	local readyColor = main and main:FindFirstChild("ReadyColor")
+	local notReadyColor = main and main:FindFirstChild("NotReadyColor")
+	local readyShade = button:FindFirstChild("ReadyShade")
+	local notReadyShade = button:FindFirstChild("NotReadyShade")
+	if readyColor and readyColor:IsA("UIGradient") and notReadyColor and notReadyColor:IsA("UIGradient") then
+		readyColor.Enabled = ready
+		notReadyColor.Enabled = not ready
+	end
+	if readyShade and readyShade:IsA("GuiObject") and notReadyShade and notReadyShade:IsA("GuiObject") then
+		readyShade.Visible = ready
+		notReadyShade.Visible = not ready
 	end
 end
 
+-- The raised buttons keep their label in Main as "TextLabel".
+local function buttonLabel(button: GuiButton): TextLabel?
+	local main = button:FindFirstChild("Main")
+	local label = main and main:FindFirstChild("TextLabel")
+	return if label and label:IsA("TextLabel") then label else nil
+end
+
 local function setButtonText(button: GuiButton, text: string)
-	local label = button:FindFirstChild("text")
-	if label and label:IsA("TextLabel") then
+	local label = buttonLabel(button)
+	if label then
 		label.Text = text
 	end
 end
@@ -122,7 +127,7 @@ local function canAfford(cashCost: number): boolean
 end
 
 local function tryShowLivePrice(button: TextButton, productId: number)
-	local label = button:FindFirstChildOfClass("TextLabel")
+	local label = buttonLabel(button)
 	if not label then
 		return
 	end
@@ -160,7 +165,7 @@ function AxesController.Start()
 
 		if cashButton then
 			cashButton.Visible = not owned
-			setButtonState(cashButton, if canAfford(item.CashCost) then "Green" else "Red")
+			setButtonReady(cashButton, canAfford(item.CashCost))
 		end
 		if robuxButton then
 			robuxButton.Visible = not owned

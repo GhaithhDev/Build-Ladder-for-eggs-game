@@ -13,16 +13,15 @@
 	The frame is hand-authored in Studio. What this reads from it, per panel:
 	  Title, ImageLabel                  untouched
 	  Capacity                           the current capacity
-	  PurchaseButtons."+1Cash"           the authored Green/Red button component
+	  PurchaseButtons."+1Cash"           the raised two-look (Ready/NotReady) button
 	  PurchaseButtons."+10Cash"          (UpgradeStorage only)
-	  PurchaseButtons.Robux              the authored Orange variant
-	Three things about this frame specifically: the button names contain "+", so
-	they're only reachable by FindFirstChild; PurchaseButtons is a Folder here,
-	not a Frame as in AxesFrame; and each button holds *two* TextLabels - "text"
-	is the price this drives, "Amount" is the static +1/+10 badge it never
-	touches. The Robux buttons' price sits in "TextLabel" instead, next to the R$
-	icon, and they use OrangeBackground/OrangeInner rather than Green/Red - so
-	the colour states below are for the Cash buttons only.
+	  PurchaseButtons.Robux              the raised Robux button (single look)
+	Two things about this frame specifically: the button names contain "+", so
+	they're only reachable by FindFirstChild; and PurchaseButtons is a Folder
+	here, not a Frame as in AxesFrame. Every button's price is Main.TextLabel;
+	the static +1/+10 badge ("Amount") sits in its FreePos and is never touched.
+	The Robux buttons have one look only, so the colour states below are for
+	the Cash buttons.
 
 	Opening/closing is PopupController's: the frame carries a CloseButton
 	ObjectValue (Header.X) so it's registered at Init, and it opens by proximity
@@ -54,30 +53,35 @@ local LocalPlayer = Players.LocalPlayer
 
 local UpgradesShopController = {}
 
--- The authored Cash button component's two colour states, by the names of the
--- UIGradient/UIStroke pairs inside it. Same component AxesController drives.
-local BUTTON_STATES = {
-	Green = { Background = "GreenBackground", Inner = "GreenInner" },
-	Red = { Background = "RedBackground", Inner = "RedInner" },
-}
-
-local function setButtonState(button: GuiButton, stateName: "Green" | "Red")
-	for name, state in BUTTON_STATES do
-		local enabled = name == stateName
-		local background = button:FindFirstChild(state.Background)
-		if background and background:IsA("UIGradient") then
-			background.Enabled = enabled
-		end
-		local inner = button:FindFirstChild(state.Inner)
-		if inner and inner:IsA("UIStroke") then
-			inner.Enabled = enabled
-		end
+-- The raised button carries both looks - a ReadyColor / NotReadyColor gradient
+-- on Main and a matching shade under it - and exactly one of each is on. Green
+-- (can afford) is its Ready look, red its NotReady one.
+local function setButtonReady(button: GuiButton, ready: boolean)
+	local main = button:FindFirstChild("Main")
+	local readyColor = main and main:FindFirstChild("ReadyColor")
+	local notReadyColor = main and main:FindFirstChild("NotReadyColor")
+	local readyShade = button:FindFirstChild("ReadyShade")
+	local notReadyShade = button:FindFirstChild("NotReadyShade")
+	if readyColor and readyColor:IsA("UIGradient") and notReadyColor and notReadyColor:IsA("UIGradient") then
+		readyColor.Enabled = ready
+		notReadyColor.Enabled = not ready
+	end
+	if readyShade and readyShade:IsA("GuiObject") and notReadyShade and notReadyShade:IsA("GuiObject") then
+		readyShade.Visible = ready
+		notReadyShade.Visible = not ready
 	end
 end
 
+-- The raised buttons keep their label in Main as "TextLabel".
+local function buttonLabel(button: GuiButton): TextLabel?
+	local main = button:FindFirstChild("Main")
+	local label = main and main:FindFirstChild("TextLabel")
+	return if label and label:IsA("TextLabel") then label else nil
+end
+
 local function setButtonText(button: GuiButton, text: string)
-	local label = button:FindFirstChild("text")
-	if label and label:IsA("TextLabel") then
+	local label = buttonLabel(button)
+	if label then
 		label.Text = text
 	end
 end
@@ -93,9 +97,7 @@ local function canAfford(cashCost: number): boolean
 	return BigNumber.IsGreaterOrEqual(cash, BigNumber.New(cashCost))
 end
 
--- Takes the label rather than the button: these buttons hold two TextLabels, so
--- FindFirstChildOfClass would be a coin toss - same reasoning as
--- ShopController's copy.
+-- Takes the label rather than the button, same as ShopController's copy.
 local function tryShowLivePrice(label: TextLabel?, productId: number)
 	if not label then
 		return
@@ -202,8 +204,7 @@ function UpgradesShopController.Start()
 		local robuxButton = purchaseButtons:FindFirstChild("Robux")
 		if robuxButton and robuxButton:IsA("GuiButton") then
 			if panel.ProductId and panel.ProductId ~= 0 then
-				local priceLabel = robuxButton:FindFirstChild("TextLabel")
-				tryShowLivePrice(priceLabel :: TextLabel?, panel.ProductId)
+				tryShowLivePrice(buttonLabel(robuxButton), panel.ProductId)
 			end
 			robuxButton.Activated:Connect(function()
 				Net:RemoteEvent(panel.RobuxRemote):FireServer()
@@ -221,14 +222,14 @@ function UpgradesShopController.Start()
 				local cost, granted = panel.CostFor(capacity, count)
 				if granted <= 0 then
 					-- Nothing left to buy. The frame has no authored MAX state,
-					-- so the price label carries it and the red pair marks it
-					-- as unbuyable.
+					-- so the price label carries it and the NotReady look marks
+					-- it as unbuyable.
 					setButtonText(button, "MAX")
-					setButtonState(button, "Red")
+					setButtonReady(button, false)
 					button.Active = false
 				else
 					setButtonText(button, `${NumberFormat.Format(cost)}`)
-					setButtonState(button, if canAfford(cost) then "Green" else "Red")
+					setButtonReady(button, canAfford(cost))
 					button.Active = true
 				end
 			end

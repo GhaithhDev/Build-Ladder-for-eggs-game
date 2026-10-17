@@ -21,14 +21,14 @@ return {
 	MarginScale = 0.05,
 
 	-- Keyed by the top-level HUD child's name. Children of a Folder (which has no
-	-- Position of its own) inherit its entry, so "Stats" moves Stats.Wood.
+	-- Position of its own) inherit its entry.
 	-- One of Left/Right/Up/Down, or a corner: UpLeft/UpRight/DownLeft/DownRight.
 	Directions = {
 		LeftIcons = "Left",
-		RightIcons = "Right",
 		Teleport = "Up",
 		Monetization = "UpRight",
 		Stats = "DownLeft",
+		Wood = "Down",
 	},
 
 	-- Outside [Low, High] on an axis counts as "near that edge" for a derived

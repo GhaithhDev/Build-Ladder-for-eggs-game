@@ -1,7 +1,7 @@
 --[[
 	AutoSwingController
 
-	The Auto Swing toggle (HUD.LeftIcons.LeftIconsFrame.AutoSwing, hand-built in
+	The Auto Swing toggle (HUD.AutoSwing, the raised ON/OFF button built in
 	Studio). With it on, AxeController keeps swinging at whatever tree is in
 	reach instead of waiting for clicks - see its SetAutoSwing, which is the only
 	thing this controller drives in the gameplay layer.
@@ -41,22 +41,24 @@ local OFF_TEXT = "Auto Swing : OFF"
 --//Cache
 local enabled = false
 local ready = false -- PlayerData.AutoSwing has landed at least once
-local label: TextLabel? = nil
-local onGradient: UIGradient? = nil
-local offGradient: UIGradient? = nil
+local button: GuiButton? = nil
 
 local AutoSwingController = {}
 
--- The icon is authored with both gradients present and exactly one Enabled, so
--- state is a gradient swap rather than a colour write. No-ops until the icon has
+-- The raised button carries both looks - a ReadyColor / NotReadyColor gradient
+-- on Main and a matching shade under it - and exactly one of each is on: green
+-- ON is its Ready look, red OFF its NotReady one. No-ops until the button has
 -- replicated; the OnReady below repaints it once it has.
 local function ApplyVisuals()
-	if not (label and onGradient and offGradient) then
+	if not button then
 		return
 	end
-	onGradient.Enabled = enabled
-	offGradient.Enabled = not enabled
-	label.Text = if enabled then ON_TEXT else OFF_TEXT
+	local main = (button :: any).Main
+	main.ReadyColor.Enabled = enabled
+	main.NotReadyColor.Enabled = not enabled
+	button.ReadyShade.Visible = enabled
+	button.NotReadyShade.Visible = not enabled
+	main.TextLabel.Text = if enabled then ON_TEXT else OFF_TEXT
 end
 
 -- Flip-or-set, so the icon and the keybind share one path.
@@ -87,14 +89,15 @@ function AutoSwingController.Start()
 		AutoSwingController.Toggle()
 	end)
 
-	UIRef.OnReady({ "HUD", "LeftIcons", "LeftIconsFrame", "AutoSwing" }, function(frame)
-		local button = frame:WaitForChild("Button") :: GuiButton
-		label = frame:WaitForChild("On/Off") :: TextLabel
-		onGradient = frame:WaitForChild("ON") :: UIGradient
-		offGradient = frame:WaitForChild("OFF") :: UIGradient
-		local shortcut = frame:WaitForChild("Shortcut") :: GuiObject
+	UIRef.OnReady({ "HUD", "AutoSwing" }, function(found)
+		local toggle = found :: GuiButton
+		toggle:WaitForChild("Main"):WaitForChild("TextLabel")
+		toggle:WaitForChild("ReadyShade")
+		toggle:WaitForChild("NotReadyShade")
+		local shortcut = toggle:WaitForChild("FreePos"):WaitForChild("Shortcut") :: GuiObject
+		button = toggle
 
-		button.Activated:Connect(function()
+		toggle.Activated:Connect(function()
 			AutoSwingController.Toggle()
 		end)
 

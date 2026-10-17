@@ -147,7 +147,7 @@ TreesConfig.Axe = {
 	HoldToSwing = true, -- keep swinging while the click / tap / trigger is held down
 	-- Keyboard shortcut for the HUD's Auto Swing toggle, alongside clicking the
 	-- icon itself. Must match the "[R]" the icon's Shortcut label is authored
-	-- with in Studio (HUD.LeftIcons.LeftIconsFrame.AutoSwing.Shortcut).
+	-- with in Studio (HUD.AutoSwing.FreePos.Shortcut).
 	AutoSwingKey = Enum.KeyCode.R,
 }
 

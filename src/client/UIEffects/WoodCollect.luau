@@ -3,7 +3,7 @@
 	WoodCollect
 
 	The "+1 [wood]" collect effect: a Shared.Packages.CollectEffect aimed at
-	HUD.Stats.Wood. When PlayerData.Wood goes up, one frame per Wood point bursts out
+	HUD.Wood. When PlayerData.Wood goes up, one frame per Wood point bursts out
 	around the tree that just broke (TreeController's LastBreakPosition; screen centre
 	if there isn't one) and flies into the counter, which pops and shakes (its icon
 	and number jittering inside it) every time one lands.
@@ -12,7 +12,7 @@
 	Wood minus InFlight(), and listens to Changed, which fires only after InFlight is
 	updated - so the display never sees the raw jump. Numbers and sound names come from
 	Configs/UIEffects/WoodCollect; the icon, font and stroke are copied off the real
-	Stats.Wood children so the frames match however that's styled.
+	Wood children so the frames match however that's styled.
 ]]
 
 --//Services
@@ -68,24 +68,23 @@ function WoodCollect.Play(count: number, originWorld: Vector3?)
 end
 
 function WoodCollect.Start()
-	local woodFrame = UIRef.Await({ "HUD", "Stats", "Wood" }) :: Frame
+	local woodFrame = UIRef.Await({ "HUD", "Wood" }) :: Frame
 	local woodIcon = woodFrame:WaitForChild("WoodIcon") :: ImageLabel
-	local woodText = woodFrame:WaitForChild("TextBackground") :: TextLabel
-	local amountLabel = woodText:WaitForChild("Amount") :: TextLabel
+	local amountLabel = woodFrame:WaitForChild("Amount") :: TextLabel
 
 	local config = table.clone(WoodCollectConfig) :: any
 	config.Name = GUI_NAME
 	config.DisplayOrder = GUI_DISPLAY_ORDER
 	config.LandSoundMinInterval = WoodCollectConfig.Sounds.LandMinInterval
 
-	-- The icon and the number are shaken rather than the Stats.Wood frame around
+	-- The icon and the number are shaken rather than the Wood frame around
 	-- them: the frame belongs to HUDSlideController, which reads its Position to
 	-- know where to slide it back to.
 	effect = CollectEffect.new({
 		Target = woodFrame,
 		Icon = woodIcon,
 		AmountLabel = amountLabel,
-		ShakeTargets = { woodIcon, woodText },
+		ShakeTargets = { woodIcon, amountLabel },
 		Config = config,
 		BurstSound = SfxSound(WoodCollectConfig.Sounds.Burst),
 		LandSound = SfxSound(WoodCollectConfig.Sounds.Land),

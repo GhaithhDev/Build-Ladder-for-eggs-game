@@ -1,7 +1,7 @@
 --[[
 	WoodAnchorController
 
-	Keeps HUD.Stats.Wood centered just above the Satchel hotbar, or above the
+	Keeps HUD.Wood centered just above the Satchel hotbar, or above the
 	inventory panel while that is open. The hotbar is built at runtime and its
 	slots scale with the viewport (SatchelInit's applyIconMetrics), so an authored
 	spot for the counter either collides with it or floats off it; this moves the
@@ -82,7 +82,7 @@ end
 
 function WoodAnchorController.Start()
 	hud = UIRef.HUD()
-	wood = UIRef.Await({ "HUD", "Stats", "Wood" }) :: GuiObject
+	wood = UIRef.Await({ "HUD", "Wood" }) :: GuiObject
 	hotbar = UIRef.Await({ "BackpackGui", "Backpack", "Hotbar" }) :: GuiObject
 	inventory = UIRef.Await({ "BackpackGui", "Backpack", "Inventory" }) :: GuiObject
 
