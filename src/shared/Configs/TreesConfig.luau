@@ -146,9 +146,10 @@ TreesConfig.Axe = {
 	Range = 15, -- studs from your character to the tree's surface (at most 60)
 	HoldToSwing = true, -- keep swinging while the click / tap / trigger is held down
 	-- Keyboard shortcut for the HUD's Auto Swing toggle, alongside clicking the
-	-- icon itself. Must match the "[R]" the icon's Shortcut label is authored
-	-- with in Studio (HUD.AutoSwing.FreePos.Shortcut).
-	AutoSwingKey = Enum.KeyCode.R,
+	-- icon itself. Must match the "[F]" the icon's Shortcut label is authored
+	-- with in Studio (HUD.AutoSwing.FreePos.Shortcut). Not R: that rides a pet
+	-- (MountConfig.RIDE_KEY).
+	AutoSwingKey = Enum.KeyCode.F,
 }
 
 TreesConfig.Swing = {

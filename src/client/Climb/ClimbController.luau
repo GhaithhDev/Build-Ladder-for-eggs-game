@@ -13,10 +13,18 @@ local Tags = require(ReplicatedStorage.Shared.Configs.Tags)
 --//Packages
 local Net = require(ReplicatedStorage.Shared.Packages.Net)
 
+--//Controllers
+local MountController = require(script.Parent.Parent.Mount.MountController)
+
+-- How long to wait on one dismount request before sending another, while a
+-- mounted player keeps touching a climbable part.
+local DISMOUNT_RETRY = 0.5
+
 --//Cache
 local ClimbMovement = nil
 local localPlayer: Player
 local character: Model?
+local lastDismountRequest = 0
 local ClimbController = {}
 
 local function OnCharacterAdded(char: Model)
@@ -41,6 +49,16 @@ local function CheckHitbox()
             climbPart = part
             break
         end
+    end
+    -- A rider gets off before climbing: the mount is welded under the root
+    -- with the HipHeight raised to match, so the climb waits for the server to
+    -- take it away and starts on the first check after.
+    if foundClimbPart and not ClimbMovement.IsClimbing() and MountController.IsMounted() then
+        if os.clock() - lastDismountRequest > DISMOUNT_RETRY then
+            lastDismountRequest = os.clock()
+            MountController.RequestDismount()
+        end
+        return
     end
     if ClimbMovement.IsClimbing() ~= foundClimbPart then 
         ClimbMovement.ToggleClimb(climbPart and climbPart.Parent)

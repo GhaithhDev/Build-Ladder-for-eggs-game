@@ -24,6 +24,7 @@ local Template = {
 	BaseLevel = 1,
 
 	Speed = 1,
+	Rebirths = 0,
 
 	OwnedPasses = {},
 
@@ -57,6 +58,18 @@ local Template = {
 	-- claim (0 = never). Both scalar so they replicate to Player.PlayerData.
 	DailyRewardStreak = 0,
 	DailyRewardLastClaimAt = 0,
+
+	-- os.time() last stamped while the player was in game (0 = never), and the
+	-- offline earnings waiting to be claimed. See OfflineEarningsService.
+	LastOnlineAt = 0,
+	PendingOfflineCash = 0,
+	PendingOfflineSeconds = 0,
+
+	-- { { Id, Reward } } won but not yet paid - paid as the spin strip lands,
+	-- or on the next join if the player left first.
+	FreeGiftPending = {},
+	-- Banked free uses of the FreezeGuards dev product (FreezeGuardsService).
+	FreeFreezeGuards = 0,
 }
 
 return Template

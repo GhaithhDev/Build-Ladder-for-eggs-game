@@ -17,6 +17,7 @@ local PartUtils = require(ReplicatedStorage.Shared.Packages.PartUtils)
 
 --//Services
 local DataManager = require(ServerScriptService.Server.Data.Manager)
+local MountService = require(ServerScriptService.Server.Mount.MountService)
 local SpawnsEggsService = require(ServerScriptService.Server.Eggs.SpawnsEggsService)
 local TutorialService = require(ServerScriptService.Server.Tutorial.TutorialService)
 -- Injected in Start() from Services rather than require()d here - IndexService
@@ -237,6 +238,7 @@ local function CreateAnimalTool(animalName: string, scale: number, animalId: str
 	tool.TextureId = entry.Image
 	tool:SetAttribute("AnimalName", animalName)
 	tool:SetAttribute("Scale", scale)
+	tool:SetAttribute("WeightKg", weight)
 	tool:SetAttribute("AnimalId", animalId)
 	tool:SetAttribute("Category", "Pets")
 	tool:SetAttribute(InventoryConfig.RARITY_ATTRIBUTE, AnimalsConfig.GetRarity(animalName))
@@ -301,6 +303,40 @@ function InventoryService.GrantEggWithId(player: Player, eggId: string, eggName:
 
 	inventoryEggs[eggId] = { EggName = eggName, EggScale = eggScale }
 	tool.Parent = backpack
+end
+
+-- GrantEgg for a grant with a reveal to play first: saved to the profile now,
+-- so leaving mid-reveal can't lose it, with the Tool following after toolDelay.
+function InventoryService.GrantEggAfter(player: Player, eggName: string, eggScale: number, toolDelay: number)
+	local inventoryEggs = DataManager.Get(player, "InventoryEggs")
+	if not inventoryEggs then
+		return
+	end
+
+	local eggId = HttpService:GenerateGUID(false)
+	inventoryEggs[eggId] = { EggName = eggName, EggScale = eggScale }
+
+	task.delay(toolDelay, function()
+		-- Gone from the profile if Sell All took it during the delay.
+		local backpack = player:FindFirstChildOfClass("Backpack")
+		if not backpack or not inventoryEggs[eggId] then
+			return
+		end
+
+		-- A respawn during the delay rebuilds every Tool from the profile, this one included.
+		for _, container in { backpack, player.Character } do
+			for _, tool in container and container:GetChildren() or {} do
+				if tool:GetAttribute("EggId") == eggId then
+					return
+				end
+			end
+		end
+
+		local tool = SpawnsEggsService.CreateEggTool(eggName, eggScale, eggId)
+		if tool then
+			tool.Parent = backpack
+		end
+	end)
 end
 
 -- Mirror of GrantEgg: pulls an egg back out of the player's profile and
@@ -377,6 +413,8 @@ function InventoryService.RemoveAnimal(player: Player, animalId: string): { Anim
 
 	local removed = inventoryAnimals[animalId]
 	inventoryAnimals[animalId] = nil
+	-- Selling, gifting or placing the pet being ridden gets off it first.
+	MountService.DismountIfRiding(player, animalId)
 
 	local containers = { player:FindFirstChildOfClass("Backpack"), player.Character }
 	for _, container in containers do
