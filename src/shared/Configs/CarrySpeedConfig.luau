@@ -35,6 +35,7 @@ CarrySpeedConfig.MODIFIER_PER_AREA = {
 	AncientLands = 0.31,
 	CosmicLands = 0.25,
 	CherryBlossom = 0.2,
+	["Enchanted Mushroom Forest"] = 0.16,
 }
 
 CarrySpeedConfig.DEFAULT_MODIFIER = 1
