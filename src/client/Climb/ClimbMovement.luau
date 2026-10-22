@@ -111,7 +111,8 @@ local function ClimbLoop(dt: number)
 	local vertical = -move:Dot(wallFrame.LookVector) -- pushing "into" the wall = up
 
 	local moveDirection = wallFrame.RightVector * horizontal + wallFrame.UpVector * vertical
-	local delta = moveDirection * humanoid.WalkSpeed * ClimbConfig.ClimbSpeedModifier * dt
+	local climbSpeed = math.min(humanoid.WalkSpeed * ClimbConfig.ClimbSpeedModifier, ClimbConfig.MaxClimbSpeed)
+	local delta = moveDirection * climbSpeed * dt
 	targetCFrame += delta
 	alignPosition.Position = targetCFrame.Position
 
@@ -156,7 +157,6 @@ local function ClimbLoop(dt: number)
 end
 
 function ClimbMovement.StartClimb(wallTarget: Model)
-	print("starting to climb")
 	if isClimbing then
 		return
 	end
@@ -238,7 +238,6 @@ function ClimbMovement.EndClimb(pushOff: boolean?, skipJump: boolean?)
 	if not isClimbing then
 		return
 	end
-	print("ending climb")
 	isClimbing = false
 	ToggleCharaterCollisions(true)
 	if climbConnection then
