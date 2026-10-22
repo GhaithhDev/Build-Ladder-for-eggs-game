@@ -21,7 +21,8 @@ WalkSpeedConfig.WALKSPEED_FROM_SPEED = {
 	[252] = 1_000_000_000, -- AncientLands
 	[300] = 10_000_000_000, -- CosmicLands
 	[400] = 20_000_000_000, -- CherryBlossom
-	[450] = 50_000_000_000, -- Enchanted Mushroom Forest, top speed
+	[450] = 50_000_000_000, -- Enchanted Mushroom Forest
+	[500] = 100_000_000_000, -- Stormpeak Highlands, top speed
 }
 
 local sortedBreakpoints = {}

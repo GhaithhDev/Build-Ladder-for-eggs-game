@@ -15,9 +15,9 @@ local WoodCapacityConfig = {}
 
 WoodCapacityConfig.BaseCapacity = 10 -- starting capacity; must match Data/Template.lua's WoodCapacity
 -- Hard cap on WoodCapacity. Climbing every wall to AncientLands takes ~138 Wood
--- (131 tile rows plus the odd seam double-build); every wall up to Enchanted
--- Mushroom Forest is 228 rows, so 240 leaves a little slack.
-WoodCapacityConfig.MaxCapacity = 240
+-- (131 tile rows plus the odd seam double-build); every wall up to Stormpeak
+-- Highlands is 260 rows, so 280 leaves some slack.
+WoodCapacityConfig.MaxCapacity = 280
 WoodCapacityConfig.CapacityPerUpgrade = 1 -- Wood capacity gained per purchase
 
 -- Power curve: the +1 bought at capacity c costs
