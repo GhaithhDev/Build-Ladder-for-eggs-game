@@ -34,9 +34,23 @@ local function OnCharacterAdded(char: Model)
 	rootPart = char:WaitForChild("HumanoidRootPart") :: BasePart
 end
 
+-- The climb box sits on top of the character's centre: its bottom face is the
+-- root's height, so nothing below the character (the ladder you're standing
+-- on, the tiles you just climbed past) can grab it. Yaw-only, because the
+-- root rolls up to 45° while climbing sideways and a rolled box would dip
+-- back below the centre.
+local function GetHitboxCFrame(pivot: CFrame): CFrame
+    local look = pivot.LookVector * Vector3.new(1, 0, 1)
+    if look.Magnitude < 1e-3 then
+        look = Vector3.zAxis
+    end
+    local centre = pivot.Position + Vector3.yAxis * (ClimbConfig.ClimbHitbox.Y / 2)
+    return CFrame.lookAlong(centre, look.Unit)
+end
+
 local function CheckHitbox()
     if not character then return end
-    local parts = workspace:GetPartBoundsInBox(character:GetPivot(), ClimbConfig.ClimbHitbox)
+    local parts = workspace:GetPartBoundsInBox(GetHitboxCFrame(character:GetPivot()), ClimbConfig.ClimbHitbox)
     
     local foundClimbPart = false
     local climbPart = nil

@@ -4,7 +4,7 @@ ClimbConfig.ClimbSpeedModifier = .5
 ClimbConfig.MaxClimbSpeed = 100 -- studs/s cap on WalkSpeed * ClimbSpeedModifier, so late-game WalkSpeed doesn't fling climbers up the wall
 ClimbConfig.ClimbAnimationSpeed = 1 -- playback speed of the Climb animation while moving on the wall
 ClimbConfig.ClimbMaxLeanAngle = 45 -- cap (degrees) on how far the character rolls toward its direction of travel
-ClimbConfig.ClimbHitbox = Vector3.new(2,8,4)
+ClimbConfig.ClimbHitbox = Vector3.new(2,8,4) -- X/Z centred on the character; Y runs from the character's centre upward only
 ClimbConfig.ToggleClimbCooldown = 1
 ClimbConfig.JumpOffVelocity = Vector3.new(0, 5, 25) -- Y = upward boost, Z = push away from the wall when jumping off
 
