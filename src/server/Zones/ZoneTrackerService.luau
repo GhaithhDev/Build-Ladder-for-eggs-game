@@ -2,6 +2,10 @@
 --player is on, and notifies the inventory service when a player crosses from
 --Animals into Bases while carrying an egg, so that egg gets claimed (and the
 --player's built ladder is reset client-side via Climb.ResetLadder).
+--Falling off the map (ZoneConfig.FALL_OUT_DEPTH under the ground) teleports
+--the player home rather than leaving them to die at FallenPartsDestroyHeight.
+--Whatever eggs they were carrying are lost - they only count as stolen at the
+--border, so the map edge isn't a guard-free way home.
 
 --//Services
 local Players = game:GetService("Players")
@@ -10,6 +14,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 --//Configs
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local WorldConfig = require(ReplicatedStorage.Shared.Configs.WorldConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Configs.ZoneConfig)
 
 --//Packages
@@ -22,6 +27,10 @@ local Notify = require(ReplicatedStorage.Shared.Modules.Notify)
 local FunnelAnalytics = require(ServerScriptService.Server.Analytics.FunnelAnalytics)
 local CarryEggsService = require(ServerScriptService.Server.Eggs.CarryEggsService)
 local InventoryService = require(ServerScriptService.Server.Inventory.InventoryService)
+-- Injected in Start() from Services rather than require()d: it reaches
+-- PlotAssignment -> GrowingEggsService -> NestResetService, which requires
+-- this module.
+local PlayerTeleportService
 
 local ZoneTrackerService = {}
 
@@ -71,6 +80,20 @@ local function ClaimCarriedEggIfAny(player: Player, rig: Model)
 	Net:RemoteEvent(RemoteConfig.Climb.ResetLadder.Name):FireClient(player)
 end
 
+-- Fell off the map: whatever eggs they were carrying go with the fall (claimed
+-- off the carry registry so their speed resets, then destroyed rather than
+-- granted, same as the border does with a claimed one), and they're sent home.
+local function RescueFallenPlayer(player: Player, rig: Model)
+	local eggs = CarryEggsService.ClaimCarriedEggs(rig)
+	for _, egg in eggs do
+		egg:Destroy()
+	end
+	if #eggs > 0 then
+		Notify.Send(player, "error", if #eggs == 1 then "Your egg fell off the map!" else "Your eggs fell off the map!")
+	end
+	PlayerTeleportService.TeleportToBase(player)
+end
+
 -- Snapshot of every player currently tracked as being in `zoneName` - used by
 -- NestResetService to find who needs pulling back across the border when a
 -- night event starts.
@@ -103,6 +126,8 @@ function ZoneTrackerService.GetPlayerZone(player: Player): string?
 end
 
 function ZoneTrackerService.Start(Services)
+	PlayerTeleportService = Services.PlayerTeleportService
+
 	local border = workspace.Functional.ZoneBorders:WaitForChild("AnimalsBasesAreas") :: BasePart
 	borderPart = border
 
@@ -119,6 +144,14 @@ function ZoneTrackerService.Start(Services)
 				local rig = player.Character
 				local rootPart = rig and rig:FindFirstChild("HumanoidRootPart") :: BasePart?
 				if not rig or not rootPart then
+					continue
+				end
+
+				if rootPart.Position.Y < WorldConfig.GroundHeight - ZoneConfig.FALL_OUT_DEPTH then
+					local humanoid = rig:FindFirstChildOfClass("Humanoid")
+					if humanoid and humanoid.Health > 0 then
+						RescueFallenPlayer(player, rig)
+					end
 					continue
 				end
 

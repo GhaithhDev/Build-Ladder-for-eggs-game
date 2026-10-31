@@ -11,6 +11,10 @@
 	when the value comes back, rather than flipping optimistically and lying if
 	the write never lands. One round trip of latency buys one source of truth.
 
+	The button hides while the player is on their treadmill - HUD.MiniGames
+	takes its spot there (MiniGamesController). The keybind works either way,
+	so the saved choice can still be flipped.
+
 	Nothing here yields. The HUD ScreenGui routinely replicates seconds after
 	Main, and auto swinging shouldn't wait on an icon to start working - so the
 	data subscription and the keybind are live immediately and the icon wires
@@ -24,6 +28,7 @@ local UserInputService = game:GetService("UserInputService")
 
 --//Configs
 local RemoteConfig = require(ReplicatedStorage.Shared.Configs.RemoteConfig)
+local TreadmillConfig = require(ReplicatedStorage.Shared.Configs.TreadmillConfig)
 local TreesConfig = require(ReplicatedStorage.Shared.Configs.TreesConfig)
 
 --//Packages
@@ -41,6 +46,7 @@ local OFF_TEXT = "Auto Swing : OFF"
 --//Cache
 local enabled = false
 local ready = false -- PlayerData.AutoSwing has landed at least once
+local onTreadmill = false
 local button: GuiButton? = nil
 
 local AutoSwingController = {}
@@ -59,6 +65,12 @@ local function ApplyVisuals()
 	button.ReadyShade.Visible = enabled
 	button.NotReadyShade.Visible = not enabled
 	main.TextLabel.Text = if enabled then ON_TEXT else OFF_TEXT
+end
+
+local function UpdateVisibility()
+	if button then
+		button.Visible = not onTreadmill
+	end
 end
 
 -- Flip-or-set, so the icon and the keybind share one path.
@@ -80,6 +92,11 @@ function AutoSwingController.Start()
 		enabled = value == true
 		AxeController.SetAutoSwing(enabled)
 		ApplyVisuals()
+	end)
+
+	PlayerDataClient.Observe(TreadmillConfig.X2Boost.ON_TREADMILL_VALUE, function(value)
+		onTreadmill = value == true
+		UpdateVisibility()
 	end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
@@ -109,6 +126,7 @@ function AutoSwingController.Start()
 		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(UpdateShortcut)
 
 		-- Catch up with whatever already replicated before the icon got here.
+		UpdateVisibility()
 		ApplyVisuals()
 	end)
 end

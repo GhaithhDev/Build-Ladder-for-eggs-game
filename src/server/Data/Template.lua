@@ -53,6 +53,8 @@ local Template = {
 	-- for everyone who predates it - and because the test there is `== nil` and
 	-- not falsiness, a player who turns it off stays off.
 	AutoSwing = true,
+	-- Most pipes passed in one Flappy Bird run (MiniGamesService).
+	FlappyBest = 0,
 
 	-- Days claimed in the current 7-day cycle (0..7) and os.time() of the last
 	-- claim (0 = never). Both scalar so they replicate to Player.PlayerData.

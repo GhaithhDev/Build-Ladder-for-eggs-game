@@ -11,4 +11,8 @@ PlotConfig.ICON_SIZE = UDim2.fromScale(20, 20)
 PlotConfig.ICON_HIDDEN_SIZE = UDim2.fromOffset(0, 0)
 PlotConfig.ICON_WORLD_OFFSET = Vector3.new(0, -5, 0)
 
+-- How far above the base's bounding box the player still counts as in it
+-- (PlotController.InBaseChanged).
+PlotConfig.IN_BASE_HEIGHT_PADDING = 10
+
 return PlotConfig
